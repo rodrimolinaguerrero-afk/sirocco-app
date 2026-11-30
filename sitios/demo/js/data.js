@@ -151,7 +151,11 @@ window.SEED = function () {
       { id: "e3", plato: "Burrata", precio: 13.5, ingredientes: [["Burrata", 1, 0], ["Tomate cherry", 120, 5], ["Albahaca", 0.2, 0], ["Aceite de oliva virgen extra", 10, 0]] }
     ],
     menuDia: { fecha: d(0), precio: 15.9, primeros: ["Ensalada mediterránea", "Crema de calabaza", "Fideuá de marisco"], segundos: ["Lubina a la espalda", "Secreto ibérico", "Lasaña a la boloñesa"], postres: ["Tiramisú de la casa", "Fruta del tiempo"], incluye: "Pan, bebida y postre o café" },
-    avisos: [],
+    avisos: [
+      { id: "av1", texto: "Nueva reserva desde la app: Peter, 3 personas, mañana a las 20:30. Pendiente de confirmar", para: "dueno", ir: "#/e/reservas", ts: ts(0, 8, 30), leido: false },
+      { id: "av2", texto: "Marcos pide vacaciones del " + d(20).slice(8) + "/" + d(20).slice(5, 7) + " al " + d(26).slice(8) + "/" + d(26).slice(5, 7), para: "dueno", ir: "#/d/personal?t=ausencias", ts: ts(-2, 17, 10), leido: false },
+      { id: "av3", texto: "Iván ha subido un albarán de Carnicería (82,20 €)", para: "dueno", ir: "", ts: ts(0, 11, 5), leido: true }
+    ],
     auditoria: []
   };
   // Más albaranes de ejemplo de las últimas semanas, para ver el gasto por día, semana y mes

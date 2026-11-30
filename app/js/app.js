@@ -238,7 +238,11 @@ const MIS = "sirocco-mis-reservas";
 const misReservas = () => { let ids = []; try { ids = JSON.parse(localStorage.getItem(MIS)) || []; } catch (e) {} return S.reservas.filter((r) => ids.includes(r.id) && r.fecha >= today() && r.estado !== "anulada").sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); };
 const estadoReserva = (r) => r.estado === "pendiente" ? `<span class="badge warn">Pendiente de confirmar</span>` : r.estado === "rechazada" ? `<span class="badge bad">No disponible</span>` : `<span class="badge ok">${I("check").replace("<svg", '<svg width="13" height="13"')} Confirmada</span>`;
 function vReservar() {
-  if (!RS) RS = { fecha: today(), turno: new Date().getHours() >= 16 ? "cena" : "comida", hora: "", pax: 2, zona: "cualquiera", nombre: "", tel: "", nota: "" };
+  if (!RS) {
+    RS = { fecha: today(), turno: new Date().getHours() >= 16 ? "cena" : "comida", hora: "", pax: 2, zona: "cualquiera", nombre: "", tel: "", nota: "" };
+    // Si hoy ya no quedan horas en ese turno, empieza por el siguiente turno o por mañana
+    if (!slots(RS.turno, RS.fecha).length) { if (RS.turno === "comida" && slots("cena", RS.fecha).length) RS.turno = "cena"; else { RS.fecha = addDays(today(), 1); RS.turno = "comida"; } }
+  }
   const dias = Array.from({ length: 21 }, (_, i) => addDays(today(), i));
   const hs = slots(RS.turno, RS.fecha);
   if (!hs.includes(RS.hora)) RS.hora = hs[Math.min(hs.length - 1, RS.turno === "comida" ? 4 : 6)] || "";
@@ -521,7 +525,7 @@ function reservaSheet(r) {
     <div class="stack">
       <label class="field"><span>Nombre</span><input class="input" id="s-n" value="${esc(r.nombre)}"></label>
       <div class="grid2"><label class="field"><span>Día</span><input class="input" type="date" id="s-f" value="${r.fecha}"></label><label class="field"><span>Hora</span><input class="input" type="time" id="s-h" value="${r.hora}"></label></div>
-      <div class="grid2"><label class="field"><span>Personas</span><input class="input" type="number" min="1" inputmode="numeric" id="s-p" value="${r.pax}"></label><label class="field"><span>Zona</span><select class="input" id="s-z"><option value="salon" ${r.zona === "salon" ? "selected" : ""}>Salón (dentro)</option><option value="terraza" ${r.zona === "terraza" ? "selected" : ""}>Terraza (fuera)</option></select></label></div>
+      <div class="grid2"><label class="field"><span>Personas</span><input class="input" type="number" min="1" inputmode="numeric" id="s-p" value="${r.pax}"></label><label class="field"><span>Zona</span><select class="input" id="s-z"><option value="salon" ${r.zona === "salon" ? "selected" : ""}>Salón</option><option value="terraza" ${r.zona === "terraza" ? "selected" : ""}>Terraza</option></select></label></div>
       <label class="field"><span>Teléfono</span><input class="input" type="tel" id="s-t" value="${esc(r.tel)}"></label>
       <label class="field"><span>Nota</span><input class="input" id="s-o" value="${esc(r.nota)}"></label>
       ${!nueva && r.estado === "pendiente" ? `<div class="note warn">${I("bell")}<div><b>Pendiente de confirmar.</b> Al confirmar se abre WhatsApp con el mensaje para el cliente ya escrito.</div></div><div class="grid2"><button class="btn olive" id="s-conf">${I("check")} Confirmar</button><button class="btn outline" id="s-rech">No hay sitio</button></div>` : ""}
