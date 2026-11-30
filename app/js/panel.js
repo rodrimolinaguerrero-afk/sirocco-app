@@ -133,12 +133,12 @@ function shell(sec, title, body, actions = "") {
 /* ---------- Resumen ---------- */
 let KP = "semana";
 function vResumen() {
-  const rs = S.reservas.filter((r) => r.fecha === today() && r.estado !== "rechazada").sort((a, b) => a.hora.localeCompare(b.hora));
+  const rs = S.reservas.filter((r) => r.fecha === today() && !["rechazada", "anulada"].includes(r.estado)).sort((a, b) => a.hora.localeCompare(b.hora));
   const pax = rs.reduce((a, r) => a + r.pax, 0);
   const dentro = equipo().filter((u) => estado(u.id) !== "fuera");
   const mes = mesActivo(); const cs = cuadre(mes); const gasto = cs.reduce((a, c) => a + c.sum, 0);
   const semana = Array.from({ length: 7 }, (_, i) => addDays(today(), i));
-  const paxDia = semana.map((d) => S.reservas.filter((r) => r.fecha === d && r.estado !== "rechazada").reduce((a, r) => a + r.pax, 0));
+  const paxDia = semana.map((d) => S.reservas.filter((r) => r.fecha === d && !["rechazada", "anulada"].includes(r.estado)).reduce((a, r) => a + r.pax, 0));
   const maxP = Math.max(8, ...paxDia);
   const recs = S.recetas.map((r) => ({ r, c: costeReceta(r) })).sort((a, b) => b.c.fc - a.c.fc);
   const avisos = S.avisos.slice(0, 6);
@@ -203,7 +203,7 @@ function lleno(f, z, t) { const c = S.completo[f] || {}; return !!(c[z] || c[z +
 let SEM = lunesDe(today()), AG = today(), RV = "agenda", FLIP = "";
 const SLOTS = (a, b) => { const o = []; let [h, m] = a.split(":").map(Number); const [h2, m2] = b.split(":").map(Number); while (h * 60 + m <= h2 * 60 + m2) { o.push(`${pad(h)}:${pad(m)}`); m += 15; if (m >= 60) { m -= 60; h++; } } return o; };
 function pagina(d, turno) {
-  const rs = S.reservas.filter((r) => r.fecha === d && r.estado !== "rechazada" && (turno === "comida" ? r.hora < "17:00" : r.hora >= "17:00")).sort((a, b) => a.hora.localeCompare(b.hora) || a.creado - b.creado);
+  const rs = S.reservas.filter((r) => r.fecha === d && !["rechazada", "anulada"].includes(r.estado) && (turno === "comida" ? r.hora < "17:00" : r.hora >= "17:00")).sort((a, b) => a.hora.localeCompare(b.hora) || a.creado - b.creado);
   const slots = turno === "comida" ? SLOTS("13:00", "16:00") : SLOTS("19:30", "23:00");
   const slotDe = (h) => { let s = slots[0]; slots.forEach((x) => { if (x <= h) s = x; }); return s; };
   const lineas = []; slots.forEach((s) => { const aqui = rs.filter((r) => slotDe(r.hora) === s); if (!aqui.length) lineas.push({ s, r: null }); aqui.forEach((r, i) => lineas.push({ s: i ? "" : s, r, libre: s })); });
@@ -230,19 +230,19 @@ function vReservas() {
     body = `<div class="between" style="margin-bottom:16px;flex-wrap:wrap">${segV}
       <div class="row"><button class="btn sm outline" data-ag="-1" aria-label="Día anterior">${I("back")}</button><input type="date" class="input" id="agd" value="${AG}" style="width:170px;min-height:34px"><button class="btn sm outline" data-ag="1" aria-label="Día siguiente">${I("next")}</button>${AG !== today() ? '<button class="link" data-ag="0">Hoy</button>' : ""}</div></div>
       <div class="agenda ${FLIP}">${pagina(AG, "comida")}<div class="rings" aria-hidden="true">${Array.from({ length: 14 }, () => "<i></i>").join("")}</div>${pagina(AG, "cena")}</div>
-      ${(() => { const rs = S.reservas.filter((r) => r.fecha === AG && r.estado !== "rechazada"); const p = (z, t) => rs.filter((r) => (!z || r.zona === z) && (!t || (t === "c" ? r.hora < "17:00" : r.hora >= "17:00"))).reduce((a, r) => a + r.pax, 0); const m = (z, t) => rs.filter((r) => (!z || r.zona === z) && (!t || (t === "c" ? r.hora < "17:00" : r.hora >= "17:00"))).length;
+      ${(() => { const rs = S.reservas.filter((r) => r.fecha === AG && !["rechazada", "anulada"].includes(r.estado)); const p = (z, t) => rs.filter((r) => (!z || r.zona === z) && (!t || (t === "c" ? r.hora < "17:00" : r.hora >= "17:00"))).reduce((a, r) => a + r.pax, 0); const m = (z, t) => rs.filter((r) => (!z || r.zona === z) && (!t || (t === "c" ? r.hora < "17:00" : r.hora >= "17:00"))).length;
         const ms = (n) => `${n} ${n === 1 ? "mesa" : "mesas"}`;
         const box = (cls, t, z) => `<div class="tb ${cls}"><div class="tb-t">${t}</div><div class="tb-n num">${p(z)}<span> personas en total</span></div>
           <div class="tb-rows"><div><span>Mediodía</span><b class="num">${p(z, "c")} personas</b><em>${ms(m(z, "c"))}</em></div><div><span>Noche</span><b class="num">${p(z, "n")} personas</b><em>${ms(m(z, "n"))}</em></div></div></div>`;
         return `<div class="tot-bar">${box("salon", "Salón", "salon")}${box("terraza", "Terraza", "terraza")}${box("total", "Total del día", "")}</div>`; })()}
-      <div class="strip">${tira.map((d) => { const dd = new Date(d + "T12:00"); const n = S.reservas.filter((r) => r.fecha === d && r.estado !== "rechazada"); return `<button class="${d === AG ? "on" : ""}" data-agd="${d}"><small>${d === today() ? "Hoy" : DIAS[dd.getDay()]}</small><b>${dd.getDate()}</b><small>${n.length ? n.reduce((a, r) => a + r.pax, 0) + " pax" : "·"}</small></button>`; }).join("")}</div>
+      <div class="strip">${tira.map((d) => { const dd = new Date(d + "T12:00"); const n = S.reservas.filter((r) => r.fecha === d && !["rechazada", "anulada"].includes(r.estado)); return `<button class="${d === AG ? "on" : ""}" data-agd="${d}"><small>${d === today() ? "Hoy" : DIAS[dd.getDay()]}</small><b>${dd.getDate()}</b><small>${n.length ? n.reduce((a, r) => a + r.pax, 0) + " pax" : "·"}</small></button>`; }).join("")}</div>
       <p class="tiny muted" style="text-align:center">Pulsa una línea vacía para apuntar una reserva a esa hora, o una reserva para cambiarla.</p>
       <div class="row" style="justify-content:center"><button class="btn sm outline" data-full="${AG}">Marcar salón o terraza completos</button></div>`;
     FLIP = "";
   } else {
     const dias = Array.from({ length: 7 }, (_, i) => addDays(SEM, i));
     const col = (d) => {
-      const rs = S.reservas.filter((r) => r.fecha === d && r.estado !== "rechazada").sort((a, b) => a.hora.localeCompare(b.hora));
+      const rs = S.reservas.filter((r) => r.fecha === d && !["rechazada", "anulada"].includes(r.estado)).sort((a, b) => a.hora.localeCompare(b.hora));
       const c = S.completo[d] || {}; const dd = new Date(d + "T12:00");
       const card = (r) => `<button class="res ${r.zona} ${r.estado === "pendiente" ? "pend" : ""}" data-res="${r.id}"><b>${r.hora} · ${esc(r.nombre)}</b>${r.pax}p · ${r.zona === "terraza" ? "Terraza" : "Salón"}${r.estado === "pendiente" ? " · <span style='color:#7A5A23;font-weight:600'>por confirmar</span>" : ""}</button>`;
       const co = rs.filter((r) => r.hora < "17:00"), ce = rs.filter((r) => r.hora >= "17:00");

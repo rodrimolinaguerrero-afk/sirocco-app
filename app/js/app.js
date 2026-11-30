@@ -223,7 +223,7 @@ function slots(turno, fecha) {
   return out;
 }
 const MIS = "sirocco-mis-reservas";
-const misReservas = () => { let ids = []; try { ids = JSON.parse(localStorage.getItem(MIS)) || []; } catch (e) {} return S.reservas.filter((r) => ids.includes(r.id) && r.fecha >= today()).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); };
+const misReservas = () => { let ids = []; try { ids = JSON.parse(localStorage.getItem(MIS)) || []; } catch (e) {} return S.reservas.filter((r) => ids.includes(r.id) && r.fecha >= today() && r.estado !== "anulada").sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); };
 const estadoReserva = (r) => r.estado === "pendiente" ? `<span class="badge warn">Pendiente de confirmar</span>` : r.estado === "rechazada" ? `<span class="badge bad">No disponible</span>` : `<span class="badge ok">${I("check").replace("<svg", '<svg width="13" height="13"')} Confirmada</span>`;
 function vReservar() {
   if (!RS) RS = { fecha: today(), turno: new Date().getHours() >= 16 ? "cena" : "comida", hora: "", pax: 2, zona: "cualquiera", nombre: "", tel: "", nota: "" };
@@ -231,8 +231,15 @@ function vReservar() {
   const hs = slots(RS.turno, RS.fecha);
   if (!hs.includes(RS.hora)) RS.hora = hs[Math.min(hs.length - 1, RS.turno === "comida" ? 4 : 6)] || "";
   const full = zonaCompleta(RS.fecha, RS.zona, RS.turno);
+  const mias = misReservas();
   page(`${top("Reservar mesa", `${R.nombre} · ${R.localidad}`)}
   <div class="wrap stack">
+    ${mias.map((r) => `<div class="card mi-res"><div class="between"><div class="eyebrow">Tienes una reserva</div>${estadoReserva(r)}</div>
+      <h3 style="margin-top:6px">${esc(fechaLarga(r.fecha))} · ${r.hora}</h3>
+      <div class="small muted">${r.pax} ${r.pax === 1 ? "persona" : "personas"} · ${r.zona === "terraza" ? "Terraza" : "Salón"} · a nombre de ${esc(r.nombre)}</div>
+      <div class="tiny muted" style="margin-top:6px">${r.estado === "pendiente" ? "El restaurante la está revisando. Te avisaremos por WhatsApp." : r.estado === "rechazada" ? "No había sitio a esa hora. Puedes pedir otra abajo." : "Te esperamos. Si no puedes venir, anúlala para liberar la mesa."}</div>
+      ${r.estado !== "rechazada" ? `<button class="btn small outline block mt-s" data-anular="${r.id}" style="color:var(--red)">${I("x")} Anular reserva</button>` : ""}</div>`).join("")}
+    ${mias.length ? `<div class="eyebrow" style="margin-top:8px">Hacer otra reserva</div>` : ""}
     <div class="field"><span>Día</span><div class="days">${dias.map((d) => { const dd = new Date(d + "T12:00"); const f = zonaCompleta(d, "cualquiera", RS.turno); return `<button class="day ${d === RS.fecha ? "on" : ""} ${f ? "full" : ""}" data-fecha="${d}" ${f ? "disabled" : ""} aria-label="${fechaLarga(d)}"><small>${d === today() ? "Hoy" : DIAS[dd.getDay()]}</small><b>${dd.getDate()}</b><small>${MESES[dd.getMonth()].slice(0, 3)}</small></button>`; }).join("")}</div></div>
     <div class="seg" role="tablist"><button class="${RS.turno === "comida" ? "on" : ""}" data-turno="comida">${I("sun").replace("<svg", '<svg width="16" height="16" style="vertical-align:-3px;margin-right:4px"')}Comida</button><button class="${RS.turno === "cena" ? "on" : ""}" data-turno="cena">Cena</button></div>
     <div class="field"><span>Hora</span>${hs.length ? `<div class="wheel"><div class="wheel-hl"></div><div class="wheel-list" id="wheel" tabindex="0" aria-label="Elige la hora">${hs.map((h) => `<div class="wheel-it ${h === RS.hora ? "on" : ""}" data-h="${h}">${h}</div>`).join("")}</div></div>` : `<div class="empty" style="padding:14px">Ya no quedan horas para ${RS.turno === "comida" ? "comer" : "cenar"} hoy. Prueba otro turno u otro día.</div>`}</div>
@@ -247,6 +254,12 @@ function vReservar() {
     <p class="tiny muted" style="text-align:center;margin:0">Para grupos de más de 10 personas, llámanos al ${R.telefonos[0]}.</p>
   </div>`, "cliente", "#/reservar");
   const keep = () => { RS.nombre = $("#r-nombre").value; RS.tel = $("#r-tel").value; RS.nota = $("#r-nota").value; };
+  $$("[data-anular]").forEach((b) => (b.onclick = () => {
+    if (!b.dataset.s) { b.dataset.s = 1; b.classList.add("danger"); b.style.color = "#fff"; b.innerHTML = "¿Seguro? Pulsa otra vez para anular"; return; }
+    const r = S.reservas.find((x) => x.id === b.dataset.anular); r.estado = "anulada"; r.anuladaEn = Date.now();
+    aviso(`${r.nombre} ha anulado su reserva del ${fechaCorta(r.fecha)} a las ${r.hora} (${r.pax}p)`, "todos", "#/e/reservas"); save();
+    toast("Reserva anulada. ¡Gracias por avisar!"); keep(); vReservar();
+  }));
   $$("[data-fecha]").forEach((b) => (b.onclick = () => { keep(); RS.fecha = b.dataset.fecha; vReservar(); $(`[data-fecha="${RS.fecha}"]`).scrollIntoView({ inline: "center", block: "nearest" }); }));
   $$("[data-turno]").forEach((b) => (b.onclick = () => { keep(); RS.turno = b.dataset.turno; RS.hora = ""; vReservar(); }));
   $$("[data-pax]").forEach((b) => (b.onclick = () => { keep(); RS.pax = Math.max(1, Math.min(10, RS.pax + +b.dataset.pax)); vReservar(); }));
@@ -436,7 +449,7 @@ let RF = today();
 function vReservasEquipo() {
   const u = me();
   const dias = Array.from({ length: 21 }, (_, i) => addDays(today(), i - 1));
-  const rs = S.reservas.filter((r) => r.fecha === RF && r.estado !== "rechazada").sort((a, b) => a.hora.localeCompare(b.hora));
+  const rs = S.reservas.filter((r) => r.fecha === RF && !["rechazada", "anulada"].includes(r.estado)).sort((a, b) => a.hora.localeCompare(b.hora));
   const c = S.completo[RF] || {};
   const grupo = (t, arr) => arr.length ? `<div class="eyebrow" style="margin:16px 0 8px">${t} · ${arr.reduce((a, r) => a + r.pax, 0)} pax</div><div class="list">${arr.map((r) => `<button class="li" data-r="${r.id}"><div class="ava" style="background:${r.zona === "terraza" ? "var(--sand-soft)" : "var(--teal-soft)"};color:${r.zona === "terraza" ? "var(--sand)" : "var(--teal)"};font-family:var(--sans);font-size:14px;font-weight:700">${r.hora}</div><div class="grow"><div class="t">${esc(r.nombre)} · ${r.pax}p ${r.estado === "pendiente" ? '<span class="badge warn" style="margin-left:4px">Por confirmar</span>' : ""}</div><div class="s">${r.zona === "terraza" ? "Terraza" : "Salón"}${r.nota ? " · " + esc(r.nota) : ""}</div><div class="tiny muted">${r.origen === "app" ? "📱 " : ""}Apuntada por ${esc(r.por)} · ${hace(r.creado)}</div></div>${I("chev", "chev")}</button>`).join("")}</div>` : "";
   const comida = rs.filter((r) => r.hora < "17:00"), cena = rs.filter((r) => r.hora >= "17:00");
