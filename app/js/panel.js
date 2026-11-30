@@ -107,7 +107,7 @@ function cuadre(mes) {
     .sort((a, b) => ({ mal: 0, falta: 1, ok: 2 }[a.estado] - { mal: 0, falta: 1, ok: 2 }[b.estado]) || b.sum - a.sum);
 }
 function productos() { const m = {}; S.albaranes.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((a) => a.lineas.forEach(([n, q, u, p]) => { const k = n.toLowerCase(); const prev = m[k]; m[k] = { nombre: n, ud: u, precio: p, prov: a.proveedor, fecha: a.fecha, antes: prev ? prev.precio : null, compras: (prev ? prev.compras : 0) + q * p }; })); return Object.values(m).sort((a, b) => a.nombre.localeCompare(b.nombre)); }
-function costeReceta(r) { const ps = productos(); let coste = 0; const filas = r.ingredientes.map(([n, q, merma]) => { const p = ps.find((x) => x.nombre.toLowerCase() === n.toLowerCase()); const c = p ? (p.ud === "kg" || p.ud === "l" ? q / 1000 : q) * p.precio / (1 - (merma || 0) / 100) : 0; coste += c; return { n, q, merma, p, c }; }); return { coste, filas, fc: r.precio ? coste / (r.precio / 1.1) * 100 : 0 }; }
+function costeReceta(r) { const ps = productos(); let coste = 0; const filas = r.ingredientes.map(([n, q, merma, pm, um]) => { const p = ps.find((x) => x.nombre.toLowerCase() === n.toLowerCase()) || (pm ? { nombre: n, precio: pm, ud: um || "kg", manual: true } : null); const c = p ? (p.ud === "kg" || p.ud === "l" ? q / 1000 : q) * p.precio / (1 - (merma || 0) / 100) : 0; coste += c; return { n, q, merma, p, c }; }); const rac = Math.max(1, +r.raciones || 1); filas.forEach((f) => (f.c = f.c / rac)); coste = coste / rac; return { coste, filas, rac, fc: r.precio ? coste / (r.precio / 1.1) * 100 : 0 }; }
 const fcBadge = (fc) => `<span class="badge ${fc <= 30 ? "ok" : fc <= 38 ? "warn" : "bad"}">${fc.toFixed(1).replace(".", ",")} %</span>`;
 const pendientes = () => S.reservas.filter((r) => r.estado === "pendiente" && r.fecha >= today());
 const solicitudes = () => S.ausencias.filter((a) => a.estado === "pendiente" || (a.tipo === "medica" && a.estado === "enviado"));
@@ -489,8 +489,8 @@ function vCompras(q) {
   } else {
     const ps = productos().filter((p) => p.nombre.toLowerCase().includes(PQ.toLowerCase()));
     body = `<div class="row mt" style="margin-bottom:12px"><input class="input" id="pq" placeholder="Buscar producto…" value="${esc(PQ)}" style="max-width:340px"></div>
-    <div class="card pad0"><table class="tbl"><thead><tr><th>Producto</th><th>Proveedor</th><th>Última compra</th><th class="r">Precio actual</th><th class="r">Antes</th><th class="r">Variación</th><th class="r">Coste ración 200 g</th></tr></thead><tbody>
-    ${ps.map((p) => { const d = p.antes ? (p.precio - p.antes) / p.antes * 100 : 0; return `<tr><td><b>${esc(p.nombre)}</b></td><td>${esc(p.prov)}</td><td>${fechaCorta(p.fecha)}</td><td class="r num"><b>${eur(p.precio)}</b>/${p.ud}</td><td class="r num muted">${p.antes ? eur(p.antes) : "—"}</td><td class="r num" style="color:${d > 0.5 ? "var(--red)" : d < -0.5 ? "var(--olive)" : "inherit"};font-weight:600">${p.antes && Math.abs(d) >= 0.5 ? (d > 0 ? "▲ " : "▼ ") + Math.abs(d).toFixed(1).replace(".", ",") + " %" : "="}</td><td class="r num">${p.ud === "kg" || p.ud === "l" ? eur(p.precio * 0.2) : "—"}</td></tr>`; }).join("")}
+    <div class="card pad0"><table class="tbl"><thead><tr><th>Producto</th><th>Proveedor</th><th>Última compra</th><th class="r">Precio actual</th><th class="r">Antes</th><th class="r">Variación</th><th class="r">Gastado este mes</th></tr></thead><tbody>
+    ${ps.map((p) => { const d = p.antes ? (p.precio - p.antes) / p.antes * 100 : 0; return `<tr><td><b>${esc(p.nombre)}</b></td><td>${esc(p.prov)}</td><td>${fechaCorta(p.fecha)}</td><td class="r num"><b>${eur(p.precio)}</b>/${p.ud}</td><td class="r num muted">${p.antes ? eur(p.antes) : "—"}</td><td class="r num" style="color:${d > 0.5 ? "var(--red)" : d < -0.5 ? "var(--olive)" : "inherit"};font-weight:600">${p.antes && Math.abs(d) >= 0.5 ? (d > 0 ? "▲ " : "▼ ") + Math.abs(d).toFixed(1).replace(".", ",") + " %" : "="}</td><td class="r num">${(() => { const mesA = today().slice(0, 7); const g = S.albaranes.filter((x) => x.fecha.startsWith(mesA)).reduce((s, x) => s + x.lineas.filter((l) => l[0].toLowerCase() === p.nombre.toLowerCase()).reduce((t, l) => t + l[1] * l[3], 0), 0); return g ? eur(g) : '<span class="muted">—</span>'; })()}</td></tr>`; }).join("")}
     </tbody></table></div><p class="tiny muted">Los precios salen solos de los albaranes que sube el equipo desde el móvil.</p>`;
   }
   shell("compras", "Gastos y facturas", seg + body);
@@ -639,30 +639,53 @@ function gastos() {
 function vCostes(q) {
   const sel = S.recetas.find((r) => r.id === q.get("r")) || S.recetas[0];
   const rows = S.recetas.map((r) => ({ r, c: costeReceta(r) })).sort((a, b) => b.c.fc - a.c.fc);
-  const sinEsc = CARTA.reduce((a, c) => a + c.platos.length, 0) - S.recetas.length;
+  const ps = productos();
   let det = "";
   if (sel) {
-    const c = costeReceta(sel); const ps = productos();
-    det = `<div class="card"><div class="card-h"><div><div class="eyebrow">Escandallo · 1 ración</div><h2 style="font-size:30px">${esc(sel.plato)}</h2></div>${fcBadge(c.fc)}</div>
-      <div class="g g3" style="margin-bottom:16px"><div><div class="tiny muted">Coste</div><b class="num" style="font-size:22px">${eur(c.coste)}</b></div><div><div class="tiny muted">Precio carta (con IVA)</div><input class="input num" id="pc" value="${sel.precio.toFixed(2).replace(".", ",")}" style="max-width:120px;font-weight:700"></div><div><div class="tiny muted">Te deja (sin IVA)</div><b class="num" style="font-size:22px;color:var(--olive)">${eur(sel.precio / 1.1 - c.coste)}</b></div></div>
-      <table class="tbl"><thead><tr><th>Ingrediente</th><th class="r">Precio</th><th class="r">Cantidad</th><th class="r">Merma %</th><th class="r">Coste</th><th></th></tr></thead><tbody>
-      ${c.filas.map((f, i) => `<tr><td><b>${esc(f.n)}</b>${f.p ? "" : '<div class="tiny" style="color:var(--red)">Sin precio en albaranes</div>'}</td><td class="r num muted">${f.p ? eur(f.p.precio) + "/" + f.p.ud : "—"}</td><td class="r"><input class="cell-in num" style="width:80px;text-align:right" data-q="${i}" value="${String(f.q).replace(".", ",")}"> <span class="tiny muted">${f.p && f.p.ud === "kg" ? "g" : f.p && f.p.ud === "l" ? "ml" : "ud"}</span></td><td class="r"><input class="cell-in num" style="width:60px;text-align:right" data-m="${i}" value="${f.merma || 0}"></td><td class="r num"><b>${eur(f.c)}</b></td><td class="r"><button class="link" data-del="${i}" aria-label="Quitar" style="color:var(--red)">${I("x").replace("<svg", '<svg width="16" height="16"')}</button></td></tr>`).join("")}
-      </tbody><tfoot><tr><td colspan="4">Total ración</td><td class="r num">${eur(c.coste)}</td><td></td></tr></tfoot></table>
-      <div class="row mt"><select class="input" id="np" style="max-width:280px">${ps.map((p) => `<option>${esc(p.nombre)}</option>`).join("")}</select><input class="input" id="nq" placeholder="Cantidad" style="max-width:110px"><button class="btn outline" id="nadd">${I("plus")} Añadir ingrediente</button></div>
-      <div class="note warn mt">${I("info")}<div>Se suele buscar que los ingredientes no pasen del 30–35 % del precio sin IVA. ${c.fc > 35 ? "<b>Este plato está por encima:</b> revisa el precio o la ración." : "Este plato está dentro."}</div></div></div>`;
+    const c = costeReceta(sel); const sinIva = sel.precio / 1.1;
+    const udQ = (ud) => (ud === "kg" ? "g" : ud === "l" ? "ml" : "ud");
+    det = `<div class="card"><div class="card-h"><div><div class="eyebrow">Escandallo${c.rac > 1 ? ` · receta para ${c.rac} raciones` : ""}</div><h2 style="font-size:30px">${esc(sel.plato)}</h2></div><div class="row">${fcBadge(c.fc)}<button class="btn sm outline" id="redit">Editar</button></div></div>
+      <div class="g g3" style="margin-bottom:16px"><div><div class="tiny muted">Coste por ración</div><b class="num" style="font-size:22px">${eur(c.coste)}</b></div><div><div class="tiny muted">Precio en carta (con IVA)</div><b class="num" style="font-size:22px">${eur(sel.precio)}</b></div><div><div class="tiny muted">Te deja por ración (sin IVA)</div><b class="num" style="font-size:22px;color:var(--olive)">${eur(sinIva - c.coste)}</b></div></div>
+      <table class="tbl"><thead><tr><th>Ingrediente</th><th class="r">Precio</th><th class="r">Cantidad${c.rac > 1 ? " (receta)" : ""}</th><th class="r">Merma %</th><th class="r">Coste ración</th><th></th></tr></thead><tbody>
+      ${c.filas.map((f, i) => `<tr><td><b>${esc(f.n)}</b>${!f.p ? '<div class="tiny" style="color:var(--red)">Sin precio: ponlo a mano →</div>' : f.p.manual ? '<div class="tiny muted">Precio puesto a mano</div>' : `<div class="tiny muted">${esc(f.p.prov)} · ${fechaCorta(f.p.fecha)}</div>`}</td>
+        <td class="r num">${!f.p || f.p.manual ? `<input class="cell-in num" style="width:70px;text-align:right" data-pm="${i}" value="${f.p ? String(f.p.precio).replace(".", ",") : ""}" placeholder="€"> <select class="cell-in" data-um="${i}" style="width:62px">${["kg", "l", "ud"].map((u) => `<option ${(f.p ? f.p.ud : "kg") === u ? "selected" : ""}>${u}</option>`).join("")}</select>` : `${eur(f.p.precio)}/${f.p.ud}${f.p.antes && f.p.precio > f.p.antes * 1.005 ? ` <span style="color:var(--red);font-weight:700" title="Antes ${eur(f.p.antes)}">▲</span>` : ""}`}</td>
+        <td class="r"><input class="cell-in num" style="width:80px;text-align:right" data-q="${i}" value="${String(f.q).replace(".", ",")}"> <span class="tiny muted">${udQ(f.p ? f.p.ud : "kg")}</span></td>
+        <td class="r"><input class="cell-in num" style="width:56px;text-align:right" data-m="${i}" value="${f.merma || 0}"></td><td class="r num"><b>${eur(f.c)}</b></td><td class="r"><button class="link" data-del="${i}" aria-label="Quitar ${esc(f.n)}" style="color:var(--red)">${I("x")}</button></td></tr>`).join("") || '<tr><td colspan="6" class="muted">Añade los ingredientes del plato abajo.</td></tr>'}
+      </tbody><tfoot><tr><td colspan="4">Total por ración</td><td class="r num">${eur(c.coste)}</td><td></td></tr></tfoot></table>
+      <div class="row mt" style="flex-wrap:wrap"><input class="input" id="np" list="prods" placeholder="Ingrediente (de los albaranes o nuevo)" style="flex:1;min-width:220px"><input class="input" id="nq" inputmode="decimal" placeholder="Cantidad" style="max-width:110px"><span class="small muted" id="nu">g</span><button class="btn outline" id="nadd">${I("plus")} Añadir</button></div>
+      <datalist id="prods">${ps.map((p) => `<option value="${esc(p.nombre)}">${eur(p.precio)}/${p.ud}</option>`).join("")}</datalist>
+      <p class="tiny muted" style="margin:8px 0 0">Cantidad en gramos (productos por kilo), mililitros (por litro) o unidades. La merma es lo que se pierde al limpiar (espinas, piel…). Los precios se actualizan solos con cada albarán nuevo; ▲ = ha subido.</p>
+      <div class="note ${c.fc > 35 ? "warn" : ""} mt">${I("info")}<div>Se suele buscar que los ingredientes no pasen del 30–35 % del precio sin IVA. ${c.fc > 35 ? "<b>Este plato está por encima:</b> revisa el precio o la ración." : c.coste ? "Este plato está dentro." : ""}</div></div></div>`;
   }
   shell("costes", "Costes de platos", `<div class="g g12">
-    <div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>Platos</h2><button class="btn sm" data-act="nueva-rec">${I("plus")} Nuevo</button></div>
-      <table class="tbl"><thead><tr><th>Plato</th><th class="r">Coste</th><th class="r">Carta</th><th class="r">% coste</th></tr></thead><tbody>${rows.map(({ r, c }) => `<tr class="click" data-r="${r.id}" style="${sel && r.id === sel.id ? "background:var(--teal-soft)" : ""}"><td><b>${esc(r.plato)}</b></td><td class="r num">${eur(c.coste)}</td><td class="r num">${eur(r.precio)}</td><td class="r">${fcBadge(c.fc)}</td></tr>`).join("")}</tbody></table>
-      <p class="tiny muted" style="padding:0 20px 16px">${sinEsc} platos de la carta aún sin escandallo.</p></div>
-    ${det}</div>`);
+    <div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>Platos</h2><button class="btn sm" data-act="nueva-rec">${I("plus")} Nuevo plato</button></div>
+      ${rows.length ? `<table class="tbl"><thead><tr><th>Plato</th><th class="r">Coste</th><th class="r">Carta</th><th class="r">% coste</th></tr></thead><tbody>${rows.map(({ r, c }) => `<tr class="click" data-r="${r.id}" style="${sel && r.id === sel.id ? "background:var(--teal-soft)" : ""}"><td><b>${esc(r.plato)}</b></td><td class="r num">${eur(c.coste)}</td><td class="r num">${eur(r.precio)}</td><td class="r">${fcBadge(c.fc)}</td></tr>`).join("")}</tbody></table>` : ""}
+      <p class="tiny muted" style="padding:${rows.length ? "0" : "4px"} 20px 16px">${rows.length ? `${rows.length} ${rows.length === 1 ? "plato" : "platos"} con escandallo. Ordenados de más caro a más barato en proporción.` : "Crea el primer plato con «Nuevo plato»: pones su precio de carta y sus ingredientes, y la app calcula lo que te cuesta cada ración con los precios de los albaranes."}</p></div>
+    ${det || `<div class="card"><div class="empty">Aquí verás el escandallo del plato que elijas.</div></div>`}</div>`);
   $$("[data-r]").forEach((tr) => (tr.onclick = () => (location.hash = "#costes?r=" + tr.dataset.r)));
   if (!sel) return;
-  const pc = $("#pc"); pc.onchange = () => { sel.precio = num(pc.value) || sel.precio; save(); render(); };
+  $("#redit").onclick = () => recetaModal(sel);
   $$("[data-q]").forEach((i) => (i.onchange = () => { sel.ingredientes[i.dataset.q][1] = num(i.value); save(); render(); }));
   $$("[data-m]").forEach((i) => (i.onchange = () => { sel.ingredientes[i.dataset.m][2] = num(i.value); save(); render(); }));
+  $$("[data-pm]").forEach((i) => (i.onchange = () => { const g = sel.ingredientes[i.dataset.pm]; g[3] = num(i.value) || null; g[4] = $(`[data-um="${i.dataset.pm}"]`).value; save(); render(); }));
+  $$("[data-um]").forEach((s2) => (s2.onchange = () => { const g = sel.ingredientes[s2.dataset.um]; g[4] = s2.value; save(); render(); }));
   $$("[data-del]").forEach((b) => (b.onclick = () => { sel.ingredientes.splice(+b.dataset.del, 1); save(); render(); }));
-  $("#nadd").onclick = () => { const q = num($("#nq").value); if (!q) return toast("Pon la cantidad"); sel.ingredientes.push([$("#np").value, q, 0]); save(); render(); };
+  const np = $("#np"); np.oninput = () => { const p = ps.find((x) => x.nombre.toLowerCase() === np.value.trim().toLowerCase()); $("#nu").textContent = p ? (p.ud === "kg" ? "g" : p.ud === "l" ? "ml" : "ud") : "g"; };
+  $("#nadd").onclick = () => { const n = np.value.trim(), q = num($("#nq").value); if (!n) return toast("Escribe el ingrediente"); if (!q) return toast("Pon la cantidad"); const p = ps.find((x) => x.nombre.toLowerCase() === n.toLowerCase()); sel.ingredientes.push([p ? p.nombre : n, q, 0]); save(); if (!p) toast("No está en los albaranes: ponle el precio a mano en la tabla"); render(); };
+}
+function recetaModal(r) {
+  const nuevo = !r; r = r || { plato: "", precio: "", raciones: 1 };
+  const carta = CARTA.flatMap((c) => c.platos.map((p) => [p[0], p[2]]));
+  modal(`<h2>${nuevo ? "Nuevo plato" : "Editar plato"}</h2>
+    <label class="field"><span>Nombre del plato</span><input class="input" id="rn" list="carta-pl" value="${esc(r.plato)}" placeholder="Ej. Lubina a la espalda"></label><datalist id="carta-pl">${carta.map(([n]) => `<option value="${esc(n)}">`).join("")}</datalist>
+    <div class="g g2 mt"><label class="field"><span>Precio en carta, con IVA (€)</span><input class="input" id="rp" inputmode="decimal" value="${r.precio === "" ? "" : String(r.precio).replace(".", ",")}" placeholder="0,00"></label><label class="field"><span>La receta sale para (raciones)</span><input class="input" id="rr" type="number" min="1" value="${r.raciones || 1}"></label></div>
+    <p class="tiny muted">Si apuntas los ingredientes de una receta grande (una olla de salsa, una bandeja), pon cuántas raciones salen y la app reparte el coste.</p>
+    <div class="row mt" style="justify-content:flex-end">${nuevo ? "" : `<button class="btn outline" id="rdel" style="color:var(--red);margin-right:auto">Borrar plato</button>`}<button class="btn outline" data-close>Cancelar</button><button class="btn" id="rok">${nuevo ? "Crear" : "Guardar"}</button></div>`, (m) => {
+    $("#rn", m).oninput = () => { const hit = carta.find(([n]) => n === $("#rn", m).value); if (hit && !$("#rp", m).value) $("#rp", m).value = String(hit[1]).replace(".", ","); };
+    $("#rok", m).onclick = () => { const plato = $("#rn", m).value.trim(), precio = num($("#rp", m).value), raciones = Math.max(1, Math.round(+$("#rr", m).value || 1)); if (!plato) return toast("Escribe el nombre"); if (!precio) return toast("Pon el precio de carta");
+      if (nuevo) { const x = { id: uid(), plato, precio, raciones, ingredientes: [] }; S.recetas.push(x); save(); closeModal(); location.hash = "#costes?r=" + x.id; } else { Object.assign(r, { plato, precio, raciones }); save(); closeModal(); render(); } };
+    const d = $("#rdel", m); if (d) d.onclick = () => { if (!d.dataset.s) { d.dataset.s = 1; d.textContent = "¿Seguro?"; return; } S.recetas = S.recetas.filter((x) => x.id !== r.id); save(); closeModal(); location.hash = "#costes"; render(); };
+  });
 }
 
 /* ---------- Menú del día ---------- */
@@ -699,7 +722,7 @@ document.addEventListener("click", (e) => {
   else if (a === "nueva-res") resModal(null);
   else if (a === "csv") descargarCSV();
   else if (a === "leidos") { S.avisos.forEach((x) => (x.leido = true)); save(); render(); }
-  else if (a === "nueva-rec") { const pl = CARTA.flatMap((c) => c.platos.map((p) => [p[0], p[2]])).filter(([n]) => !S.recetas.some((r) => r.plato === n)); modal(`<h2>Nuevo escandallo</h2><label class="field"><span>Plato de la carta</span><select class="input" id="rn">${pl.map(([n, p]) => `<option value="${esc(n)}" data-p="${p}">${esc(n)} · ${eur(p)}</option>`).join("")}</select></label><div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cancelar</button><button class="btn" id="rok">Crear</button></div>`, (m) => { $("#rok", m).onclick = () => { const o = $("#rn", m).selectedOptions[0]; const r = { id: uid(), plato: o.value, precio: +o.dataset.p, ingredientes: [] }; S.recetas.push(r); save(); closeModal(); location.hash = "#costes?r=" + r.id; }; }); }
+  else if (a === "nueva-rec") recetaModal(null);
 });
 function render() {
   closeModal(); load();

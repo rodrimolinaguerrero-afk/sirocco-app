@@ -1005,12 +1005,13 @@ function racionSheet(p) {
 
 /* ----- Costes / escandallos ----- */
 function costeReceta(r) {
-  const ps = productos(); let coste = 0; const filas = r.ingredientes.map(([n, q, merma]) => {
-    const p = ps.find((x) => x.nombre.toLowerCase() === n.toLowerCase());
+  const ps = productos(); let coste = 0; const filas = r.ingredientes.map(([n, q, merma, pm, um]) => {
+    const p = ps.find((x) => x.nombre.toLowerCase() === n.toLowerCase()) || (pm ? { nombre: n, precio: pm, ud: um || "kg", manual: true } : null);
     const c = p ? ((p.ud === "kg" || p.ud === "l") ? q / 1000 : q) * p.precio / (1 - (merma || 0) / 100) : 0; coste += c;
     return { n, q, merma, p, c };
   });
-  return { coste, filas, fc: r.precio ? coste / (r.precio / 1.1) * 100 : 0 };
+  const rac = Math.max(1, +r.raciones || 1); filas.forEach((f) => (f.c = f.c / rac)); coste = coste / rac;
+  return { coste, filas, rac, fc: r.precio ? coste / (r.precio / 1.1) * 100 : 0 };
 }
 const fcBadge = (fc) => `<span class="badge ${fc <= 30 ? "ok" : fc <= 38 ? "warn" : "bad"}">${fc.toFixed(0)} % coste</span>`;
 function vCostes(q) {
