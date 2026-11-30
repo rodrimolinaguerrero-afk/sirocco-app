@@ -132,7 +132,10 @@ window.SEED = function () {
       { id: "c1", producto: "Gamba roja", cantidad: "3 kg", proveedor: "Pescadería", por: "Iván", hecho: false },
       { id: "c2", producto: "Burrata", cantidad: "12 ud", proveedor: "Italiano", por: "Iván", hecho: false },
       { id: "c3", producto: "Tomate cherry", cantidad: "4 kg", proveedor: "Frutería", por: "Sofía", hecho: false },
-      { id: "c4", producto: "Agua con gas", cantidad: "2 cajas", proveedor: "Bebidas", por: "Laura", hecho: true }
+      { id: "c4", producto: "Agua con gas", cantidad: "2 cajas", proveedor: "Bebidas", por: "Laura", hecho: true },
+      { id: "c5", producto: "Pan de burger", cantidad: "", por: "Iván", hecho: false, lista: "pedidos" },
+      { id: "c6", producto: "Harina", cantidad: "", por: "Sofía", hecho: false, lista: "pedidos" },
+      { id: "c7", producto: "Levadura", cantidad: "", por: "Sofía", hecho: false, lista: "pedidos" }
     ],
     proveedores: ["Pescadería", "Frutería", "Carnicería", "Italiano", "Distribuidor", "Bebidas"],
     albaranes: [
