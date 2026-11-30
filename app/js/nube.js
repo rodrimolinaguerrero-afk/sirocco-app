@@ -57,11 +57,11 @@ function suscribir() {
   unsubs.push(db.collection("config").onSnapshot((snap) => {
     snap.forEach((d) => { try { S[d.id] = JSON.parse(d.data().j); last["config/" + d.id] = d.data().j; } catch (e) {} });
     marca("config");
-  }, (e) => console.warn("config", e)));
+  }, (e) => { console.warn("config", e); marca("config"); }));
   if (r === "cliente") {
     unsubs.push(db.collection("reservas").where("uid", "==", auth.currentUser.uid).onSnapshot((snap) => {
       S.reservas = snap.docs.map((d) => { last["reservas/" + d.id] = d.data().j; return JSON.parse(d.data().j); }); marca("reservas");
-    }, (e) => console.warn("reservas", e)));
+    }, (e) => { console.warn("reservas", e); marca("reservas"); }));
     return;
   }
   Object.keys(COLS).forEach((col) => {
@@ -71,7 +71,7 @@ function suscribir() {
       S[col] = snap.docs.map((d) => { last[col + "/" + d.id] = d.data().j; return JSON.parse(d.data().j); });
       if (col === "avisos") S.avisos.sort((a, b) => b.ts - a.ts);
       marca(col);
-    }, (e) => console.warn(col, e)));
+    }, (e) => { console.warn(col, e); marca(col); })); // si una parte falla (p. ej. sin permiso), la app sigue funcionando con el resto
   });
 }
 
