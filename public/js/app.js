@@ -37,7 +37,7 @@ const fechaLarga = (s) => { const d = new Date(s + "T12:00"); return `${DIAS_L[d
 const fechaCorta = (s) => { const d = new Date(s + "T12:00"); return `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`; };
 const hora = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const hace = (ts) => { const m = Math.round((Date.now() - ts) / 60000); if (m < 1) return "ahora"; if (m < 60) return `hace ${m} min`; const h = Math.round(m / 60); if (h < 24) return `hace ${h} h`; return `hace ${Math.round(h / 24)} d`; };
-const horas = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)} h ${pad(m % 60)}`; };
+const horas = (ms) => { const m = Math.max(0, Math.round(ms / 60000)); return `${Math.floor(m / 60)} h ${pad(m % 60)}`; };
 const weekdayIdx = (s) => (new Date(s + "T12:00").getDay() + 6) % 7; // 0 = lunes
 const ini = (n) => (n || "?").trim().charAt(0).toUpperCase();
 
@@ -573,6 +573,7 @@ function vPanel() {
       <button class="tile" style="min-height:96px;padding:12px" data-act="albaran"><span class="ic">${I("camera")}</span><b style="font-size:13.5px">Albarán</b></button>
       <a class="tile" style="min-height:96px;padding:12px" href="#/e/compra"><span class="ic">${I("cart")}</span><b style="font-size:13.5px">Compra</b></a>
     </div>
+    <div class="note mt-s">${I("info")}<div>En el ordenador tienes el <b>panel completo</b>: <span class="num">${esc(location.host)}/panel</span></div></div>
     <div class="sec-title"><h2>Avisos</h2>${avisos.some((a) => !a.leido) ? `<button class="link" data-act="leidos">Marcar leídos</button>` : ""}</div>
     ${avisos.length ? `<div class="list">${avisos.map((a) => `<a class="li" href="${a.ir || "#/d"}"><span style="color:${a.leido ? "#B9B0A0" : "var(--teal)"}">${I("bell")}</span><div class="grow"><div class="t" style="font-weight:${a.leido ? 500 : 650}">${esc(a.texto)}</div><div class="s">${hace(a.ts)}</div></div>${I("chev", "chev")}</a>`).join("")}</div>` : `<div class="empty">Aquí te saldrán las reservas nuevas desde la app, las solicitudes de vacaciones, los justificantes y los albaranes que suba el equipo.</div>`}
     <div class="sec-title"><h2>Costes de platos</h2><a href="#/d/costes">Ver</a></div>

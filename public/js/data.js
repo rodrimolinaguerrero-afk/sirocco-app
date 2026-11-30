@@ -121,7 +121,7 @@ window.SEED = function () {
   const da = (n) => { const v = d(n); return v.slice(0, 7) < mesRef ? mesRef + "-01" : v; };
   const ts = (n, h, m) => { const x = new Date(hoy); x.setDate(x.getDate() + n); x.setHours(h, m, 0, 0); return x.getTime(); };
   return {
-    version: 4,
+    version: 5,
     usuarios: [
       { id: "u0", nombre: "Dueño", rol: "dueno", puesto: "Dirección", pin: "0000" },
       { id: "u1", nombre: "Laura", rol: "equipo", puesto: "Encargada de sala", pin: "1111" },
@@ -138,7 +138,7 @@ window.SEED = function () {
     fichajes: [
       { id: "f1", uid: "u1", tipo: "entrada", ts: ts(-1, 11, 58) }, { id: "f2", uid: "u1", tipo: "salida", ts: ts(-1, 16, 34) },
       { id: "f3", uid: "u3", tipo: "entrada", ts: ts(-1, 10, 55) }, { id: "f4", uid: "u3", tipo: "salida", ts: ts(-1, 16, 2) },
-      { id: "f5", uid: "u3", tipo: "entrada", ts: ts(0, 10, 57) }
+      { id: "f5", uid: "u3", tipo: "entrada", ts: Date.now() - 52 * 60000 }
     ],
     ausencias: [
       { id: "a1", uid: "u2", tipo: "vacaciones", desde: d(20), hasta: d(26), estado: "pendiente", nota: "Viaje familiar", creado: ts(-2, 17, 10) },
