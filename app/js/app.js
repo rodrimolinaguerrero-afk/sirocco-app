@@ -145,7 +145,7 @@ function vInicio() {
     ${misReservas().map((r) => `<a href="#/reservar" class="card mt" style="display:block;text-decoration:none;color:inherit"><div class="between"><div class="eyebrow">Tu reserva</div>${estadoReserva(r)}</div><h3 style="margin-top:6px">${esc(fechaLarga(r.fecha))} · ${r.hora}</h3><div class="small muted">${r.pax} ${r.pax === 1 ? "persona" : "personas"} · ${r.zona === "terraza" ? "Terraza" : "Salón"}${r.estado === "pendiente" ? " · Te avisaremos por WhatsApp" : ""}</div></a>`).join("")}
     <div class="grid2 mt">
       <a class="tile" href="#/menu"><span class="ic">${I("coffee")}</span><span><b>Menú del día</b><small>${m.fecha === today() ? "Publicado hoy" : "Ver el último"}</small></span></a>
-      <a class="tile" href="#/info"><span class="ic">${I("bag")}</span><span><b>Para llevar</b><small>13–16 h · 19–22:30 h</small></span></a>
+      <a class="tile" href="${R.pedidos ? "#/llevar" : "#/info"}"><span class="ic">${I("bag")}</span><span><b>Para llevar</b><small>${R.pedidos ? "Haz tu pedido" : esc(R.paraLlevarCorto || R.paraLlevar)}</small></span></a>
       <a class="tile" href="tel:+34${R.telefonos[0].replace(/ /g, "")}"><span class="ic">${I("phone")}</span><span><b>Llamar</b><small>${R.telefonos[0]}</small></span></a>
       <a class="tile" href="${R.mapa}" target="_blank" rel="noopener"><span class="ic">${I("pin")}</span><span><b>Cómo llegar</b><small>Abrir en el mapa</small></span></a>
     </div>
@@ -292,10 +292,63 @@ function vInfo() {
       ${R.telefonos.map((t) => `<a class="li" href="tel:+34${t.replace(/ /g, "")}"><span class="ic" style="color:var(--teal)">${I("phone")}</span><div class="grow"><div class="t num">${t}</div><div class="s">Reservas y pedidos</div></div>${I("chev", "chev")}</a>`).join("")}
       ${R.instagram ? `<a class="li" href="https://instagram.com/${R.instagram}" target="_blank" rel="noopener"><span style="color:var(--teal)">${I("insta")}</span><div class="grow"><div class="t">@${R.instagram}</div><div class="s">Síguenos en Instagram</div></div>${I("chev", "chev")}</a>` : ""}
     </div>
-    <div class="card"><div class="eyebrow">Para llevar</div><h3 style="margin-top:4px">${R.paraLlevar}</h3><p class="small muted" style="margin:6px 0 0">Llama y pásalo a recoger. Toda la carta disponible.</p></div>
+    <div class="card"><div class="eyebrow">Para llevar</div><h3 style="margin-top:4px">${R.paraLlevar}</h3><p class="small muted" style="margin:6px 0 ${R.pedidos ? "14px" : "0"}">Llama y pásalo a recoger. Toda la carta disponible.</p>${R.pedidos ? `<a class="btn block" href="#/llevar">${I("bag")} Hacer pedido</a>` : ""}</div>
     <div class="card"><div class="eyebrow">Alérgenos</div><p class="small" style="margin:8px 0 10px">Trabajamos con estos 14 alérgenos. Pregunta a nuestro equipo por cualquier plato.</p><div class="chips">${ALERGENOS.map((a) => `<span class="pill">${a}</span>`).join("")}</div></div>
     <div class="foot"><a href="#/acceso" class="link">Acceso equipo</a></div>
   </div>`, "cliente", "#/info");
+}
+
+
+/* ===========================================================
+   PEDIDOS PARA LLEVAR (se activa con pedidos: true en los datos del negocio)
+   =========================================================== */
+const PKEY_PED = "pedido-llevar";
+const getPed = () => { try { return JSON.parse(localStorage.getItem(PKEY_PED)) || {}; } catch (e) { return {}; } };
+const setPed = (p) => localStorage.setItem(PKEY_PED, JSON.stringify(p));
+const platoKey = (c, i) => c + ":" + i;
+const platoDe = (k) => { const [c, i] = k.split(":"); const cat = CARTA.find((x) => x.id === c); return cat && cat.platos[+i]; };
+function lineasPed() { const p = getPed(); return Object.entries(p).filter(([k, q]) => q > 0 && platoDe(k)).map(([k, q]) => { const pl = platoDe(k); return { k, q, n: pl[0], p: pl[2], t: pl[2] * q }; }); }
+const totalPed = () => lineasPed().reduce((a, l) => a + l.t, 0);
+const unidadesPed = () => lineasPed().reduce((a, l) => a + l.q, 0);
+function cartBar() {
+  const n = unidadesPed(); const b = $("#cartbar"); if (!b) return;
+  b.innerHTML = n ? `<a class="btn block" href="#/pedido" style="justify-content:space-between;padding:0 22px;box-shadow:0 10px 30px rgba(14,79,84,.35)"><span>${I("bag")} Ver pedido · ${n} ${n === 1 ? "plato" : "platos"}</span><b class="num">${eur(totalPed())}</b></a>` : "";
+}
+function vLlevar() {
+  if (!R.pedidos) return go("#/info");
+  const p = getPed();
+  const ctl = (k) => { const q = p[k] || 0; return q ? `<div class="qty"><button data-m="${k}" aria-label="Quitar uno">−</button><b class="num">${q}</b><button data-p="${k}" aria-label="Añadir otro">+</button></div>` : `<button class="add-btn" data-p="${k}" aria-label="Añadir">${I("plus")}</button>`; };
+  page(`${top("Para llevar", R.paraLlevar, { back: "#/" })}
+  <nav class="cats" aria-label="Categorías">${CARTA.map((c, i) => `<button class="cat-chip ${i ? "" : "on"}" data-cat="${c.id}">${c.nombre}</button>`).join("")}</nav>
+  ${CARTA.map((c) => `<section class="cat" id="cat-${c.id}"><div class="cat-head" style="min-height:64px"><h2>${c.nombre}</h2></div>${c.nota ? `<p class="cat-note">${esc(c.nota)}</p>` : ""}
+    ${c.platos.map(([n, d, pr, img, ud], i) => `<div class="plato" style="align-items:center">${img ? `<div class="thumb" style="background-image:url(${img});width:58px;height:58px"></div>` : ""}<div class="grow"><div class="n" style="font-size:18px">${esc(n)}</div><div class="d">${eur0(pr)}${ud ? " " + ud : ""}</div></div><div data-ctl="${platoKey(c.id, i)}">${ctl(platoKey(c.id, i))}</div></div>`).join("")}</section>`).join("")}
+  <div style="height:70px"></div><div id="cartbar" class="cartbar"></div>`, "cliente", "#/");
+  cartBar();
+  const chips = $$(".cat-chip");
+  chips.forEach((b) => (b.onclick = () => { const t = $("#cat-" + b.dataset.cat); window.scrollTo({ top: t.offsetTop - 118, behavior: "smooth" }); }));
+  const cambia = (k, d) => { const pp = getPed(); pp[k] = Math.max(0, (pp[k] || 0) + d); if (!pp[k]) delete pp[k]; setPed(pp); p[k] = pp[k] || 0; const box = $(`[data-ctl="${k}"]`); box.innerHTML = ctl(k); enlazar(box); cartBar(); if (d > 0 && navigator.vibrate) navigator.vibrate(8); };
+  const enlazar = (root) => { $$("[data-p]", root).forEach((b) => (b.onclick = () => cambia(b.dataset.p, 1))); $$("[data-m]", root).forEach((b) => (b.onclick = () => cambia(b.dataset.m, -1))); };
+  enlazar(document);
+}
+function vPedido() {
+  if (!R.pedidos) return go("#/info");
+  const ls = lineasPed(); const tel = R.telefonos[0];
+  if (!ls.length) return page(`${top("Tu pedido", "", { back: "#/llevar" })}<div class="wrap"><div class="empty">Todavía no has añadido nada.</div><a class="btn block" href="#/llevar">${I("book")} Ver la carta</a></div>`, "cliente", "#/");
+  page(`${top("Tu pedido", "Para llevar", { back: "#/llevar" })}
+  <div class="wrap stack">
+    <div class="card" style="padding:6px 16px">
+      ${ls.map((l) => `<div class="between" style="padding:12px 0;border-bottom:1px solid var(--line-2)"><div class="row" style="gap:12px"><span class="qty-badge num">${l.q}×</span><div><div style="font-weight:600">${esc(l.n)}</div><div class="tiny muted">${eur(l.p)} / ud.</div></div></div><div class="row" style="gap:8px"><b class="num" style="white-space:nowrap">${eur(l.t)}</b><button class="icon-btn ghost" data-del="${l.k}" aria-label="Quitar ${esc(l.n)}" style="width:36px;height:36px">${I("x")}</button></div></div>`).join("")}
+      <div class="between" style="padding:16px 0 10px"><span class="eyebrow">Total</span><span class="price num" style="font-size:30px">${eur(totalPed())}</span></div>
+    </div>
+    <div class="note">${I("phone")}<div>Pulsa <b>Llamar</b> y dile al restaurante este pedido. Cuando vuelvas a la app, la lista seguirá aquí para que la tengas delante.</div></div>
+    <a class="btn block" href="tel:+34${tel.replace(/ /g, "")}" style="min-height:56px;font-size:17px">${I("phone")} Llamar y pedir · ${tel}</a>
+    ${R.whatsapp ? `<button class="btn outline block" id="p-wa">${I("wa")} Enviar por WhatsApp</button>` : ""}
+    <div class="grid2"><a class="btn outline" href="#/llevar">${I("plus")} Añadir más</a><button class="btn outline" id="p-vaciar" style="color:var(--red)">${I("trash")} Vaciar</button></div>
+    <p class="tiny muted" style="text-align:center;margin:0">${esc(R.paraLlevar)}. Pago al recoger.</p>
+  </div>`, "cliente", "#/");
+  $$("[data-del]").forEach((b) => (b.onclick = () => { const p = getPed(); delete p[b.dataset.del]; setPed(p); vPedido(); }));
+  $("#p-vaciar").onclick = (e) => { const b = e.currentTarget; if (b.dataset.s) { setPed({}); go("#/llevar"); } else { b.dataset.s = 1; b.textContent = "¿Seguro?"; } };
+  const wa = $("#p-wa"); if (wa) wa.onclick = () => { const t = `Hola, quiero hacer un pedido para llevar:\n${lineasPed().map((l) => `• ${l.q} × ${l.n} — ${eur(l.t)}`).join("\n")}\nTotal: ${eur(totalPed())}`; window.open(`https://wa.me/${R.whatsapp}?text=${encodeURIComponent(t)}`, "_blank"); };
 }
 
 /* ===========================================================
@@ -844,7 +897,7 @@ function render() {
   }
   if (path === "/d" && u) { /* marcar como vistos al entrar en otra pantalla */ }
   const routes = {
-    "/": vInicio, "/carta": vCarta, "/menu": vMenu, "/reservar": vReservar, "/info": vInfo, "/acceso": vAcceso,
+    "/": vInicio, "/carta": vCarta, "/menu": vMenu, "/reservar": vReservar, "/info": vInfo, "/llevar": vLlevar, "/pedido": vPedido, "/acceso": vAcceso,
     "/e": () => (u.rol === "dueno" ? go("#/d") : vEquipoHoy()), "/e/reservas": vReservasEquipo, "/e/compra": vCompra, "/e/yo": () => (u.rol === "dueno" ? go("#/d") : vYo()),
     "/d": vPanel, "/d/personal": () => vPersonal(q), "/d/compras": () => vCompras(q), "/d/costes": () => vCostes(q)
   };

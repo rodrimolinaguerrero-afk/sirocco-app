@@ -23,7 +23,8 @@ window.SIROCCO = {
     cita: "Sesión de fotos de la nueva carta"
   },
   mapa: "https://maps.google.com/?q=Torrevieja",
-  paraLlevar: "De 13:00 a 16:00 y de 20:00 a 23:00",
+  paraLlevar: "De 13:00 a 16:00 y de 20:00 a 23:00", paraLlevarCorto: "13–16 h · 20–23 h",
+  pedidos: true,
   turnos: { comida: ["13:00", "15:45"], cena: ["19:30", "22:30"] }
 };
 

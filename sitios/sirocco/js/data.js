@@ -24,7 +24,7 @@ window.SIROCCO = {
     cita: "Sesión de fotos de platos de Navidad"
   },
   mapa: "https://maps.google.com/?q=Sirocco+Av.+de+los+Marineros+1+Torrevieja",
-  paraLlevar: "De 13:00 a 16:00 y de 19:00 a 22:30",
+  paraLlevar: "De 13:00 a 16:00 y de 19:00 a 22:30", paraLlevarCorto: "13–16 h · 19–22:30 h",
   turnos: {
     comida: ["13:00", "15:45"],
     cena: ["19:30", "22:30"]
