@@ -219,3 +219,5 @@ textarea.cell-in{resize:none;min-height:0;line-height:1.35;font-family:var(--san
 .ln.pend .px{color:#8A6A2A}
 .ln-head{display:grid;grid-template-columns:52px 40px 1fr;gap:10px;padding:4px 2px 4px;border-bottom:1.5px solid #C9D6DA;font-family:var(--label);letter-spacing:.14em;text-transform:uppercase;font-size:11.5px;color:var(--muted);align-items:center}
 .ln-head .pxh{display:flex;justify-content:center;color:var(--teal)}.ln-head .pxh svg{width:17px;height:17px}
+.ln .w .zn{font-family:var(--label);font-size:14px;letter-spacing:.14em;vertical-align:3px;margin-left:6px;padding:1px 7px;border-radius:5px;color:var(--teal);background:var(--teal-soft)}
+.ln .w .zn.terraza{color:#7A5A23;background:var(--sand-soft)}
