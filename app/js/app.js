@@ -577,28 +577,37 @@ function reservaSheet(r) {
 }
 
 /* ----- Lista de la compra ----- */
-let LC = "compra"; // "compra" (lista de la compra) o "pedidos" (lo que hay que pedir a los proveedores)
+let LC = "compra", PW = 0; // PW: semana de pedidos que se está mirando (0 = esta) // "compra" (lista de la compra) o "pedidos" (lo que hay que pedir a los proveedores)
 function vCompra() {
-  const ped = LC === "pedidos", deLista = (c) => (c.lista || "compra") === LC;
+  const ped = LC === "pedidos";
+  // Pedidos va por semanas (de lunes a domingo) para no volver a pedir lo que ya se pidió
+  const lun = addDays(today(), -weekdayIdx(today()) + PW * 7), dom = addDays(lun, 6);
+  const semanaDe = (c) => { const d = c.creado ? iso(new Date(c.creado)) : today(); return addDays(d, -weekdayIdx(d)); };
+  const deLista = (c) => (c.lista || "compra") === LC && (!ped || semanaDe(c) === lun);
   // Lista normal: lo que falta arriba, lo ya pedido tachado abajo
   const pend = S.compra.filter((c) => deLista(c) && !c.hecho).reverse(), hechos = S.compra.filter((c) => deLista(c) && c.hecho);
-  const nPend = (l) => S.compra.filter((c) => (c.lista || "compra") === l && !c.hecho).length;
+  const nPend = (l) => S.compra.filter((c) => (c.lista || "compra") === l && !c.hecho && (l === "compra" || semanaDe(c) === addDays(today(), -weekdayIdx(today())))).length;
   const fila = (c) => `<button class="li" data-c="${c.id}"><span style="width:24px;height:24px;border-radius:7px;border:1.5px solid ${c.hecho ? "var(--olive)" : "#CFC4B1"};background:${c.hecho ? "var(--olive)" : "transparent"};color:#fff;display:flex;align-items:center;justify-content:center;flex:none">${c.hecho ? I("check").replace("<svg", '<svg width="16" height="16"') : ""}</span><div class="grow" style="${c.hecho ? "opacity:.5;text-decoration:line-through" : ""}"><div class="t">${esc(c.producto)}${c.cantidad && c.cantidad !== "—" ? ` <span class="muted" style="font-weight:400">· ${esc(c.cantidad)}</span>` : ""}</div><div class="s">lo apuntó ${esc(c.por)}</div></div></button>`;
   page(`${demoBar()}${top(ped ? "Pedidos" : "Lista de la compra", ped ? "Para los proveedores" : "Lo que falta en la cocina")}
   <div class="wrap">
     <div class="seg" style="margin-bottom:12px"><button class="${ped ? "" : "on"}" data-lc="compra">Compra${nPend("compra") ? ` · ${nPend("compra")}` : ""}</button><button class="${ped ? "on" : ""}" data-lc="pedidos">Pedidos${nPend("pedidos") ? ` · ${nPend("pedidos")}` : ""}</button></div>
-    ${ped ? `<p class="small muted" style="margin:0 0 10px">Si ves que algo se acaba en el almacén, apúntalo aquí. El día de hacer pedidos se mira esta lista.</p>` : ""}
-    <form id="c-form" class="row" style="gap:8px;margin:4px 0 14px"><input class="input grow" id="c-p" placeholder="${ped ? "Añadir… (ej. pan de burger, harina)" : "Añadir… (ej. nuez moscada 2 bolsas)"}" autocomplete="off" enterkeyhint="done"><button class="btn" style="flex:none" aria-label="Añadir">${I("plus")}</button></form>
-    ${pend.length ? `<div class="list">${pend.map(fila).join("")}</div>` : `<div class="empty">${ped ? "No hay nada que pedir." : "No falta nada."} Escribe arriba lo que se acabe.</div>`}
+    ${ped ? `<div class="between" style="margin:2px 0 10px"><button class="icon-btn" data-pw="-1" aria-label="Semana anterior">${I("back")}</button><div style="text-align:center"><b>Semana del ${fechaCorta(lun)} al ${fechaCorta(dom)}</b>${PW ? `<div><button class="link small" data-pw="0">Volver a esta semana</button></div>` : `<div class="tiny muted">Esta semana</div>`}</div><button class="icon-btn" data-pw="1" aria-label="Semana siguiente" ${PW >= 0 ? "disabled style='opacity:.3'" : ""}>${I("next")}</button></div>` : ""}
+    ${ped && PW ? "" : `${ped ? `<p class="small muted" style="margin:0 0 10px">Si algo se acaba en el almacén, apúntalo. Si ya está apuntado esta semana, la app te avisa para no pedirlo dos veces.</p>` : ""}<form id="c-form" class="row" style="gap:8px;margin:4px 0 14px"><input class="input grow" id="c-p" placeholder="${ped ? "Añadir… (ej. pan de burger, harina)" : "Añadir… (ej. nuez moscada 2 bolsas)"}" autocomplete="off" enterkeyhint="done"><button class="btn" style="flex:none" aria-label="Añadir">${I("plus")}</button></form>`}
+    ${pend.length ? `<div class="list">${pend.map(fila).join("")}</div>` : hechos.length ? "" : `<div class="empty">${ped ? (PW ? "Esa semana no se apuntó nada." : "No hay nada que pedir esta semana.") : "No falta nada. Escribe arriba lo que se acabe."}</div>`}
     ${hechos.length ? `<div class="eyebrow" style="margin:22px 0 8px">Ya pedido · ${hechos.length}</div><div class="list">${hechos.map(fila).join("")}</div>` : ""}
-    <div class="grid2 mt"><button class="btn outline" id="c-wa" ${pend.length ? "" : "disabled"}>${I("wa").replace("<svg", '<svg width="16" height="16"')} Enviar lista</button><button class="btn outline" id="clean" ${hechos.length ? "" : "disabled"}>Borrar lo pedido</button></div>
+    <div class="grid2 mt"><button class="btn outline" id="c-wa" ${pend.length ? "" : "disabled"}>${I("wa").replace("<svg", '<svg width="16" height="16"')} Enviar lista</button>${ped ? `<span></span>` : `<button class="btn outline" id="clean" ${hechos.length ? "" : "disabled"}>Borrar lo pedido</button>`}</div>
     <p class="tiny muted" style="text-align:center">${pend.length} ${pend.length === 1 ? "cosa" : "cosas"} por pedir · toca una para marcarla como pedida</p>
   </div>`, me().rol === "dueno" ? "dueno" : "equipo", "#/e/compra");
-  $$("[data-lc]").forEach((b) => (b.onclick = () => { LC = b.dataset.lc; vCompra(); }));
-  $("#c-form").onsubmit = (e) => { e.preventDefault(); const txt = $("#c-p").value.trim(); if (!txt) return; S.compra.push({ id: uid(), producto: txt, cantidad: "", por: me().nombre, hecho: false, lista: LC }); save(); vCompra(); setTimeout(() => $("#c-p") && $("#c-p").focus(), 50); };
+  $$("[data-lc]").forEach((b) => (b.onclick = () => { LC = b.dataset.lc; PW = 0; vCompra(); }));
+  $$("[data-pw]").forEach((b) => (b.onclick = () => { const n = +b.dataset.pw; PW = n ? Math.min(0, PW + n) : 0; vCompra(); }));
+  const form = $("#c-form"); if (form) form.onsubmit = (e) => { e.preventDefault(); const txt = $("#c-p").value.trim(); if (!txt) return;
+    const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+    const ya = S.compra.find((c) => deLista(c) && norm(c.producto) === norm(txt));
+    if (ya) { toast(ya.hecho ? `«${ya.producto}» ya se pidió esta semana (lo apuntó ${ya.por})` : `«${ya.producto}» ya está apuntado (por ${ya.por})`); $("#c-p").value = ""; const el = $(`[data-c="${ya.id}"]`); if (el) { el.scrollIntoView({ block: "center" }); el.style.background = "var(--sand-soft)"; setTimeout(() => (el.style.background = ""), 1600); } return; }
+    S.compra.push({ id: uid(), producto: txt, cantidad: "", por: me().nombre, hecho: false, lista: LC, creado: Date.now() }); save(); vCompra(); setTimeout(() => $("#c-p") && $("#c-p").focus(), 50); };
   $$("[data-c]").forEach((b) => (b.onclick = () => { const c = S.compra.find((x) => x.id === b.dataset.c); c.hecho = !c.hecho; save(); vCompra(); }));
   $("#c-wa").onclick = () => { const t = `${ped ? "Pedido" : "Lista de la compra"} de ${R.nombre}:\n` + pend.map((c) => `• ${c.producto}${c.cantidad && c.cantidad !== "—" ? " — " + c.cantidad : ""}`).join("\n"); window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank"); };
-  $("#clean").onclick = () => { S.compra = S.compra.filter((c) => !(deLista(c) && c.hecho)); save(); vCompra(); };
+  if ($("#clean")) $("#clean").onclick = () => { S.compra = S.compra.filter((c) => !(deLista(c) && c.hecho)); save(); vCompra(); };
 }
 function compraSheet() { go("#/e/compra"); setTimeout(() => $("#c-p") && $("#c-p").focus(), 80); }
 
