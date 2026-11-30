@@ -109,6 +109,14 @@ const tipoAus = (a) => a.tipo === "vacaciones" ? "Vacaciones" : a.tipo === "dia"
 const COL_AUS = { vacaciones: "#2E9E6A", dia: "#2C6E91", medica: "#B5543C" };
 const cubreAus = (a, d) => a.estado !== "rechazada" && a.desde <= d && (a.hasta || a.desde) >= d;
 let CALM = 0;
+
+// Días de vacaciones del año (naturales, como marca la ley): por defecto 30, se cambia por persona en Equipo
+const diasVacAno = (u) => +u.diasVac || R.diasVacaciones || 30;
+function vacUsadas(uidx, est) {
+  const y = today().slice(0, 4), ini = y + "-01-01", fin = y + "-12-31";
+  return S.ausencias.filter((a) => a.uid === uidx && a.tipo === "vacaciones" && a.estado === est).reduce((n, a) => { const d = a.desde < ini ? ini : a.desde, h = a.hasta > fin ? fin : a.hasta; return h < d ? n : n + Math.round((new Date(h + "T12:00") - new Date(d + "T12:00")) / 864e5) + 1; }, 0);
+}
+const saldoVac = (u) => { const tot = diasVacAno(u), us = vacUsadas(u.id, "aprobada"), pe = vacUsadas(u.id, "pendiente"); return { tot, us, pe, quedan: tot - us }; };
 // Calendario de ausencias del mes (como el de ClickNoise): una fila por persona, una columna por día
 function calAusHTML() {
   // 5 semanas a partir del lunes de esta semana (las flechas avanzan 4 semanas)
@@ -118,7 +126,8 @@ function calAusHTML() {
   return `<div class="card mt"><div class="card-h"><h2>Calendario del equipo</h2><div class="row"><button class="btn sm outline" data-cm="-1" aria-label="Mes anterior">${I("back")}</button><b style="min-width:150px;text-align:center;">${MES}</b><button class="btn sm outline" data-cm="1" aria-label="Mes siguiente">${I("next")}</button>${CALM ? `<button class="link" data-cm="0">Hoy</button>` : ""}</div></div>
     <div class="aus-cal-w"><table class="aus-cal"><thead><tr><th></th>${dias.map((d) => { const w = new Date(d + "T12:00").getDay(); return `<th class="${w === 0 || w === 6 ? "fin" : ""} ${d === today() ? "hoy" : ""}"><small>${+d.slice(8) === 1 ? ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+d.slice(5, 7) - 1] : "DLMXJVS"[w]}</small>${+d.slice(8)}</th>`; }).join("")}</tr></thead>
     <tbody>${equipo().map((u) => `<tr><th>${esc(u.nombre)}</th>${dias.map((d) => { const w = new Date(d + "T12:00").getDay(); const x = S.ausencias.find((a) => a.uid === u.id && cubreAus(a, d)); return `<td class="${w === 0 || w === 6 ? "fin" : ""} ${d === today() ? "hoy" : ""}">${x ? `<button class="aus-c ${x.estado === "pendiente" ? "pend" : ""}" style="--c:${COL_AUS[x.tipo] || COL_AUS.medica}" data-aus="${x.id}" title="${esc(u.nombre)}: ${esc(tipoAus(x))}${x.nota ? " · " + esc(x.nota) : ""}${x.estado === "pendiente" ? " (pendiente)" : ""}"></button>` : ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
-    <div class="aus-ley"><span><i style="background:${COL_AUS.vacaciones}"></i>Vacaciones</span><span><i style="background:${COL_AUS.dia}"></i>Día pedido (médico, asunto personal…)</span><span><i class="pend"></i>Pendiente de aprobar</span><span class="muted">· Pasa el ratón por encima para ver el motivo, o pulsa para abrirlo</span></div></div>`;
+    <div class="aus-ley"><span><i style="background:${COL_AUS.vacaciones}"></i>Vacaciones</span><span><i style="background:${COL_AUS.dia}"></i>Día pedido (médico, asunto personal…)</span><span><i class="pend"></i>Pendiente de aprobar</span><span class="muted">· Pasa el ratón por encima para ver el motivo, o pulsa para abrirlo</span></div>
+    <div class="vac-saldos"><div class="vs-t">Vacaciones de ${today().slice(0, 4)} · días que le quedan a cada uno</div>${equipo().map((u) => { const s = saldoVac(u); return `<div class="vs ${s.quedan < 0 ? "mal" : ""}"><b>${esc(u.nombre)}</b><span class="vs-n num">${s.quedan}</span><small>le quedan de ${s.tot} · ${s.us} usados${s.pe ? ` · <em>${s.pe} pendientes</em>` : ""}</small></div>`; }).join("")}</div></div>`;
 }
 function ausModal(a) {
   modal(`<h2>${esc(userName(a.uid))}</h2><p class="muted" style="margin-top:-8px"><b style="color:${COL_AUS[a.tipo] || COL_AUS.medica}">${esc(tipoAus(a))}</b> · ${fechaLarga(a.desde)}${a.hasta !== a.desde ? " al " + fechaLarga(a.hasta) : ""}</p>
@@ -403,6 +412,7 @@ function personaModal(id) {
     <label class="field"><span>Nombre</span><input class="input" id="p-n" value="${esc(u.nombre)}" placeholder="Ej. Laura"></label>
     <label class="field mt"><span>Puesto</span><input class="input" id="p-p" value="${esc(u.puesto || "")}" placeholder="Ej. Camarera, Cocina…"></label>
     <label class="field mt"><span>Tipo</span><select class="input" id="p-r"><option value="equipo" ${u.rol !== "dueno" ? "selected" : ""}>Equipo</option><option value="dueno" ${u.rol === "dueno" ? "selected" : ""}>Dueño (lo ve todo)</option></select></label>
+    <label class="field mt"><span>Días de vacaciones al año</span><input class="input" id="p-vac" type="number" min="0" inputmode="numeric" value="${u.diasVac || R.diasVacaciones || 30}"></label>
     <label class="field mt"><span>PIN de 4 números${id ? " (déjalo vacío para no cambiarlo)" : ""}</span><input class="input" id="p-pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></label>
     <div class="row mt" style="justify-content:space-between">${id ? `<button class="btn outline" id="p-del" style="color:var(--bad)">Quitar</button>` : "<span></span>"}<span class="row"><button class="btn outline" data-close>Cancelar</button><button class="btn" id="p-ok">Guardar</button></span></div>`, (m) => {
     $("#p-ok", m).onclick = () => {
@@ -411,8 +421,9 @@ function personaModal(id) {
       if ((!id || pin) && !/^\d{4}$/.test(pin)) return toast("El PIN tiene que ser de 4 números");
       if (pin && S.usuarios.some((x) => x.id !== id && x.pin === pin)) return toast("Ese PIN ya lo usa otra persona");
       if (id && u.rol === "dueno" && rol !== "dueno" && duenos < 2) return toast("Tiene que quedar al menos un dueño");
-      if (id) Object.assign(u, { nombre, puesto: $("#p-p", m).value.trim(), rol }, pin ? { pin } : {});
-      else S.usuarios.push({ id: "u" + Date.now().toString(36), nombre, puesto: $("#p-p", m).value.trim(), rol, pin });
+      const diasVac = Math.max(0, +$("#p-vac", m).value || 0);
+      if (id) Object.assign(u, { nombre, puesto: $("#p-p", m).value.trim(), rol, diasVac }, pin ? { pin } : {});
+      else S.usuarios.push({ id: "u" + Date.now().toString(36), nombre, puesto: $("#p-p", m).value.trim(), rol, pin, diasVac });
       save(); closeModal(); toast(id ? "Guardado" : `${nombre} añadido. Ya puede entrar en el móvil con su PIN`); render();
     };
     if ($("#p-del", m)) $("#p-del", m).onclick = (e) => {

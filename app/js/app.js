@@ -694,7 +694,7 @@ function vYo() {
   const mias = S.ausencias.filter((a) => a.uid === u.id).sort((a, b) => b.creado - a.creado);
   page(`${demoBar()}${top(esc(u.nombre), esc(u.puesto))}
   <div class="wrap">
-    <div class="grid2"><div class="stat teal"><small>Horas esta semana</small><b class="num">${horas(hSem)}</b></div><div class="stat"><small>Vacaciones aprobadas</small><b class="num">${mias.filter((a) => a.tipo === "vacaciones" && a.estado === "aprobada").length}</b></div></div>
+    <div class="grid2"><div class="stat teal"><small>Horas esta semana</small><b class="num">${horas(hSem)}</b></div><div class="stat"><small>Vacaciones que te quedan</small><b class="num">${saldoVac(u).quedan} <span style="font-size:14px;font-weight:500">de ${saldoVac(u).tot}</span></b></div></div>
     <div class="sec-title"><h2>Mi horario</h2><span class="tiny muted">Semana del ${fechaCorta(lunes)}</span></div>
     <div class="list">${sem.map((d, i) => `<div class="li" style="${d === today() ? "background:var(--teal-soft)" : ""}"><div style="width:44px"><div class="eyebrow" style="font-size:13px">${DIAS[(i + 1) % 7]}</div><b class="num">${new Date(d + "T12:00").getDate()}</b></div><div class="grow ${/libre/i.test(h[i] || "") ? "muted" : ""}" style="font-weight:${d === today() ? 700 : 500}">${esc(h[i] || "—")}</div><span class="tiny muted num">${trabajado(fichDia(u.id, d)) ? horas(trabajado(fichDia(u.id, d))) : ""}</span></div>`).join("")}</div>
     <div class="grid2 mt"><button class="btn" data-act="vacaciones">${I("sun")} Pedir vacaciones</button><button class="btn outline" data-act="pedir-dia">${I("cal")} Pedir día</button></div>
@@ -813,6 +813,14 @@ function vPersonal(q) {
 // Calendario de ausencias del mes (como el de ClickNoise): una fila por persona, una columna por día
 const COL_AUS = { vacaciones: "#2E9E6A", dia: "#2C6E91", medica: "#B5543C" };
 let CALM = 0;
+
+// Días de vacaciones del año (naturales, como marca la ley): por defecto 30, se cambia por persona en Equipo
+const diasVacAno = (u) => +u.diasVac || R.diasVacaciones || 30;
+function vacUsadas(uidx, est) {
+  const y = today().slice(0, 4), ini = y + "-01-01", fin = y + "-12-31";
+  return S.ausencias.filter((a) => a.uid === uidx && a.tipo === "vacaciones" && a.estado === est).reduce((n, a) => { const d = a.desde < ini ? ini : a.desde, h = a.hasta > fin ? fin : a.hasta; return h < d ? n : n + Math.round((new Date(h + "T12:00") - new Date(d + "T12:00")) / 864e5) + 1; }, 0);
+}
+const saldoVac = (u) => { const tot = diasVacAno(u), us = vacUsadas(u.id, "aprobada"), pe = vacUsadas(u.id, "pendiente"); return { tot, us, pe, quedan: tot - us }; };
 const cubreAus = (a, d) => a.estado !== "rechazada" && a.desde <= d && (a.hasta || a.desde) >= d;
 function calAusHTML() {
   // 5 semanas a partir del lunes de esta semana (las flechas avanzan 4 semanas)
@@ -822,7 +830,8 @@ function calAusHTML() {
   return `<div class="card" style="padding:14px 0 10px"><div class="between" style="padding:0 14px 10px"><b style="font-size:16px;">${MES}</b><span class="row" style="gap:6px"><button class="icon-btn" data-cm="-1" aria-label="Mes anterior">${I("back")}</button><button class="icon-btn" data-cm="1" aria-label="Mes siguiente">${I("next")}</button></span></div>
     <div class="aus-cal-w"><table class="aus-cal"><thead><tr><th></th>${dias.map((d) => { const w = new Date(d + "T12:00").getDay(); return `<th class="${w === 0 || w === 6 ? "fin" : ""} ${d === today() ? "hoy" : ""}"><small>${+d.slice(8) === 1 ? ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+d.slice(5, 7) - 1] : "DLMXJVS"[w]}</small>${+d.slice(8)}</th>`; }).join("")}</tr></thead>
     <tbody>${gente.map((u) => `<tr><th>${esc(u.nombre)}</th>${dias.map((d) => { const w = new Date(d + "T12:00").getDay(); const x = S.ausencias.find((a) => a.uid === u.id && cubreAus(a, d)); return `<td class="${w === 0 || w === 6 ? "fin" : ""} ${d === today() ? "hoy" : ""}">${x ? `<span class="aus-c ${x.estado === "pendiente" ? "pend" : ""}" style="--c:${COL_AUS[x.tipo] || COL_AUS.medica}" title="${esc(u.nombre)}: ${esc(tipoAus(x))}${x.nota ? " · " + esc(x.nota) : ""}${x.estado === "pendiente" ? " (pendiente)" : ""}"></span>` : ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
-    <div class="aus-ley" style="padding:10px 14px 0"><span><i style="background:${COL_AUS.vacaciones}"></i>Vacaciones</span><span><i style="background:${COL_AUS.dia}"></i>Día pedido</span><span><i class="pend"></i>Pendiente</span></div></div>`;
+    <div class="aus-ley" style="padding:10px 14px 0"><span><i style="background:${COL_AUS.vacaciones}"></i>Vacaciones</span><span><i style="background:${COL_AUS.dia}"></i>Día pedido</span><span><i class="pend"></i>Pendiente</span></div>
+    <div class="vac-saldos">${gente.map((u) => { const s = saldoVac(u); return `<div class="vs ${s.quedan < 0 ? "mal" : ""}"><b>${esc(u.nombre)}</b><span class="vs-n num">${s.quedan}</span><small>días le quedan de ${s.tot}${s.pe ? ` · <em>${s.pe} pend.</em>` : ""}</small></div>`; }).join("")}</div></div>`;
 }
 function corregirSheet(f) {
   const d = new Date(f.ts);
