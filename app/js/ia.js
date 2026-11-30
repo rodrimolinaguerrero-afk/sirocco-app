@@ -4,12 +4,12 @@
    =========================================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
 import { getAI, getGenerativeModel, GoogleAIBackend, Schema } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-ai.js";
-import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js";
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js";
 
 const R = window.SIROCCO;
 const app = initializeApp(R.firebase, "ia");
 // Google exige App Check para usar la IA: demuestra que la petición sale de nuestra web
-if (R.recaptcha) initializeAppCheck(app, { provider: new ReCaptchaV3Provider(R.recaptcha), isTokenAutoRefreshEnabled: true });
+if (R.recaptcha) initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(R.recaptcha), isTokenAutoRefreshEnabled: true });
 const ai = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true });
 
 const linea = Schema.object({

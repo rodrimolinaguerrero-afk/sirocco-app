@@ -23,7 +23,7 @@ window.SIROCCO = {
     appId: "1:1031456889994:web:e7dddb48b9d3f187216173"
   },
   cuentas: { dueno: "dueno@demo.app", equipo: "equipo@demo.app" },
-  recaptcha: "6Le3LDouAAAAAKXW-j3VG9BvKfFGoUAzO9utX1rh",
+  recaptcha: "6LcYLjouAAAAADDda6_23WBE_UYYFXm2gH-CN2Ws",
   destacados: [["Paella de marisco", "img/paella.jpg", 18.5, "Por persona · mínimo 2"], ["Pescado del día a la sal", "img/pescado.jpg", 21.0, "Con verduras de temporada"], ["Burrata", "img/burrata.jpg", 13.5, "Tomate cherry y albahaca"]],
   marketing: {
     seguidores: 3480, publicaciones: 412, crecimiento: 3.1,
