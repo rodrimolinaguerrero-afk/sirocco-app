@@ -62,9 +62,11 @@ Reglas:
 - Portes, envases o recargos del pie: añádelos como líneas aparte.
 - Si un dato no aparece o no se lee, pon null. No inventes nada.`;
 
-const MODELO = R.modeloIA || "gemini-3.8-flash";
+// Si el primero está saturado o se acaba su cupo gratis del día, se prueba el siguiente
+const MODELOS = [R.modeloIA, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest"].filter((m, i, l) => m && l.indexOf(m) === i);
+const MODELO = MODELOS[0];
 const conf = { responseMimeType: "application/json", responseSchema: esquema };
-const modelo = (ahorro) => getGenerativeModel(ai, { model: MODELO, generationConfig: ahorro ? { ...conf, thinkingConfig: { thinkingLevel: "low" } } : conf });
+const modelo = (nombre, ahorro) => getGenerativeModel(ai, { model: nombre, generationConfig: ahorro ? { ...conf, thinkingConfig: { thinkingLevel: "low" } } : conf });
 const conLimite = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
 
 function textoError(e) {
@@ -72,6 +74,7 @@ function textoError(e) {
   if (m === "timeout") return "La IA está tardando demasiado. Vuelve a intentarlo en un momento o apúntalo a mano";
   if (m.includes("app check") || m.includes("appcheck") || m.includes("401")) return "Google no ha aceptado el permiso de App Check (la clave de Fraud Defense)";
   if (m.includes("high demand") || m.includes("overloaded") || m.includes("503") || m.includes("500")) return "Google tiene la IA saturada ahora mismo. Prueba otra vez en unos minutos";
+  if (m.includes("per day") || m.includes("perday")) return "Se ha gastado la lectura gratis de hoy. Mañana se renueva; mientras tanto, apúntalo a mano";
   if (m.includes("429") || m.includes("quota") || m.includes("resource_exhausted")) return "Se ha superado el límite de uso de la IA. Espera un minuto y vuelve a probar";
   if (m.includes("404") || m.includes("not found") || m.includes("no longer available")) return `El modelo «${MODELO}» ya no está disponible`;
   if (m.includes("json")) return "La IA devolvió una respuesta que no se pudo entender. Vuelve a intentarlo";
@@ -83,14 +86,23 @@ window.IA = {
   /** fotos: dataURLs (imágenes o PDF). catalogo: nombres de productos ya conocidos. */
   async leerAlbaran(fotos, catalogo = []) {
     const partes = [{ text: prompt(catalogo.slice(0, 600)) }, ...fotos.map((d) => ({ inlineData: { mimeType: (d.match(/^data:([^;]+);/) || [])[1] || "image/jpeg", data: d.split(",")[1] } }))];
-    try {
-      let r;
-      try { r = await conLimite(modelo(true).generateContent(partes), 100000); }
-      catch (e) {
-        const m = String(e?.message || e).toLowerCase();
-        if (!m.includes("thinking") && !m.includes("400")) throw e;
-        r = await conLimite(modelo(false).generateContent(partes), 100000); // el modelo no admite el modo ahorro
+    let r, ultimo;
+    for (const nombre of MODELOS) {
+      try {
+        try { r = await conLimite(modelo(nombre, true).generateContent(partes), 90000); }
+        catch (e) {
+          const m = String(e?.message || e).toLowerCase();
+          if (!m.includes("thinking") || m.includes("429")) throw e;
+          r = await conLimite(modelo(nombre, false).generateContent(partes), 90000); // el modelo no admite el modo ahorro
+        }
+        break;
+      } catch (e) {
+        ultimo = e; r = null; console.warn("[IA]", nombre, e?.message);
+        if (!/429|quota|500|503|high demand|overloaded|timeout|404|not found|no longer/i.test(String(e?.message || e))) break;
       }
+    }
+    try {
+      if (!r) throw ultimo;
       const d = JSON.parse(r.response.text().replace(/^```(json)?|```$/g, "").trim());
       return { ...d, lineas: d.lineas || [] };
     } catch (e) {
