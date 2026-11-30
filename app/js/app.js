@@ -13,7 +13,7 @@ const app = $("#app");
 /* ---------- Datos ---------- */
 let S;
 const NUBE = window.Nube;
-function vacio() { const s = SEED(); ["usuarios", "fichajes", "ausencias", "reservas", "compra", "albaranes", "facturas", "recetas", "avisos", "auditoria"].forEach((k) => (s[k] = [])); return s; }
+function vacio() { const s = SEED(); ["usuarios", "fichajes", "ausencias", "reservas", "compra", "albaranes", "facturas", "recetas", "avisos", "auditoria", "caja"].forEach((k) => (s[k] = [])); return s; }
 function load() {
   if (NUBE) { if (!S) { S = vacio(); NUBE.start(S, alCambiarNube); } return; }
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
@@ -495,6 +495,8 @@ function vEquipoHoy() {
   const extra = [];
   const pen = S.reservas.filter((r) => r.estado === "pendiente" && r.fecha >= today()).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
   if (pen.length) extra.push(["#/e/reservas", "alert", "var(--red-soft)", "var(--red)", `<b>${pen.length} ${pen.length === 1 ? "reserva" : "reservas"} de la app</b> por confirmar`, `${esc(pen[0].nombre)} · ${pen[0].fecha === today() ? "hoy" : pen[0].fecha === addDays(today(), 1) ? "mañana" : fechaCorta(pen[0].fecha)} ${pen[0].hora} · ${pen[0].pax} personas`]);
+  const recM = S.reservas.filter((r) => r.fecha === addDays(today(), 1) && !["rechazada", "anulada"].includes(r.estado) && (r.tel || "").replace(/\D/g, "").length >= 9 && !r.recordado);
+  if (recM.length && new Date().getHours() >= 12) extra.push(["#/e/reservas", "wa", "var(--olive-soft)", "var(--olive)", `<b>Recordar ${recM.length} ${recM.length === 1 ? "reserva" : "reservas"} de mañana</b> por WhatsApp`, "En Reservas, un toque por cliente"]);
   const sp = pedidosSinPedir(), diaPed = [5, 0].includes(new Date().getDay());
   if (sp.length) extra.push(["#/e/compra?l=pedidos", "cart", "var(--sand-soft)", "#9A6B1F", `<b>${sp.length} ${sp.length === 1 ? "pedido" : "pedidos"}</b> sin pedir esta semana${diaPed ? " · <b>hoy toca repasarlos</b>" : ""}`, esc(sp.slice(0, 4).map((c) => c.producto).join(", ")) + (sp.length > 4 ? "…" : "")]);
   const nc = S.compra.filter((c) => !c.hecho && (c.lista || "compra") === "compra");
@@ -539,12 +541,14 @@ function vReservasEquipo() {
     </div>
     ${(() => { const ls = [["salon", "comida", "Salón mediodía"], ["salon", "cena", "Salón noche"], ["terraza", "comida", "Terraza mediodía"], ["terraza", "cena", "Terraza noche"]].filter(([z, t]) => lleno(RF, z, t)).map((x) => x[2]); return `<button class="btn small block mt-s ${ls.length ? "danger" : "outline"}" data-full="1">${ls.length ? "Completo: " + ls.join(", ") : "Marcar salón o terraza completos"}</button>`; })()}
     ${(() => { const pen = S.reservas.filter((r) => r.estado === "pendiente" && r.fecha >= today()); return pen.length ? `<div class="note warn mt-s" style="flex-direction:column;gap:8px"><div class="row">${I("bell")}<b>${pen.length} ${pen.length === 1 ? "reserva por confirmar" : "reservas por confirmar"} desde la app</b></div>${pen.map((r) => `<button class="pill" data-r="${r.id}" style="justify-content:space-between;width:100%;min-height:40px"><span>${esc(r.nombre)} · ${r.pax}p · ${fechaCorta(r.fecha)} ${r.hora}</span><b>Revisar</b></button>`).join("")}</div>` : ""; })()}
+    ${(() => { const l = S.reservas.filter((r) => r.fecha === addDays(today(), 1) && !["rechazada", "anulada"].includes(r.estado) && (r.tel || "").replace(/\D/g, "").length >= 9 && !r.recordado); return l.length ? `<button class="note mt-s" data-recs="1" style="width:100%;text-align:left;border:0;cursor:pointer">${I("wa")}<div><b>Recordar las reservas de mañana · ${l.length} sin enviar</b><div class="tiny">WhatsApp con el mensaje ya escrito</div></div></button>` : ""; })()}
     ${rs.length ? grupo("Comida", comida) + grupo("Cena", cena) : `<div class="empty">No hay reservas este día.</div>`}
     <button class="btn block mt" data-act="nueva-reserva">${I("plus")} Apuntar reserva</button>
   </div>`, me().rol === "dueno" ? "dueno" : "equipo", "#/e/reservas");
   $$("[data-d]").forEach((b) => (b.onclick = () => { RF = b.dataset.d; vReservasEquipo(); }));
   const on = $(".day.on"); on && on.scrollIntoView({ inline: "center", block: "nearest" });
   $$("[data-full]").forEach((b) => (b.onclick = () => completosSheet(RF)));
+  $$("[data-recs]").forEach((x) => (x.onclick = recordatoriosSheet));
   $$("[data-r]").forEach((b) => (b.onclick = () => reservaSheet(S.reservas.find((r) => r.id === b.dataset.r))));
 }
 function parseDictado(t) {
@@ -599,6 +603,15 @@ function reservaSheet(r) {
       rec.onresult = (e) => { const t = e.results[0][0].transcript; const o = parseDictado(t); if (o.nombre) $("#s-n", sh).value = o.nombre; if (o.pax) $("#s-p", sh).value = o.pax; if (o.hora) { const hs = horasT(turnoDe(o.hora)); const cerca = hs.reduce((b, h) => (Math.abs(min(h) - min(o.hora)) < Math.abs(min(b) - min(o.hora)) ? h : b), hs[0]); tu = turnoDe(o.hora); $$("[data-stu]", sh).forEach((x) => x.classList.toggle("on", x.dataset.stu === tu)); horaSel = cerca; pintaRueda(); } if (o.zona) $("#s-z", sh).value = o.zona; toast("«" + t + "»"); };
       rec.onend = () => (mic.style.background = ""); rec.onerror = () => toast("No te he entendido, prueba otra vez"); rec.start();
     };
+  });
+}
+
+function recordatoriosSheet() {
+  const l = S.reservas.filter((r) => r.fecha === addDays(today(), 1) && !["rechazada", "anulada"].includes(r.estado) && (r.tel || "").replace(/\D/g, "").length >= 9).sort((x, y) => x.hora.localeCompare(y.hora));
+  const url = (r) => { const n = r.tel.replace(/\D/g, ""); return `https://wa.me/${n.length === 9 ? "34" + n : n}?text=${encodeURIComponent(`Hola ${r.nombre}, te recordamos tu reserva en ${R.nombre} mañana, ${fechaLarga(r.fecha).toLowerCase()}, a las ${r.hora} para ${r.pax} ${r.pax === 1 ? "persona" : "personas"}. Si no puedes venir, avísanos por aquí. ¡Te esperamos!`)}`; };
+  sheet(`<h2>Recordar reservas de mañana</h2><p class="small muted" style="margin-top:-6px">Pulsa cada una: se abre WhatsApp con el mensaje escrito y solo tienes que enviarlo.</p>
+    <div class="list">${l.map((r) => `<a class="li" href="${url(r)}" target="_blank" rel="noopener" data-rec="${r.id}" style="${r.recordado ? "opacity:.55" : ""}"><div class="grow"><div class="t">${r.hora} · ${esc(r.nombre)} · ${r.pax}p</div><div class="s">${esc(r.tel)}</div></div><span class="badge ${r.recordado ? "ok" : ""}">${r.recordado ? "Enviado" : "Recordar"}</span></a>`).join("")}</div>`, (sh) => {
+    $$("[data-rec]", sh).forEach((x) => x.addEventListener("click", () => { const r = S.reservas.find((y) => y.id === x.dataset.rec); r.recordado = Date.now(); save(); x.style.opacity = ".55"; const bd = $(".badge", x); bd.textContent = "Enviado"; bd.classList.add("ok"); }));
   });
 }
 
@@ -725,7 +738,10 @@ function albaranSheet() {
       // Igual que en Belle Époque: avisa si ya hay un albarán de ese proveedor con el mismo número
       if (numAlb && !dupOk && S.albaranes.some((x) => x.numero && x.proveedor === prov && x.numero.replace(/\s/g, "").toLowerCase() === numAlb.replace(/\s/g, "").toLowerCase())) { dupOk = true; return toast("Ya hay un albarán de este proveedor con ese número. Si no es repetido, pulsa Guardar otra vez"); }
       const a = { id: uid(), proveedor: prov, fecha: $("#a-f", sh).value, por: me().nombre, lineas: ls, fotos: fs, foto: fs[0] || null, numero: numAlb || "" };
-      S.albaranes.push(a); aviso(`${me().nombre} subió un albarán de ${a.proveedor}`, "dueno", "#/d/compras"); save(); closeSheet(); toast("Albarán guardado"); render();
+      // Aviso al jefe si algún producto llega más de un 10 % más caro que la última vez
+      const antes = productos(); const subidas = ls.map(([n, , u, pr]) => { const p0 = antes.find((x) => x.nombre.toLowerCase() === n.toLowerCase() && x.ud === u); return p0 && p0.precio > 0 && pr > p0.precio * 1.1 && a.fecha >= p0.fecha ? { n, u, p0: p0.precio, pr, pc: Math.round((pr / p0.precio - 1) * 100), platos: S.recetas.filter((r) => r.ingredientes.some((g) => g[0].toLowerCase() === n.toLowerCase())).map((r) => r.plato) } : null; }).filter(Boolean);
+      S.albaranes.push(a); aviso(`${me().nombre} subió un albarán de ${a.proveedor}`, "dueno", "#/d/compras");
+      subidas.forEach((s) => aviso(`Sube el precio: ${s.n} de ${eur(s.p0)} a ${eur(s.pr)}/${s.u} (+${s.pc} %) · ${a.proveedor}${s.platos.length ? ` · afecta a ${s.platos.join(", ")}` : ""}`, "dueno", "#/d/costes")); save(); closeSheet(); toast("Albarán guardado"); render();
     };
   });
 }

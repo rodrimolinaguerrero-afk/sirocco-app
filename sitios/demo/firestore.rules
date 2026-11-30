@@ -23,8 +23,15 @@ service cloud.firestore {
 
     // Fichajes y ausencias: el equipo los crea; solo el dueño los corrige o aprueba
     match /fichajes/{id} { allow read, create: if esEquipo(); allow update, delete: if esDueno(); }
-    match /ausencias/{id} { allow read, create: if esEquipo(); allow update, delete: if esDueno(); }
+    // El equipo puede añadir el justificante a su ausencia, pero no aprobarla (el estado no puede cambiar)
+    match /ausencias/{id} {
+      allow read, create: if esEquipo();
+      allow update: if esDueno() || (esEquipo() && request.resource.data.get('estado', '') == resource.data.get('estado', ''));
+      allow delete: if esDueno();
+    }
     match /auditoria/{id} { allow read, write: if esDueno(); }
+    // Cierre de caja: solo el dueño
+    match /caja/{id} { allow read, write: if esDueno(); }
 
     // Fotos: los justificantes médicos (privado) solo los ve el dueño
     match /fotos/{id} {

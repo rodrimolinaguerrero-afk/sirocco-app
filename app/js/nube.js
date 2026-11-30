@@ -25,9 +25,11 @@ const COLS = {
   facturas: () => db.collection("facturas"),
   recetas: () => db.collection("recetas"),
   usuarios: () => db.collection("usuarios"),
-  auditoria: () => db.collection("auditoria").orderBy("at", "desc").limit(60)
+  auditoria: () => db.collection("auditoria").orderBy("at", "desc").limit(60),
+  caja: () => db.collection("caja").where("fecha", ">=", iso(haceDias(800)))
 };
-const CONFIG = ["menuDia", "completo", "horario", "proveedores", "habituales"];
+const SOLO_DUENO = ["auditoria", "caja"]; // colecciones que solo ve el dueño
+const CONFIG = ["menuDia", "completo", "horario", "proveedores", "habituales", "ajustes"];
 
 let S = null, aviso = () => {}, unsubs = [], last = {}, listo = false;
 function rol() {
@@ -41,6 +43,7 @@ function campos(col, o) {
   if (o.ts) c.ts = o.ts;
   if (o.at) c.at = o.at;
   if (col === "reservas") { c.estado = o.estado || "confirmada"; c.origen = o.origen || "equipo"; if (o.uid) c.uid = o.uid; }
+  if (col === "ausencias") c.estado = o.estado || "pendiente"; // las reglas no dejan al equipo cambiar el estado
   return c;
 }
 
@@ -49,7 +52,7 @@ function suscribir() {
   const r = rol(); if (!r) return;
   const cargadas = new Set(); let total = 0;
   const marca = (n) => { cargadas.add(n); if (cargadas.size >= total) listo = true; aviso("datos"); };
-  total = r === "cliente" ? 2 : 1 + Object.keys(COLS).filter((c) => c !== "auditoria" || r === "dueno").length;
+  total = r === "cliente" ? 2 : 1 + Object.keys(COLS).filter((c) => !SOLO_DUENO.includes(c) || r === "dueno").length;
   // Configuración (pública: menú del día, completos…)
   unsubs.push(db.collection("config").onSnapshot((snap) => {
     snap.forEach((d) => { try { S[d.id] = JSON.parse(d.data().j); last["config/" + d.id] = d.data().j; } catch (e) {} });
@@ -62,7 +65,7 @@ function suscribir() {
     return;
   }
   Object.keys(COLS).forEach((col) => {
-    if (col === "auditoria" && r !== "dueno") return;
+    if (SOLO_DUENO.includes(col) && r !== "dueno") return;
     unsubs.push(COLS[col]().onSnapshot((snap) => {
       Object.keys(last).forEach((k) => { if (k.startsWith(col + "/")) delete last[k]; });
       S[col] = snap.docs.map((d) => { last[col + "/" + d.id] = d.data().j; return JSON.parse(d.data().j); });
@@ -86,7 +89,7 @@ async function hacerSync() {
   const r = rol(); if (!r || !listo) return;
   let batch = db.batch(), n = 0; const lotes = [];
   const add = (fn) => { fn(batch); if (++n >= 400) { lotes.push(batch); batch = db.batch(); n = 0; } };
-  const cols = r === "cliente" ? ["reservas", "avisos"] : Object.keys(COLS).filter((c) => c !== "auditoria" || r === "dueno");
+  const cols = r === "cliente" ? ["reservas", "avisos"] : Object.keys(COLS).filter((c) => !SOLO_DUENO.includes(c) || r === "dueno");
   for (const col of cols) {
     const ahora = {};
     for (const o of S[col] || []) {

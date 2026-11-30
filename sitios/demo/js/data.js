@@ -137,6 +137,9 @@ window.SEED = function () {
       { id: "c6", producto: "Harina", cantidad: "", por: "Sofía", hecho: false, lista: "pedidos" },
       { id: "c7", producto: "Levadura", cantidad: "", por: "Sofía", hecho: false, lista: "pedidos" }
     ],
+    // Cierres de caja de ejemplo (los lunes cerrado)
+    caja: Array.from({ length: 75 }, (_, i) => i + 1).filter((i) => new Date(d(-i) + "T12:00").getDay() !== 1).map((i) => { const fin = [0, 6].includes(new Date(d(-i) + "T12:00").getDay()); const t = Math.round((fin ? 2300 : 1450) + ((i * 137) % 420)); const ef = Math.round(t * 0.28 * 100) / 100, bz = Math.round(t * 0.04 * 100) / 100, tj = Math.round((t - ef - bz) * 100) / 100; const des = i % 9 === 0 ? -6.5 : i % 13 === 0 ? 4.2 : 0, sal = i % 7 === 0 ? 23.4 : 0; return { id: "cj" + i, fecha: d(-i), tarjeta: tj, efectivo: ef, otros: bz, fondo: 150, contado: Math.round((150 + ef - sal + des) * 100) / 100, salidas: sal, nota: i % 7 === 0 ? "Pan y hielo pagados en efectivo" : "", por: "Dueño" }; }),
+    ajustes: { resenas: "" },
     habituales: {
       "servilletas": { nombre: "Servilletas", n: 9, ultima: ts(-6, 11, 0) }, "papel film": { nombre: "Papel film", n: 6, ultima: ts(-6, 11, 0) },
       "limones": { nombre: "Limones", n: 8, ultima: ts(-3, 10, 0) }, "nata para cocinar": { nombre: "Nata para cocinar", n: 5, ultima: ts(-10, 10, 0) },

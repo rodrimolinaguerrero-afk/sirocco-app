@@ -10,7 +10,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const root = $("#panel");
 let S;
 const NUBE = window.Nube;
-function vacio() { const s = SEED(); ["usuarios", "fichajes", "ausencias", "reservas", "compra", "albaranes", "facturas", "recetas", "avisos", "auditoria"].forEach((k) => (s[k] = [])); return s; }
+function vacio() { const s = SEED(); ["usuarios", "fichajes", "ausencias", "reservas", "compra", "albaranes", "facturas", "recetas", "avisos", "auditoria", "caja"].forEach((k) => (s[k] = [])); return s; }
 function load() {
   if (NUBE) { if (!S) { S = vacio(); NUBE.start(S, alCambiarNube); } return; }
   if (S) return;
@@ -186,7 +186,7 @@ function vLogin() {
 }
 
 /* ---------- Estructura ---------- */
-const NAV = [["resumen", "home", "Mi negocio"], ["reservas", "cal", "Reservas"], ["personal", "users", "Personal"], ["compras", "receipt", "Gastos y facturas"], ["costes", "chart", "Costes de platos"], ["menu", "coffee", "Menú del día"]];
+const NAV = [["resumen", "home", "Mi negocio"], ["reservas", "cal", "Reservas"], ["personal", "users", "Personal"], ["compras", "receipt", "Gastos y facturas"], ["caja", "cash", "Caja"], ["costes", "chart", "Costes de platos"], ["menu", "coffee", "Menú del día"]];
 function shell(sec, title, body, actions = "") {
   const cnt = { reservas: pendientes().length, personal: solicitudes().length, compras: cuadre(mesActivo()).filter((c) => c.estado === "mal").length };
   root.innerHTML = `<div class="shell"><aside class="side">
@@ -228,7 +228,7 @@ function vResumen() {
       ${rs.length ? `<table class="tbl"><thead><tr><th>Hora</th><th>Nombre</th><th class="r">Pax</th><th>Zona</th><th>Nota</th><th>Estado</th></tr></thead><tbody>${rs.map((r) => `<tr class="click" data-res="${r.id}"><td class="num"><b>${r.hora}</b></td><td>${esc(r.nombre)}</td><td class="r num">${r.pax}</td><td>${r.zona === "terraza" ? "Terraza" : "Salón"}</td><td class="muted small">${esc(r.nota) || "—"}</td><td>${r.estado === "pendiente" ? '<span class="badge warn">Por confirmar</span>' : '<span class="badge ok">Confirmada</span>'}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No hay reservas hoy.</div>`}
     </div>
     <div class="card"><div class="card-h"><h2>Avisos</h2>${S.avisos.some((a) => !a.leido) ? `<button class="link" data-act="leidos">Marcar leídos</button>` : ""}</div>
-      ${avisos.length ? `<div class="list">${avisos.map((a) => `<a class="it" href="${(a.ir || "").replace("#/e/reservas", "#reservas").replace("#/d/personal?t=ausencias", "#personal?t=ausencias").replace("#/d/compras", "#compras") || "#resumen"}" style="text-decoration:none;color:inherit"><span style="color:${a.leido ? "#B9B0A0" : "var(--teal)"};width:20px">${I("bell")}</span><div style="flex:1"><div style="font-weight:${a.leido ? 500 : 650}">${esc(a.texto)}</div><div class="tiny muted">${hace(a.ts)}</div></div></a>`).join("")}</div>` : `<div class="empty small">Aquí aparecen las reservas desde la app, las solicitudes de vacaciones, los justificantes y los albaranes que sube el equipo.</div>`}
+      ${avisos.length ? `<div class="list">${avisos.map((a) => `<a class="it" href="${(a.ir || "").replace("#/e/reservas", "#reservas").replace("#/d/personal?t=ausencias", "#personal?t=ausencias").replace("#/d/costes", "#costes").replace("#/d/compras", "#compras").replace("#/d/compras", "#compras") || "#resumen"}" style="text-decoration:none;color:inherit"><span style="color:${a.leido ? "#B9B0A0" : "var(--teal)"};width:20px">${I("bell")}</span><div style="flex:1"><div style="font-weight:${a.leido ? 500 : 650}">${esc(a.texto)}</div><div class="tiny muted">${hace(a.ts)}</div></div></a>`).join("")}</div>` : `<div class="empty small">Aquí aparecen las reservas desde la app, las solicitudes de vacaciones, los justificantes y los albaranes que sube el equipo.</div>`}
     </div>
   </div>
   <div class="g g3 mt">
@@ -328,8 +328,11 @@ function vReservas() {
       <div class="row small"><span><span class="dot" style="background:var(--teal)"></span>Salón</span><span><span class="dot" style="background:var(--sand)"></span>Terraza</span><span><span class="dot" style="border:1.5px dashed var(--sand)"></span>Por confirmar</span></div></div>
       <div class="week">${dias.map(col).join("")}</div>`;
   }
-  shell("reservas", "Reservas", penHtml + body, `<button class="btn" data-act="nueva-res">${I("plus")} Nueva reserva</button>`);
+  shell("reservas", "Reservas", penHtml + waClientesHTML() + body, `<button class="btn" data-act="nueva-res">${I("plus")} Nueva reserva</button>`);
   $$("[data-rv]").forEach((b) => (b.onclick = () => { RV = b.dataset.rv; render(); }));
+  $$("[data-warec]").forEach((b) => b.addEventListener("click", () => { const r = S.reservas.find((x) => x.id === b.dataset.warec); r.recordado = Date.now(); save(); setTimeout(render, 300); }));
+  $$("[data-wares]").forEach((b) => b.addEventListener("click", (e) => { const r = S.reservas.find((x) => x.id === b.dataset.wares); if (!(S.ajustes || {}).resenas && !b.dataset.s) { e.preventDefault(); b.dataset.s = 1; return toast("Pega antes el enlace de reseñas de Google (abajo). Si quieres enviarlo sin enlace, pulsa otra vez"); } r.resena = Date.now(); save(); setTimeout(render, 300); }));
+  const lres = $("#lres"); if (lres) lres.onchange = () => { S.ajustes = { ...(S.ajustes || {}), resenas: lres.value.trim() }; save(); toast("Enlace guardado"); render(); };
   $$("[data-ag]").forEach((b) => (b.onclick = () => { const n = +b.dataset.ag; FLIP = n > 0 ? "flip-next" : n < 0 ? "flip-prev" : ""; AG = n ? addDays(AG, n) : today(); render(); }));
   const agd = $("#agd"); if (agd) agd.onchange = () => { if (agd.value) { AG = agd.value; render(); } };
   $$("[data-agd]").forEach((b) => (b.onclick = () => { FLIP = b.dataset.agd > AG ? "flip-next" : "flip-prev"; AG = b.dataset.agd; RV = "agenda"; render(); }));
@@ -342,6 +345,23 @@ function vReservas() {
   $$("[data-fk]").forEach((b) => (b.onclick = () => { const [z, t] = b.dataset.fk.split("-"); const c = { ...(S.completo[AG] || {}) }; const era = lleno(AG, z, t); if (c[z]) { c[z + "-comida"] = c[z + "-cena"] = true; delete c[z]; } c[b.dataset.fk] = !era; S.completo[AG] = c; save(); toast(`${z === "salon" ? "Salón" : "Terraza"} ${t === "comida" ? "mediodía" : "noche"}: ${era ? "vuelve a estar libre" : "completo"}`); render(); }));
   $$("[data-full]").forEach((b) => (b.onclick = () => { const d = b.dataset.full; const c = S.completo[d] || {}; const opt = (k, t) => `<label class="row" style="padding:10px 0;border-bottom:1px solid var(--line-2);cursor:pointer"><input type="checkbox" data-ck="${k}" ${c[k] || c[k.split("-")[0]] ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--red)"> ${t}</label>`;
     modal(`<h2>Completos · ${fechaLarga(d)}</h2><p class="muted">Lo que marques deja de ofrecerse en la app de clientes, y si alguien intenta apuntar ahí le saldrá un aviso.</p>${opt("salon-comida", "Salón · mediodía")}${opt("salon-cena", "Salón · noche")}${opt("terraza-comida", "Terraza · mediodía")}${opt("terraza-cena", "Terraza · noche")}<div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cancelar</button><button class="btn" id="fok">Guardar</button></div>`, (m) => { $("#fok", m).onclick = () => { const o = {}; $$("[data-ck]", m).forEach((i) => (o[i.dataset.ck] = i.checked)); S.completo[d] = o; save(); closeModal(); render(); }; }); }));
+}
+// WhatsApp a clientes: recordar la reserva el día antes y pedir reseña después de venir
+const telOk = (r) => (r.tel || "").replace(/\D/g, "").length >= 9;
+const waUrl = (r, txt) => { const n = (r.tel || "").replace(/\D/g, ""); return `https://wa.me/${n.length === 9 ? "34" + n : n}?text=${encodeURIComponent(txt)}`; };
+const txtRecordatorio = (r) => `Hola ${r.nombre}, te recordamos tu reserva en ${R.nombre} mañana, ${fechaLarga(r.fecha).toLowerCase()}, a las ${r.hora} para ${r.pax} ${r.pax === 1 ? "persona" : "personas"}. Si no puedes venir, avísanos por aquí. ¡Te esperamos!`;
+const txtResena = (r) => `Hola ${r.nombre}, gracias por venir a ${R.nombre}. Si te gustó, nos ayudaría muchísimo que nos dejaras una reseña en Google${(S.ajustes || {}).resenas ? ": " + S.ajustes.resenas : "."} ¡Gracias y hasta pronto!`;
+function waClientesHTML() {
+  const vivas = (r) => !["rechazada", "anulada"].includes(r.estado) && telOk(r);
+  const man = S.reservas.filter((r) => r.fecha === addDays(today(), 1) && vivas(r)).sort((x, y) => x.hora.localeCompare(y.hora));
+  const ahoraHM = new Date().toTimeString().slice(0, 5);
+  const res = S.reservas.filter((r) => vivas(r) && r.estado !== "pendiente" && (r.fecha === addDays(today(), -1) || (r.fecha === today() && r.hora < ahoraHM))).sort((x, y) => (y.fecha + y.hora).localeCompare(x.fecha + x.hora));
+  const fila = (r, tipo) => { const hecho = tipo === "rec" ? r.recordado : r.resena; return `<div class="it between" style="${hecho ? "opacity:.55" : ""}"><span><b>${esc(r.nombre)}</b> · ${r.pax}p · ${tipo === "rec" ? r.hora : (r.fecha === today() ? "hoy" : "ayer") + " " + r.hora}</span><a class="btn sm ${hecho ? "outline" : "olive"}" href="${waUrl(r, tipo === "rec" ? txtRecordatorio(r) : txtResena(r))}" target="_blank" rel="noopener" data-wa${tipo}="${r.id}">${hecho ? "Enviado ✓" : tipo === "rec" ? "Recordar" : "Pedir reseña"}</a></div>`; };
+  if (!man.length && !res.length) return "";
+  return `<div class="card" style="margin-bottom:18px"><div class="card-h"><h2>WhatsApp a clientes</h2><span class="tiny muted">Se abre WhatsApp con el mensaje ya escrito; solo tienes que darle a enviar</span></div>
+    <div class="g g2"><div><div class="eyebrow">Recordar las reservas de mañana · ${man.filter((r) => !r.recordado).length} pendientes</div><div class="list" style="margin-top:6px">${man.map((r) => fila(r, "rec")).join("") || '<div class="it muted">Mañana no hay reservas con teléfono.</div>'}</div></div>
+    <div><div class="eyebrow">Pedir reseña en Google · clientes de ayer y hoy</div><div class="list" style="margin-top:6px">${res.map((r) => fila(r, "res")).join("") || '<div class="it muted">Aún no hay clientes que hayan venido.</div>'}</div>
+      <label class="field mt-s"><span class="tiny">Enlace para dejar reseña en Google</span><input class="input" id="lres" value="${esc((S.ajustes || {}).resenas || "")}" placeholder="Pega aquí el enlace de tu ficha de Google (Compartir → enlace de reseñas)"></label></div></div></div>`;
 }
 function waCliente(r, txt) { const n = (r.tel || "").replace(/\D/g, ""); if (n.length >= 9) window.open(`https://wa.me/${n.length === 9 ? "34" + n : n}?text=${encodeURIComponent(txt)}`, "_blank"); }
 function confirmar(r, si) {
@@ -389,7 +409,7 @@ function vPersonal(q) {
     </tbody></table></div><p class="tiny muted">Escribe directamente en cada casilla: un turno por línea, o «Libre». Se guarda solo y cada empleado lo ve en su móvil.</p>`;
   } else if (t === "fichajes") {
     const tot = (u) => dias.reduce((a, d) => a + trabajado(fichDia(u.id, d), finDia(d)), 0);
-    body = `<div class="between mt" style="margin-bottom:12px"><div class="row"><button class="btn sm outline" data-ps="-7">${I("back")}</button><b>Semana del ${fechaCorta(dias[0])} al ${fechaCorta(dias[6])}</b><button class="btn sm outline" data-ps="7">${I("next")}</button></div><button class="btn outline" data-act="csv">${I("down")} Descargar registro del mes (Excel)</button></div>
+    body = `<div class="between mt" style="margin-bottom:12px"><div class="row"><button class="btn sm outline" data-ps="-7">${I("back")}</button><b>Semana del ${fechaCorta(dias[0])} al ${fechaCorta(dias[6])}</b><button class="btn sm outline" data-ps="7">${I("next")}</button></div><div class="row"><button class="btn outline" data-act="csv">${I("down")} Excel</button><button class="btn" data-act="registro">${I("file")} Registro horario (PDF)</button></div></div>
     <div class="card pad0 scroll"><table class="tbl"><thead><tr><th>Empleado</th>${dias.map((d) => `<th class="r">${DIAS[new Date(d + "T12:00").getDay()]} ${new Date(d + "T12:00").getDate()}</th>`).join("")}<th class="r">Total</th></tr></thead><tbody>
       ${equipo().map((u) => `<tr><td><b>${esc(u.nombre)}</b></td>${dias.map((d) => { const l = fichDia(u.id, d); return `<td class="r">${l.length ? `<button class="link num" data-dia="${u.id}|${d}" style="font-weight:600">${horas(trabajado(l, finDia(d)))}</button>${l.some((x) => x.editado) ? ' <span title="Corregido" style="color:var(--red)">✎</span>' : ""}` : '<span class="muted">—</span>'}</td>`; }).join("")}<td class="r num"><b>${horas(tot(u))}</b></td></tr>`).join("")}
     </tbody></table></div>
@@ -696,6 +716,102 @@ function recetaModal(r) {
   });
 }
 
+/* ---------- Registro horario mensual (obligatorio: RD-ley 8/2019) ---------- */
+function registroModal() {
+  const mesA = today().slice(0, 7), d0 = new Date(today() + "T12:00"); d0.setDate(1); d0.setMonth(d0.getMonth() - 1); const mesP = iso(d0).slice(0, 7);
+  modal(`<h2>Registro horario</h2><p class="muted" style="margin-top:-8px">Hoja mensual de cada trabajador con su entrada, salida y pausas de cada día, lista para imprimir o guardar en PDF y firmar. La ley obliga a guardarla 4 años.</p>
+    <div class="g g2"><label class="field"><span>Trabajador</span><select class="input" id="rgu"><option value="">Todos (una hoja por persona)</option>${equipo().map((u) => `<option value="${u.id}">${esc(u.nombre)}</option>`).join("")}</select></label><label class="field"><span>Mes</span><input class="input" type="month" id="rgm" value="${mesP}" max="${mesA}"></label></div>
+    <p class="tiny muted">En el cuadro de imprimir, elige «Guardar como PDF» si lo quieres en archivo.</p>
+    <div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cancelar</button><button class="btn" id="rgok">${I("file")} Abrir para imprimir</button></div>`, (m) => {
+    $("#rgok", m).onclick = () => { const u = $("#rgu", m).value, mes = $("#rgm", m).value; if (!mes) return toast("Elige el mes"); const w = window.open("", "_blank"); if (!w) return toast("El navegador ha bloqueado la ventana: permite las ventanas emergentes"); w.document.write(registroHTML(u ? [u] : equipo().map((x) => x.id), mes)); w.document.close(); setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 400); closeModal(); };
+  });
+}
+function registroHTML(uids, mes) {
+  const [y, mo] = mes.split("-").map(Number), nd = new Date(y, mo, 0).getDate();
+  const h = (ts) => new Date(ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  const hm = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`; };
+  const hoja = (uidx) => {
+    const u = S.usuarios.find((x) => x.id === uidx) || { nombre: "", puesto: "" }; let total = 0, dias = 0; const notas = [];
+    const filas = Array.from({ length: nd }, (_, i) => { const f = `${mes}-${String(i + 1).padStart(2, "0")}`; const l = fichDia(uidx, f); const dd = new Date(f + "T12:00");
+      const tramos = []; let ini = null, pausa = 0, pIni = null;
+      l.forEach((x) => { if (x.tipo === "entrada") ini = x; else if (x.tipo === "pausa") pIni = x.ts; else if (x.tipo === "vuelta" && pIni) { pausa += x.ts - pIni; pIni = null; } else if (x.tipo === "salida" && ini) { tramos.push([ini, x]); ini = null; } if (x.editado) notas.push(`${dd.getDate()}/${mo}: ${TIPO[x.tipo] || x.tipo} corregida (antes ${h(x.original)})`); });
+      if (ini) tramos.push([ini, null]);
+      const t = l.length ? trabajado(l, finDia(f)) : 0; total += t; if (l.length) dias++;
+      const aus = S.ausencias.find((a) => a.uid === uidx && a.estado === "aprobada" && a.desde <= f && (a.hasta || a.desde) >= f);
+      return `<tr${dd.getDay() === 0 || dd.getDay() === 6 ? ' class="fin"' : ""}><td>${dd.getDate()}</td><td>${DIAS[dd.getDay()]}</td><td>${tramos.map(([e]) => h(e.ts) + (e.editado ? "*" : "")).join("<br>") || ""}</td><td>${tramos.map(([, s]) => (s ? h(s.ts) + (s.editado ? "*" : "") : "—")).join("<br>")}</td><td>${pausa ? hm(pausa) : ""}</td><td><b>${t ? hm(t) : ""}</b></td><td class="o">${aus ? (aus.tipo === "vacaciones" ? "Vacaciones" : "Ausencia: " + (aus.motivo || "permiso")) : !l.length ? "" : ""}</td></tr>`; }).join("");
+    return `<section><header><div><div class="t">Registro diario de jornada</div><div class="s">${MESES[mo - 1]} ${y}</div></div><div class="emp"><b>${esc(R.nombre)}</b>${R.cif ? `<br>CIF ${esc(R.cif)}` : ""}${R.calle ? `<br>${esc(R.calle)} · ${esc(R.localidad || "")}` : ""}</div></header>
+      <p class="w">Trabajador/a: <b>${esc(u.nombre)}</b>${u.puesto ? ` · ${esc(u.puesto)}` : ""}</p>
+      <table><thead><tr><th>Día</th><th></th><th>Entrada</th><th>Salida</th><th>Pausas</th><th>Horas</th><th>Observaciones</th></tr></thead><tbody>${filas}</tbody>
+      <tfoot><tr><td colspan="5">Total del mes · ${dias} ${dias === 1 ? "día trabajado" : "días trabajados"}</td><td><b>${hm(total)}</b></td><td></td></tr></tfoot></table>
+      ${notas.length ? `<p class="n">* Fichajes corregidos por la empresa: ${notas.map(esc).join(" · ")}. Queda guardado quién hizo cada corrección y el motivo.</p>` : ""}
+      <div class="firmas"><div>Firma de la empresa</div><div>Firma del trabajador/a</div></div>
+      <p class="pie">Registro de jornada conforme al art. 34.9 del Estatuto de los Trabajadores. Generado el ${new Date().toLocaleDateString("es-ES")} desde la app del restaurante con los fichajes del móvil. Conservar 4 años.</p></section>`;
+  };
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Registro horario ${MESES[mo - 1]} ${y}</title><style>
+    @page{size:A4;margin:14mm}body{font:11px/1.35 Arial,Helvetica,sans-serif;color:#111;margin:0}section{page-break-after:always}section:last-child{page-break-after:auto}
+    header{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:8px}.t{font-size:18px;font-weight:700}.s{font-size:13px;color:#444}.emp{text-align:right;font-size:11px}
+    .w{font-size:13px;margin:10px 0}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:3px 6px;text-align:center}th{background:#eee}td.o{text-align:left;font-size:10px}tr.fin td{background:#f5f5f5}
+    tfoot td{font-weight:700;background:#eee;text-align:right}tfoot td:last-child{text-align:left}.n{font-size:10px;color:#444}.firmas{display:flex;gap:40px;margin-top:34px}.firmas div{flex:1;border-top:1px solid #111;padding-top:4px;text-align:center}.pie{font-size:9px;color:#666;margin-top:14px}
+  </style></head><body>${uids.map(hoja).join("")}</body></html>`;
+}
+
+/* ---------- Caja diaria (solo el jefe) ---------- */
+let CJM = 0;
+const ventasCaja = (c) => (+c.tarjeta || 0) + (+c.efectivo || 0) + (+c.otros || 0);
+const esperadoCaja = (c) => (+c.fondo || 0) + (+c.efectivo || 0) - (+c.salidas || 0);
+const descuadre = (c) => (c.contado === "" || c.contado == null ? null : Math.round(((+c.contado || 0) - esperadoCaja(c)) * 100) / 100);
+function vCaja(q) {
+  const caja = S.caja || [];
+  const b = new Date(today() + "T12:00"); b.setDate(1); b.setMonth(b.getMonth() + CJM);
+  const mes = iso(b).slice(0, 7), prevD = new Date(b); prevD.setMonth(prevD.getMonth() - 1); const prev = iso(prevD).slice(0, 7);
+  const delMes = caja.filter((c) => c.fecha.startsWith(mes)).sort((x, y) => y.fecha.localeCompare(x.fecha));
+  const tot = delMes.reduce((s, c) => s + ventasCaja(c), 0), totPrev = caja.filter((c) => c.fecha.startsWith(prev)).reduce((s, c) => s + ventasCaja(c), 0);
+  const tj = delMes.reduce((s, c) => s + (+c.tarjeta || 0), 0), ef = delMes.reduce((s, c) => s + (+c.efectivo || 0), 0), ot = tot - tj - ef;
+  const desc = delMes.map(descuadre).filter((x) => x); const dsum = desc.reduce((s, x) => s + x, 0);
+  const sel = caja.find((c) => c.id === q.get("d")) || (q.get("d") === "nuevo" ? null : caja.find((c) => c.fecha === today())) || { fecha: today(), tarjeta: "", efectivo: "", otros: "", fondo: (caja.slice().sort((x, y) => y.fecha.localeCompare(x.fecha))[0] || {}).fondo ?? 150, salidas: "", contado: "", nota: "" };
+  const nuevo = !sel.id;
+  const nd = new Date(b.getFullYear(), b.getMonth() + 1, 0).getDate();
+  const porDia = Array.from({ length: nd }, (_, i) => { const f = `${mes}-${pad(i + 1)}`; const c = caja.find((x) => x.fecha === f); return { f, v: c ? ventasCaja(c) : 0 }; });
+  const mx = Math.max(1, ...porDia.map((x) => x.v));
+  const v = (x) => (x === "" || x == null ? "" : String(x).replace(".", ","));
+  const dif = totPrev ? (tot - totPrev) / totPrev * 100 : null;
+  shell("caja", "Caja", `<div class="note" style="margin-bottom:16px">${I("info")}<div>Solo la ves tú. Cada noche apunta lo que marca el TPV (tarjeta, efectivo y otros) y el efectivo que hay en el cajón: la app te dice si cuadra.</div></div>
+    <div class="between" style="flex-wrap:wrap;margin-bottom:14px"><div class="row"><button class="btn sm outline" data-cjm="-1" aria-label="Mes anterior">${I("back")}</button><b style="font-size:16px;min-width:160px;text-align:center">${MESES[b.getMonth()]} ${b.getFullYear()}</b><button class="btn sm outline" data-cjm="1" aria-label="Mes siguiente" ${CJM >= 0 ? "disabled" : ""}>${I("next")}</button>${CJM ? '<button class="link" data-cjm="0">Este mes</button>' : ""}</div></div>
+    <div class="g g4">
+      <div class="card kpi"><small>Ventas del mes</small><b class="num">${eur(tot)}</b><div class="sub">${dif === null ? `${delMes.length} días cerrados` : `<span style="color:${dif >= 0 ? "var(--olive)" : "var(--red)"};font-weight:600">${dif >= 0 ? "▲" : "▼"} ${Math.abs(dif).toFixed(0)} %</span> que ${MESES[prevD.getMonth()]}`}</div></div>
+      <div class="card kpi"><small>Media por día abierto</small><b class="num">${eur(delMes.length ? tot / delMes.length : 0)}</b><div class="sub">${delMes.length} ${delMes.length === 1 ? "día" : "días"} con caja cerrada</div></div>
+      <div class="card kpi"><small>Tarjeta · Efectivo · Otros</small><b class="num" style="font-size:22px">${tot ? Math.round(tj / tot * 100) : 0} % · ${tot ? Math.round(ef / tot * 100) : 0} % · ${tot ? Math.round(ot / tot * 100) : 0} %</b><div class="sub">${eur(tj)} · ${eur(ef)} · ${eur(ot)}</div></div>
+      <div class="card kpi"><small>Descuadres del mes</small><b class="num" style="color:${dsum < -0.005 ? "var(--red)" : "inherit"}">${dsum > 0 ? "+" : ""}${eur(dsum)}</b><div class="sub">${desc.length ? `${desc.length} ${desc.length === 1 ? "día no cuadra" : "días no cuadran"}` : "Todos los días cuadran"}</div></div>
+    </div>
+    <div class="g g12 mt">
+      <div class="card"><div class="card-h"><h2>${nuevo ? "Cerrar caja" : "Caja del " + fechaCorta(sel.fecha)}</h2>${nuevo ? "" : `<button class="link" data-cjnew="1">+ Otro día</button>`}</div>
+        <label class="field"><span>Día</span><input class="input" type="date" id="cf" value="${sel.fecha}" max="${today()}"></label>
+        <div class="eyebrow mt">Ventas según el TPV</div>
+        <div class="g g3"><label class="field"><span>Tarjeta €</span><input class="input num" id="ct" inputmode="decimal" value="${v(sel.tarjeta)}"></label><label class="field"><span>Efectivo €</span><input class="input num" id="ce" inputmode="decimal" value="${v(sel.efectivo)}"></label><label class="field"><span>Otros (Bizum…) €</span><input class="input num" id="co" inputmode="decimal" value="${v(sel.otros)}"></label></div>
+        <div class="eyebrow mt">Cajón</div>
+        <div class="g g3"><label class="field"><span>Fondo al abrir €</span><input class="input num" id="cfo" inputmode="decimal" value="${v(sel.fondo)}"></label><label class="field"><span>Pagos en efectivo €</span><input class="input num" id="cs" inputmode="decimal" value="${v(sel.salidas)}" placeholder="0"></label><label class="field"><span>Efectivo contado €</span><input class="input num" id="cc" inputmode="decimal" value="${v(sel.contado)}"></label></div>
+        <div id="cres" class="mt"></div>
+        <label class="field mt"><span>Nota (opcional)</span><input class="input" id="cn" value="${esc(sel.nota || "")}" placeholder="Ej. pagado el pan en efectivo"></label>
+        <div class="row mt" style="justify-content:flex-end">${nuevo ? "" : `<button class="btn outline" id="cdel" style="color:var(--red);margin-right:auto">Borrar</button>`}<button class="btn" id="cok">${I("check")} Guardar caja</button></div></div>
+      <div class="card"><div class="card-h"><h2>Ventas por día</h2><span class="tiny muted">Pulsa un día para verlo</span></div>
+        <div class="vbars" style="height:150px;gap:3px">${porDia.map((x) => `<button class="vb ${x.f === today() ? "today" : ""}" ${x.v ? `data-cjd="${(caja.find((c) => c.fecha === x.f) || {}).id}"` : "disabled"} title="${fechaCorta(x.f)}: ${eur(x.v)}" style="background:none;border:0;padding:0;cursor:${x.v ? "pointer" : "default"}"><i style="height:${Math.max(2, (x.v / mx) * 120)}px;${x.v ? "" : "background:var(--line)"}"></i><span style="font-size:9.5px">${+x.f.slice(8)}</span></button>`).join("")}</div>
+        <table class="tbl mt"><thead><tr><th>Día</th><th class="r">Ventas</th><th class="r">Tarjeta</th><th class="r">Efectivo</th><th class="r">Descuadre</th></tr></thead><tbody>
+        ${delMes.map((c) => { const d2 = descuadre(c); return `<tr class="click" data-cjd="${c.id}" style="${c.id === sel.id ? "background:var(--teal-soft)" : ""}"><td>${DIAS[new Date(c.fecha + "T12:00").getDay()]} ${fechaCorta(c.fecha)}${c.nota ? ` <span class="tiny muted">· ${esc(c.nota)}</span>` : ""}</td><td class="r num"><b>${eur(ventasCaja(c))}</b></td><td class="r num">${eur(+c.tarjeta || 0)}</td><td class="r num">${eur(+c.efectivo || 0)}</td><td class="r num" style="font-weight:600;color:${d2 === null ? "inherit" : Math.abs(d2) < 0.01 ? "var(--olive)" : "var(--red)"}">${d2 === null ? "—" : Math.abs(d2) < 0.01 ? "Cuadra" : (d2 > 0 ? "+" : "") + eur(d2)}</td></tr>`; }).join("") || '<tr><td colspan="5" class="muted">Aún no hay cajas cerradas este mes.</td></tr>'}
+        </tbody></table></div></div>`);
+  $$("[data-cjm]").forEach((x) => (x.onclick = () => { CJM = +x.dataset.cjm ? Math.min(0, CJM + +x.dataset.cjm) : 0; location.hash = "#caja"; render(); }));
+  $$("[data-cjd]").forEach((x) => (x.onclick = () => (location.hash = "#caja?d=" + x.dataset.cjd)));
+  $$("[data-cjnew]").forEach((x) => (x.onclick = () => (location.hash = "#caja?d=nuevo")));
+  const lee = () => ({ fecha: $("#cf").value, tarjeta: num($("#ct").value), efectivo: num($("#ce").value), otros: num($("#co").value), fondo: num($("#cfo").value), salidas: num($("#cs").value), contado: $("#cc").value.trim() === "" ? "" : num($("#cc").value), nota: $("#cn").value.trim() });
+  const pinta = () => { const o = lee(); const d2 = descuadre(o); $("#cres").innerHTML = `<div class="note ${d2 !== null && Math.abs(d2) >= 0.01 ? "warn" : ""}">${I("cash")}<div>Ventas del día: <b class="num">${eur(ventasCaja(o))}</b> · En el cajón debería haber <b class="num">${eur(esperadoCaja(o))}</b> <span class="tiny muted">(fondo + efectivo − pagos)</span>${d2 === null ? "" : Math.abs(d2) < 0.01 ? `<br><b style="color:var(--olive)">Cuadra</b>` : `<br><b style="color:var(--red)">${d2 > 0 ? "Sobran" : "Faltan"} ${eur(Math.abs(d2))}</b>`}</div></div>`; };
+  ["#ct", "#ce", "#co", "#cfo", "#cs", "#cc"].forEach((id) => ($(id).oninput = pinta)); pinta();
+  $("#cok").onclick = () => { const o = lee(); if (!o.fecha) return toast("Elige el día"); if (o.fecha > today()) return toast("No se puede cerrar un día que aún no ha llegado"); if (!ventasCaja(o)) return toast("Pon las ventas del TPV");
+    if (!S.caja) S.caja = [];
+    const ya = S.caja.find((c) => c.fecha === o.fecha && c.id !== sel.id); if (ya) { location.hash = "#caja?d=" + ya.id; return toast("Ese día ya tiene la caja cerrada: aquí la tienes para corregirla"); }
+    if (nuevo) S.caja.push({ id: uid(), ...o, por: "Dueño", creado: Date.now() }); else Object.assign(sel, o);
+    save(); const d2 = descuadre(o); toast(d2 === null ? "Caja guardada" : Math.abs(d2) < 0.01 ? "Caja guardada · cuadra" : `Caja guardada · ${d2 > 0 ? "sobran" : "faltan"} ${eur(Math.abs(d2))}`); location.hash = "#caja?d=" + (nuevo ? S.caja.slice(-1)[0].id : sel.id); render(); };
+  const del = $("#cdel"); if (del) del.onclick = () => { if (!del.dataset.s) { del.dataset.s = 1; del.textContent = "¿Seguro?"; return; } S.caja = S.caja.filter((c) => c.id !== sel.id); save(); location.hash = "#caja"; render(); };
+}
+
 /* ---------- Menú del día ---------- */
 function vMenu() {
   const m = S.menuDia;
@@ -729,6 +845,7 @@ document.addEventListener("click", (e) => {
   else if (a === "reset") { if (b.dataset.s) { S = SEED(); save(); toast("Datos de ejemplo restaurados"); render(); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Pulsa otra vez"; } }
   else if (a === "nueva-res") resModal(null);
   else if (a === "csv") descargarCSV();
+  else if (a === "registro") registroModal();
   else if (a === "leidos") { S.avisos.forEach((x) => (x.leido = true)); save(); render(); }
   else if (a === "nueva-rec") recetaModal(null);
 });
@@ -737,7 +854,7 @@ function render() {
   if (!conectado()) return vLogin();
   if (NUBE && !NUBE.listo()) { root.innerHTML = `<div class="login"><div class="ph"></div><div class="box"><div class="login-logo">${logoHTML("light")}</div><p style="color:rgba(255,255,255,.7)">Cargando los datos del restaurante…</p></div></div>`; return; }
   const [sec, qs] = (location.hash.slice(1) || "resumen").split("?"); const q = new URLSearchParams(qs || "");
-  ({ resumen: vResumen, reservas: vReservas, personal: () => vPersonal(q), compras: () => vCompras(q), costes: () => vCostes(q), menu: vMenu }[sec] || vResumen)();
+  ({ resumen: vResumen, reservas: vReservas, personal: () => vPersonal(q), compras: () => vCompras(q), costes: () => vCostes(q), menu: vMenu, caja: () => vCaja(q) }[sec] || vResumen)();
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", render);
