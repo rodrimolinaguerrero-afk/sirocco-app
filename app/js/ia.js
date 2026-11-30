@@ -54,14 +54,14 @@ window.IA = {
     let ultimo;
     for (const m of MODELOS) {
       try {
-        const r = await getGenerativeModel(ai, { model: m, generationConfig: conf }, { timeout: 90000 }).generateContent([INSTRUCCIONES, ...partes]);
+        const r = await Promise.race([getGenerativeModel(ai, { model: m, generationConfig: conf }, { timeout: 70000 }).generateContent([INSTRUCCIONES, ...partes]), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 75000))]);
         return JSON.parse(r.response.text());
       } catch (e) {
         ultimo = e; console.warn("IA", m, e.message);
         if (!/\[(404|429|500|503)|high demand|no longer available|timeout|abort/i.test(e.message || "")) break;
       }
     }
-    if (/high demand|\[(429|500|503)/i.test(ultimo?.message || "")) throw new Error("Google tiene la IA saturada ahora mismo. Prueba otra vez en unos minutos");
+    if (/high demand|timeout|\[(429|500|503)/i.test(ultimo?.message || "")) throw new Error("Google tiene la IA saturada ahora mismo. Prueba otra vez en unos minutos");
     throw ultimo;
   }
 };
