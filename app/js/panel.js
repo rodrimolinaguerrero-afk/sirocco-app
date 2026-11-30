@@ -104,7 +104,31 @@ function productos() { const m = {}; S.albaranes.slice().sort((a, b) => a.fecha.
 function costeReceta(r) { const ps = productos(); let coste = 0; const filas = r.ingredientes.map(([n, q, merma]) => { const p = ps.find((x) => x.nombre.toLowerCase() === n.toLowerCase()); const c = p ? (p.ud === "kg" || p.ud === "l" ? q / 1000 : q) * p.precio / (1 - (merma || 0) / 100) : 0; coste += c; return { n, q, merma, p, c }; }); return { coste, filas, fc: r.precio ? coste / (r.precio / 1.1) * 100 : 0 }; }
 const fcBadge = (fc) => `<span class="badge ${fc <= 30 ? "ok" : fc <= 38 ? "warn" : "bad"}">${fc.toFixed(1).replace(".", ",")} %</span>`;
 const pendientes = () => S.reservas.filter((r) => r.estado === "pendiente" && r.fecha >= today());
-const solicitudes = () => S.ausencias.filter((a) => (a.tipo === "vacaciones" && a.estado === "pendiente") || (a.tipo === "medica" && a.estado === "enviado"));
+const solicitudes = () => S.ausencias.filter((a) => a.estado === "pendiente" || (a.tipo === "medica" && a.estado === "enviado"));
+const tipoAus = (a) => a.tipo === "vacaciones" ? "Vacaciones" : a.tipo === "dia" ? "Día" + (a.motivo ? " · " + a.motivo : "") : "Justificante médico";
+const COL_AUS = { vacaciones: "#2E9E6A", dia: "#2C6E91", medica: "#B5543C" };
+const cubreAus = (a, d) => a.estado !== "rechazada" && a.desde <= d && (a.hasta || a.desde) >= d;
+let CALM = 0;
+// Calendario de ausencias del mes (como el de ClickNoise): una fila por persona, una columna por día
+function calAusHTML() {
+  // 5 semanas a partir del lunes de esta semana (las flechas avanzan 4 semanas)
+  const lun = new Date(today() + "T12:00"); lun.setDate(lun.getDate() - ((lun.getDay() + 6) % 7) + CALM * 28);
+  const dias = Array.from({ length: 35 }, (_, i) => { const x = new Date(lun); x.setDate(lun.getDate() + i); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; });
+  const MES = `${fechaCorta(dias[0])} – ${fechaCorta(dias[34])}`;
+  return `<div class="card mt"><div class="card-h"><h2>Calendario del equipo</h2><div class="row"><button class="btn sm outline" data-cm="-1" aria-label="Mes anterior">${I("back")}</button><b style="min-width:150px;text-align:center;">${MES}</b><button class="btn sm outline" data-cm="1" aria-label="Mes siguiente">${I("next")}</button>${CALM ? `<button class="link" data-cm="0">Hoy</button>` : ""}</div></div>
+    <div class="aus-cal-w"><table class="aus-cal"><thead><tr><th></th>${dias.map((d) => { const w = new Date(d + "T12:00").getDay(); return `<th class="${w === 0 || w === 6 ? "fin" : ""} ${d === today() ? "hoy" : ""}"><small>${+d.slice(8) === 1 ? ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+d.slice(5, 7) - 1] : "DLMXJVS"[w]}</small>${+d.slice(8)}</th>`; }).join("")}</tr></thead>
+    <tbody>${equipo().map((u) => `<tr><th>${esc(u.nombre)}</th>${dias.map((d) => { const w = new Date(d + "T12:00").getDay(); const x = S.ausencias.find((a) => a.uid === u.id && cubreAus(a, d)); return `<td class="${w === 0 || w === 6 ? "fin" : ""} ${d === today() ? "hoy" : ""}">${x ? `<button class="aus-c ${x.estado === "pendiente" ? "pend" : ""}" style="--c:${COL_AUS[x.tipo] || COL_AUS.medica}" data-aus="${x.id}" title="${esc(u.nombre)}: ${esc(tipoAus(x))}${x.nota ? " · " + esc(x.nota) : ""}${x.estado === "pendiente" ? " (pendiente)" : ""}"></button>` : ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="aus-ley"><span><i style="background:${COL_AUS.vacaciones}"></i>Vacaciones</span><span><i style="background:${COL_AUS.dia}"></i>Día pedido (médico, asunto personal…)</span><span><i class="pend"></i>Pendiente de aprobar</span><span class="muted">· Pasa el ratón por encima para ver el motivo, o pulsa para abrirlo</span></div></div>`;
+}
+function ausModal(a) {
+  modal(`<h2>${esc(userName(a.uid))}</h2><p class="muted" style="margin-top:-8px"><b style="color:${COL_AUS[a.tipo] || COL_AUS.medica}">${esc(tipoAus(a))}</b> · ${fechaLarga(a.desde)}${a.hasta !== a.desde ? " al " + fechaLarga(a.hasta) : ""}</p>
+    ${a.nota ? `<p>${esc(a.nota)}</p>` : ""}${a.foto ? `<img ${fsrc(a.foto)} alt="Justificante" style="width:100%;border-radius:14px;margin:6px 0">` : a.tipo === "dia" ? `<p class="small muted">Sin justificante (es opcional; lo puede añadir desde su móvil).</p>` : ""}
+    <div class="row mt" style="justify-content:flex-end">${a.estado === "pendiente" ? `<button class="btn outline" id="au-re">Rechazar</button><button class="btn olive" id="au-ap">${I("check")} Aprobar</button>` : `<span class="badge ${a.estado === "rechazada" ? "bad" : "ok"}" style="margin-right:auto">${a.estado === "rechazada" ? "Rechazada" : a.estado === "recibido" ? "Recibido" : "Aprobada"}</span><button class="btn outline" data-close>Cerrar</button>`}</div>`, (m) => {
+    const ap = $("#au-ap", m), re = $("#au-re", m);
+    if (ap) ap.onclick = () => { a.estado = "aprobada"; save(); closeModal(); toast("Aprobado. Sale en el calendario"); render(); };
+    if (re) re.onclick = () => { a.estado = "rechazada"; save(); closeModal(); render(); };
+  });
+}
 
 /* ---------- Acceso ---------- */
 let PIN = "";
@@ -351,11 +375,13 @@ function vPersonal(q) {
     <p class="tiny muted">Pulsa las horas de un día para ver las entradas y salidas y corregirlas. La hora original no se borra: queda guardado quién la cambió y por qué.</p>
     ${S.auditoria.length ? `<div class="card mt"><div class="card-h"><h2>Registro de correcciones</h2></div><table class="tbl"><thead><tr><th>Empleado</th><th>Cambio</th><th>Motivo</th><th>Hecho por</th><th>Cuándo</th></tr></thead><tbody>${S.auditoria.map((a) => `<tr><td>${esc(a.quien)}</td><td class="num">${a.antes} → <b>${a.despues}</b></td><td>${esc(a.motivo)}</td><td>${esc(a.por)}</td><td class="muted">${hace(a.at)}</td></tr>`).join("")}</tbody></table></div>` : ""}`;
   } else {
-    const vac = S.ausencias.filter((a) => a.tipo === "vacaciones").sort((a, b) => (a.estado === "pendiente" ? -1 : 0) - (b.estado === "pendiente" ? -1 : 0) || b.creado - a.creado);
-    const med = S.ausencias.filter((a) => a.tipo === "medica").sort((a, b) => b.creado - a.creado);
+    const pen = S.ausencias.filter((a) => a.estado === "pendiente" || (a.tipo === "medica" && a.estado === "enviado")).sort((a, b) => a.desde.localeCompare(b.desde));
+    const resto = S.ausencias.filter((a) => !pen.includes(a)).sort((a, b) => b.desde.localeCompare(a.desde)).slice(0, 40);
     const eb = (a) => a.estado === "aprobada" ? '<span class="badge ok">Aprobada</span>' : a.estado === "rechazada" ? '<span class="badge bad">Rechazada</span>' : a.estado === "recibido" ? '<span class="badge ok">Recibido</span>' : '<span class="badge warn">Pendiente</span>';
-    body = `<div class="g g2 mt"><div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>Vacaciones</h2></div>${vac.length ? `<table class="tbl"><thead><tr><th>Empleado</th><th>Fechas</th><th class="r">Días</th><th>Estado</th><th></th></tr></thead><tbody>${vac.map((a) => `<tr><td><b>${esc(userName(a.uid))}</b>${a.nota ? `<div class="tiny muted">${esc(a.nota)}</div>` : ""}</td><td>${fechaCorta(a.desde)} – ${fechaCorta(a.hasta)}</td><td class="r">${Math.round((new Date(a.hasta) - new Date(a.desde)) / 864e5) + 1}</td><td>${eb(a)}</td><td class="r">${a.estado === "pendiente" ? `<button class="btn sm olive" data-ap="${a.id}">Aprobar</button> <button class="btn sm outline" data-re="${a.id}">Rechazar</button>` : ""}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">Sin solicitudes.</div>`}</div>
-      <div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>Justificantes médicos</h2><span class="tiny muted">${I("info").replace("<svg", '<svg width="13" height="13" style="vertical-align:-2px"')} Solo los ves tú</span></div>${med.length ? `<table class="tbl"><tbody>${med.map((a) => `<tr class="click" data-jm="${a.id}"><td style="width:60px">${a.foto ? `<img ${fsrc(a.foto)} alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover">` : I("file")}</td><td><b>${esc(userName(a.uid))}</b><div class="tiny muted">${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) : ""}</div></td><td>${eb(a)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No hay justificantes. Los empleados los suben con una foto desde su móvil.</div>`}</div></div>`;
+    const fila = (a) => `<tr data-aus="${a.id}" style="cursor:pointer"><td><b>${esc(userName(a.uid))}</b></td><td><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:${COL_AUS[a.tipo] || COL_AUS.medica};margin-right:6px"></span>${esc(tipoAus(a))}</td><td>${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) : ""}</td><td class="r num">${Math.round((new Date(a.hasta) - new Date(a.desde)) / 864e5) + 1}</td><td class="small muted">${esc(a.nota) || "—"}</td><td>${a.foto ? `${I("file").replace("<svg", '<svg width="15" height="15" style="vertical-align:-3px"')} Sí` : '<span class="muted">—</span>'}</td><td>${eb(a)}</td><td class="r">${a.estado === "pendiente" ? `<button class="btn sm olive" data-ap="${a.id}">${I("check")} Aprobar</button> <button class="btn sm outline" data-re="${a.id}">Rechazar</button>` : ""}</td></tr>`;
+    const tabla = (l) => `<table class="tbl"><thead><tr><th>Empleado</th><th>Tipo</th><th>Fechas</th><th class="r">Días</th><th>Detalle</th><th>Justificante</th><th>Estado</th><th></th></tr></thead><tbody>${l.map(fila).join("")}</tbody></table>`;
+    body = calAusHTML() + `<div class="card pad0 mt"><div class="card-h" style="padding:18px 20px 0"><h2>Por aprobar</h2>${pen.length ? `<span class="badge warn">${pen.length}</span>` : ""}</div>${pen.length ? tabla(pen) : `<p class="muted" style="padding:0 20px 18px">No hay nada pendiente.</p>`}</div>
+      ${resto.length ? `<div class="card pad0 mt"><div class="card-h" style="padding:18px 20px 0"><h2>Historial</h2><span class="tiny muted">${I("info").replace("<svg", '<svg width="13" height="13" style="vertical-align:-2px"')} Los justificantes solo los ves tú</span></div>${tabla(resto)}</div>` : ""}`;
   }
   shell("personal", "Personal", seg + body);
   $$("[data-t]").forEach((b) => (b.onclick = () => (location.hash = "#personal?t=" + b.dataset.t)));
@@ -364,8 +390,10 @@ function vPersonal(q) {
   $$(".cell-in").forEach((inp) => (inp.onchange = () => { const h = S.horario[inp.dataset.u] || Array(7).fill("Libre"); h[inp.dataset.i] = inp.value.trim().split(/\n+/).map((x) => x.trim()).filter(Boolean).join(" · ") || "Libre"; S.horario[inp.dataset.u] = h; save(); inp.classList.toggle("libre", /libre/i.test(inp.value)); toast("Horario guardado"); }));
   $$("[data-ps]").forEach((b) => (b.onclick = () => { PSEM = addDays(PSEM, +b.dataset.ps); render(); }));
   $$("[data-dia]").forEach((b) => (b.onclick = () => { const [u, d] = b.dataset.dia.split("|"); diaModal(u, d); }));
-  $$("[data-ap]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.ap).estado = "aprobada"; save(); toast("Vacaciones aprobadas"); render(); }));
-  $$("[data-re]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.re).estado = "rechazada"; save(); render(); }));
+  $$("[data-ap]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); S.ausencias.find((a) => a.id === b.dataset.ap).estado = "aprobada"; save(); toast("Aprobado. Sale en el calendario"); render(); }));
+  $$("[data-re]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); S.ausencias.find((a) => a.id === b.dataset.re).estado = "rechazada"; save(); render(); }));
+  $$("[data-aus]").forEach((b) => (b.onclick = () => ausModal(S.ausencias.find((a) => a.id === b.dataset.aus))));
+  $$("[data-cm]").forEach((b) => (b.onclick = () => { CALM = +b.dataset.cm ? CALM + +b.dataset.cm : 0; render(); }));
   $$("[data-jm]").forEach((tr) => (tr.onclick = () => { const a = S.ausencias.find((x) => x.id === tr.dataset.jm); modal(`<h2>Justificante · ${esc(userName(a.uid))}</h2>${a.foto ? `<img ${fsrc(a.foto)} alt="Justificante" style="width:100%;border-radius:14px">` : ""}<p class="muted">${fechaLarga(a.desde)}${a.hasta !== a.desde ? " al " + fechaLarga(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}</p><div class="row" style="justify-content:flex-end"><button class="btn outline" data-close>Cerrar</button><button class="btn olive" id="jok">Marcar como recibido</button></div>`, (m) => { $("#jok", m).onclick = () => { a.estado = "recibido"; save(); closeModal(); render(); }; }); }));
 }
 function personaModal(id) {

@@ -536,7 +536,7 @@ function reservaSheet(r) {
   // Horas de cada turno cada 15 min (si la reserva ya tenía otra hora, también sale)
   const horasT = (t) => { const [a1, b1] = R.turnos[t]; const l = []; let [h, m] = a1.split(":").map(Number); const [h2, m2] = b1.split(":").map(Number); while (h * 60 + m <= h2 * 60 + m2) { l.push(`${pad(h)}:${pad(m)}`); m += 15; if (m >= 60) { m -= 60; h++; } } if (r.hora && turnoDe(r.hora) === t && !l.includes(r.hora)) l.push(r.hora); return l.sort(); };
   let tu = r.hora ? turnoDe(r.hora) : new Date().getHours() >= 16 ? "cena" : "comida", horaSel = r.hora;
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SR = null; // dictado por voz quitado: no era práctico
   sheet(`<div class="between"><h2>${nueva ? "Nueva reserva" : "Reserva"}</h2>${nueva && SR ? `<button class="icon-btn" id="mic" aria-label="Dictar reserva">${I("mic")}</button>` : ""}</div>
     ${nueva && SR ? `<p class="small muted" style="margin:-6px 0 12px">Pulsa el micro y di: «Amelia 3 personas 14:15 terraza».</p>` : ""}
     <div class="stack">
@@ -697,27 +697,46 @@ function vYo() {
     <div class="grid2"><div class="stat teal"><small>Horas esta semana</small><b class="num">${horas(hSem)}</b></div><div class="stat"><small>Vacaciones aprobadas</small><b class="num">${mias.filter((a) => a.tipo === "vacaciones" && a.estado === "aprobada").length}</b></div></div>
     <div class="sec-title"><h2>Mi horario</h2><span class="tiny muted">Semana del ${fechaCorta(lunes)}</span></div>
     <div class="list">${sem.map((d, i) => `<div class="li" style="${d === today() ? "background:var(--teal-soft)" : ""}"><div style="width:44px"><div class="eyebrow" style="font-size:13px">${DIAS[(i + 1) % 7]}</div><b class="num">${new Date(d + "T12:00").getDate()}</b></div><div class="grow ${/libre/i.test(h[i] || "") ? "muted" : ""}" style="font-weight:${d === today() ? 700 : 500}">${esc(h[i] || "—")}</div><span class="tiny muted num">${trabajado(fichDia(u.id, d)) ? horas(trabajado(fichDia(u.id, d))) : ""}</span></div>`).join("")}</div>
-    <div class="grid2 mt"><button class="btn" data-act="vacaciones">${I("sun")} Pedir vacaciones</button><button class="btn outline" data-act="justificante">${I("file")} Justificante</button></div>
+    <div class="grid2 mt"><button class="btn" data-act="vacaciones">${I("sun")} Pedir vacaciones</button><button class="btn outline" data-act="pedir-dia">${I("cal")} Pedir día</button></div>
     <div class="sec-title"><h2>Mis solicitudes</h2></div>
-    ${mias.length ? `<div class="list">${mias.map((a) => `<div class="li"><div class="grow"><div class="t">${a.tipo === "vacaciones" ? "Vacaciones" : "Ausencia médica"}</div><div class="s">${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}</div></div>${estadoBadge(a)}</div>`).join("")}</div>` : `<div class="empty">Aún no has pedido nada.</div>`}
+    ${mias.length ? `<div class="list">${mias.map((a) => `<${a.tipo === "dia" && !a.foto && a.estado !== "rechazada" ? `button data-just="${a.id}"` : "div"} class="li"><div class="grow"><div class="t">${esc(tipoAus(a))}</div><div class="s">${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}${a.tipo === "dia" ? (a.foto ? " · con justificante" : a.estado !== "rechazada" ? " · <u>añadir justificante</u>" : "") : ""}</div></div>${estadoBadge(a)}</${a.tipo === "dia" && !a.foto && a.estado !== "rechazada" ? "button" : "div"}>`).join("")}</div>` : `<div class="empty">Aún no has pedido nada.</div>`}
     <button class="btn outline block mt" data-act="logout">${I("logout")} Cerrar sesión</button>
     ${NUBE ? `<button class="link" data-act="desconectar" style="display:block;margin:14px auto 0">Desconectar este móvil</button>` : ""}
   </div>`, "equipo", "#/e/yo");
+  $$("[data-just]").forEach((b) => (b.onclick = () => justificanteSheet(S.ausencias.find((x) => x.id === b.dataset.just))));
 }
-const estadoBadge = (a) => a.tipo === "medica" ? `<span class="badge ${a.estado === "recibido" ? "ok" : "warn"}">${a.estado === "recibido" ? "Recibido" : "Enviado"}</span>` : `<span class="badge ${a.estado === "aprobada" ? "ok" : a.estado === "rechazada" ? "bad" : "warn"}">${a.estado === "aprobada" ? "Aprobada" : a.estado === "rechazada" ? "Rechazada" : "Pendiente"}</span>`;
-function ausenciaSheet(tipo) {
-  let foto = null; const med = tipo === "medica";
-  sheet(`<h2>${med ? "Justificante médico" : "Pedir vacaciones"}</h2><div class="stack">
-    ${med ? `<label class="photo-in">${I("camera")} Foto del justificante (cámara o galería)<input type="file" accept="image/*"></label><div class="note">${I("info")}<div>Solo lo ve el dueño. Nadie más del equipo tiene acceso.</div></div>` : ""}
-    <div class="grid2"><label class="field"><span>Desde</span><input class="input" type="date" id="v-d" value="${med ? today() : addDays(today(), 14)}"></label><label class="field"><span>Hasta</span><input class="input" type="date" id="v-h" value="${med ? today() : addDays(today(), 20)}"></label></div>
-    <label class="field"><span>Comentario (opcional)</span><input class="input" id="v-n"></label>
-    <button class="btn block" id="v-ok">${I("check")} Enviar</button></div>`, (sh) => {
+const tipoAus = (a) => a.tipo === "vacaciones" ? "Vacaciones" : a.tipo === "dia" ? "Día" + (a.motivo ? " · " + a.motivo : "") : "Justificante médico";
+function justificanteSheet(a) {
+  let foto = null;
+  sheet(`<h2>Añadir justificante</h2><p class="small muted" style="margin-top:-6px">${esc(tipoAus(a))} · ${fechaLarga(a.desde)}</p><div class="stack">
+    <label class="photo-in">${I("camera")} Foto del justificante (cámara o galería)<input type="file" accept="image/*"></label><div class="note">${I("info")}<div>Solo lo ve el dueño.</div></div>
+    <button class="btn block" id="j-ok">${I("check")} Enviar</button></div>`, (sh) => {
     bindPhoto(sh, (d) => (foto = d));
+    $("#j-ok", sh).onclick = () => { if (!foto) return toast("Haz la foto del justificante"); a.foto = foto; aviso(`${me().nombre} ha añadido el justificante del ${fechaCorta(a.desde)}`, "dueno", "#/d/personal?t=ausencias"); save(); closeSheet(); toast("Justificante enviado"); render(); };
+  });
+}
+const estadoBadge = (a) => a.tipo === "medica" && a.estado !== "aprobada" && a.estado !== "rechazada" ? `<span class="badge ${a.estado === "recibido" ? "ok" : "warn"}">${a.estado === "recibido" ? "Recibido" : "Enviado"}</span>` : `<span class="badge ${a.estado === "aprobada" ? "ok" : a.estado === "rechazada" ? "bad" : "warn"}">${a.estado === "aprobada" ? "Aprobada" : a.estado === "rechazada" ? "Rechazada" : "Pendiente"}</span>`;
+function ausenciaSheet(tipo) {
+  let foto = null, motivo = ""; const dia = tipo === "dia";
+  const MOTIVOS = ["Médico", "Asunto personal", "Trámite", "Otro"];
+  sheet(`<h2>${dia ? "Pedir un día" : "Pedir vacaciones"}</h2>${dia ? `<p class="small muted" style="margin-top:-6px">Para una cita médica o algo a lo que no puedas faltar. El dueño lo aprueba y le sale en su calendario.</p>` : ""}<div class="stack">
+    ${dia ? `<div class="grid2"><label class="field"><span>Desde</span><input class="input" type="date" id="v-d" min="${today()}" value="${addDays(today(), 2)}"></label><label class="field"><span>Hasta</span><input class="input" type="date" id="v-h" min="${today()}" value="${addDays(today(), 2)}"></label></div>
+      <div class="field"><span>Motivo</span><div class="chips" id="v-m">${MOTIVOS.map((m) => `<button type="button" class="chip" data-m="${m}">${m}</button>`).join("")}</div></div>
+      <label class="field"><span>Detalle (opcional)</span><input class="input" id="v-n" placeholder="Ej. cita en el centro de salud a las 10:00"></label>
+      <label class="photo-in">${I("camera")} Justificante (opcional: puedes añadirlo después)<input type="file" accept="image/*"></label>`
+    : `<div class="grid2"><label class="field"><span>Desde</span><input class="input" type="date" id="v-d" min="${today()}" value="${addDays(today(), 14)}"></label><label class="field"><span>Hasta</span><input class="input" type="date" id="v-h" min="${today()}" value="${addDays(today(), 20)}"></label></div>
+      <label class="field"><span>Comentario (opcional)</span><input class="input" id="v-n"></label>`}
+    <button class="btn block" id="v-ok">${I("check")} Enviar al dueño</button></div>`, (sh) => {
+    bindPhoto(sh, (d) => (foto = d));
+    $$("[data-m]", sh).forEach((b) => (b.onclick = () => { motivo = b.dataset.m; $$("[data-m]", sh).forEach((x) => x.classList.toggle("on", x === b)); }));
+    $("#v-d", sh).onchange = () => { if ($("#v-h", sh).value < $("#v-d", sh).value) $("#v-h", sh).value = $("#v-d", sh).value; };
     $("#v-ok", sh).onclick = () => {
-      const d = $("#v-d", sh).value, h = $("#v-h", sh).value || d; if (!d || h < d) return toast("Revisa las fechas"); if (med && !foto) return toast("Haz la foto del justificante");
-      S.ausencias.push({ id: uid(), uid: me().id, tipo, desde: d, hasta: h, estado: med ? "enviado" : "pendiente", nota: $("#v-n", sh).value.trim(), foto, creado: Date.now() });
-      aviso(med ? `${me().nombre} ha subido un justificante médico` : `${me().nombre} pide vacaciones del ${fechaCorta(d)} al ${fechaCorta(h)}`, "dueno", "#/d/personal?t=ausencias");
-      save(); closeSheet(); toast(med ? "Justificante enviado al dueño" : "Solicitud enviada"); render();
+      const d = $("#v-d", sh).value, h = $("#v-h", sh).value || d; if (!d || h < d) return toast("Revisa las fechas"); if (d < today()) return toast("Ese día ya ha pasado");
+      if (dia && !motivo) return toast("Elige el motivo");
+      const det = $("#v-n", sh).value.trim();
+      S.ausencias.push({ id: uid(), uid: me().id, tipo, desde: d, hasta: h, estado: "pendiente", motivo: dia ? motivo : "", nota: det, foto, creado: Date.now() });
+      aviso(dia ? `${me().nombre} pide el ${fechaCorta(d)}${h !== d ? " al " + fechaCorta(h) : ""} · ${motivo}${det ? " (" + det + ")" : ""}` : `${me().nombre} pide vacaciones del ${fechaCorta(d)} al ${fechaCorta(h)}`, "dueno", "#/d/personal?t=ausencias");
+      save(); closeSheet(); toast("Solicitud enviada al dueño"); render();
     };
   });
 }
@@ -728,7 +747,7 @@ function ausenciaSheet(tipo) {
 function vPanel() {
   const rs = S.reservas.filter((r) => r.fecha === today());
   const dentro = S.usuarios.filter((u) => u.rol !== "dueno" && estado(u.id) !== "fuera");
-  const pend = S.ausencias.filter((a) => (a.tipo === "vacaciones" && a.estado === "pendiente") || (a.tipo === "medica" && a.estado === "enviado")).length;
+  const pend = S.ausencias.filter((a) => a.estado === "pendiente" || (a.tipo === "medica" && a.estado === "enviado")).length;
   const mal = cuadre(mesActivo()).filter((c) => c.estado !== "ok").length;
   const avisos = S.avisos.filter((a) => a.para === "dueno" || a.para === "todos").slice(0, 6);
   const hr = new Date().getHours();
@@ -773,12 +792,12 @@ function vPersonal(q) {
     body = `<p class="small muted" style="margin:0 0 12px">El horario de la semana que ve cada uno en su móvil. Toca una persona para cambiarlo.</p>
     <div class="list">${equipo.map((u) => `<button class="li" data-h="${u.id}" style="align-items:flex-start"><div class="grow"><div class="t">${esc(u.nombre)} <span class="tiny muted" style="font-weight:500">· ${esc(u.puesto)}</span></div><div class="s" style="display:grid;grid-template-columns:40px 1fr;gap:2px 8px;margin-top:6px">${(S.horario[u.id] || []).map((x, i) => `<span class="eyebrow" style="font-size:12px">${DIAS[(i + 1) % 7]}</span><span class="${/libre/i.test(x) ? "" : ""}" style="color:${/libre/i.test(x) ? "#9AA0A1" : "var(--ink-2)"}">${esc(x)}</span>`).join("")}</div></div>${I("edit", "chev")}</button>`).join("")}</div>`;
   } else {
-    const vac = S.ausencias.filter((a) => a.tipo === "vacaciones").sort((a, b) => (a.estado === "pendiente" ? -1 : 1) - (b.estado === "pendiente" ? -1 : 1) || b.creado - a.creado);
-    const med = S.ausencias.filter((a) => a.tipo === "medica").sort((a, b) => b.creado - a.creado);
-    body = `<div class="eyebrow" style="margin-bottom:8px">Vacaciones</div>
-    ${vac.length ? `<div class="stack">${vac.map((a) => `<div class="card"><div class="between"><div><b>${esc(userName(a.uid))}</b><div class="small muted">${fechaCorta(a.desde)} – ${fechaCorta(a.hasta)} · ${Math.round((new Date(a.hasta) - new Date(a.desde)) / 864e5) + 1} días${a.nota ? " · " + esc(a.nota) : ""}</div></div>${estadoBadge(a)}</div>${a.estado === "pendiente" ? `<div class="grid2 mt-s"><button class="btn small olive" data-ap="${a.id}">${I("check")} Aprobar</button><button class="btn small outline" data-re="${a.id}">Rechazar</button></div>` : ""}</div>`).join("")}</div>` : `<div class="empty">Sin solicitudes.</div>`}
-    <div class="between" style="margin:24px 0 8px"><div class="eyebrow">Justificantes médicos</div><span class="tiny muted">${I("info").replace("<svg", '<svg width="13" height="13" style="vertical-align:-2px"')} Solo los ves tú</span></div>
-    ${med.length ? `<div class="list">${med.map((a) => `<button class="li" data-jm="${a.id}">${a.foto ? `<img ${fsrc(a.foto)} alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover">` : `<span class="ava">${I("file")}</span>`}<div class="grow"><div class="t">${esc(userName(a.uid))}</div><div class="s">${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) : ""} · ${hace(a.creado)}</div></div>${estadoBadge(a)}</button>`).join("")}</div>` : `<div class="empty">No hay justificantes.</div>`}`;
+    const pen = S.ausencias.filter((a) => a.estado === "pendiente").sort((a, b) => a.desde.localeCompare(b.desde));
+    const resto = S.ausencias.filter((a) => a.estado !== "pendiente").sort((a, b) => b.desde.localeCompare(a.desde)).slice(0, 30);
+    const tarjeta = (a) => `<div class="card"><div class="between" style="align-items:flex-start"><div><b>${esc(userName(a.uid))}</b> <span class="tiny" style="color:${COL_AUS[a.tipo] || COL_AUS.medica};font-weight:700">· ${esc(tipoAus(a))}</span><div class="small muted">${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) + " · " + (Math.round((new Date(a.hasta) - new Date(a.desde)) / 864e5) + 1) + " días" : ""}${a.nota ? " · " + esc(a.nota) : ""}</div></div>${estadoBadge(a)}</div>${a.foto ? `<button class="link small mt-s" data-jm="${a.id}">${I("file").replace("<svg", '<svg width="14" height="14" style="vertical-align:-2px"')} Ver justificante</button>` : ""}${a.estado === "pendiente" ? `<div class="grid2 mt-s"><button class="btn small olive" data-ap="${a.id}">${I("check")} Aprobar</button><button class="btn small outline" data-re="${a.id}">Rechazar</button></div>` : ""}</div>`;
+    body = calAusHTML() + `<div class="eyebrow" style="margin:20px 0 8px">Por aprobar · ${pen.length}</div>${pen.length ? `<div class="stack">${pen.map(tarjeta).join("")}</div>` : `<div class="empty">Nada pendiente.</div>`}
+    ${resto.length ? `<div class="eyebrow" style="margin:22px 0 8px">Historial</div><div class="stack">${resto.map(tarjeta).join("")}</div>` : ""}
+    <p class="tiny muted" style="text-align:center;margin-top:14px">${I("info").replace("<svg", '<svg width="13" height="13" style="vertical-align:-2px"')} Los justificantes solo los ves tú.</p>`;
   }
   page(`${demoBar()}${top("Personal", `${equipo.length} personas en el equipo`)}<div class="wrap">${seg}${body}</div>`, "dueno", "#/d/personal");
   $$("[data-t]").forEach((b) => (b.onclick = () => go("#/d/personal?t=" + b.dataset.t)));
@@ -786,9 +805,24 @@ function vPersonal(q) {
   const on = $(".day.on"); on && on.scrollIntoView({ inline: "center", block: "nearest" });
   $$("[data-fx]").forEach((b) => (b.onclick = () => corregirSheet(S.fichajes.find((f) => f.id === b.dataset.fx))));
   $$("[data-h]").forEach((b) => (b.onclick = () => horarioSheet(b.dataset.h)));
-  $$("[data-ap]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.ap).estado = "aprobada"; save(); toast("Vacaciones aprobadas"); render(); }));
+  $$("[data-ap]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.ap).estado = "aprobada"; save(); toast("Aprobado. Sale en el calendario"); render(); }));
   $$("[data-re]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.re).estado = "rechazada"; save(); render(); }));
-  $$("[data-jm]").forEach((b) => (b.onclick = () => { const a = S.ausencias.find((x) => x.id === b.dataset.jm); sheet(`<h2>Justificante · ${esc(userName(a.uid))}</h2>${a.foto ? `<img ${fsrc(a.foto)} alt="Justificante" style="border-radius:14px;width:100%">` : ""}<p class="muted small">${fechaLarga(a.desde)}${a.hasta !== a.desde ? " al " + fechaLarga(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}</p><button class="btn block olive" id="jm-ok">${I("check")} Marcar como recibido</button>`, (sh) => { $("#jm-ok", sh).onclick = () => { a.estado = "recibido"; save(); closeSheet(); render(); }; }); }));
+  $$("[data-cm]").forEach((b) => (b.onclick = () => { CALM += +b.dataset.cm; render(); }));
+  $$("[data-jm]").forEach((b) => (b.onclick = () => { const a = S.ausencias.find((x) => x.id === b.dataset.jm); sheet(`<h2>Justificante · ${esc(userName(a.uid))}</h2>${a.foto ? `<img ${fsrc(a.foto)} alt="Justificante" style="border-radius:14px;width:100%">` : ""}<p class="muted small">${fechaLarga(a.desde)}${a.hasta !== a.desde ? " al " + fechaLarga(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}</p>${a.tipo === "medica" && a.estado === "enviado" ? `<button class="btn block olive" id="jm-ok">${I("check")} Marcar como recibido</button>` : ""}`, (sh) => { const ok = $("#jm-ok", sh); if (ok) ok.onclick = () => { a.estado = "recibido"; save(); closeSheet(); render(); }; }); }));
+}
+// Calendario de ausencias del mes (como el de ClickNoise): una fila por persona, una columna por día
+const COL_AUS = { vacaciones: "#2E9E6A", dia: "#2C6E91", medica: "#B5543C" };
+let CALM = 0;
+const cubreAus = (a, d) => a.estado !== "rechazada" && a.desde <= d && (a.hasta || a.desde) >= d;
+function calAusHTML() {
+  // 5 semanas a partir del lunes de esta semana (las flechas avanzan 4 semanas)
+  const lun = new Date(today() + "T12:00"); lun.setDate(lun.getDate() - ((lun.getDay() + 6) % 7) + CALM * 28);
+  const dias = Array.from({ length: 35 }, (_, i) => { const x = new Date(lun); x.setDate(lun.getDate() + i); return `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`; });
+  const MES = `${fechaCorta(dias[0])} – ${fechaCorta(dias[34])}`;
+  return `<div class="card" style="padding:14px 0 10px"><div class="between" style="padding:0 14px 10px"><b style="font-size:16px;">${MES}</b><span class="row" style="gap:6px"><button class="icon-btn" data-cm="-1" aria-label="Mes anterior">${I("back")}</button><button class="icon-btn" data-cm="1" aria-label="Mes siguiente">${I("next")}</button></span></div>
+    <div class="aus-cal-w"><table class="aus-cal"><thead><tr><th></th>${dias.map((d) => { const w = new Date(d + "T12:00").getDay(); return `<th class="${w === 0 || w === 6 ? "fin" : ""} ${d === today() ? "hoy" : ""}"><small>${+d.slice(8) === 1 ? ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+d.slice(5, 7) - 1] : "DLMXJVS"[w]}</small>${+d.slice(8)}</th>`; }).join("")}</tr></thead>
+    <tbody>${gente.map((u) => `<tr><th>${esc(u.nombre)}</th>${dias.map((d) => { const w = new Date(d + "T12:00").getDay(); const x = S.ausencias.find((a) => a.uid === u.id && cubreAus(a, d)); return `<td class="${w === 0 || w === 6 ? "fin" : ""} ${d === today() ? "hoy" : ""}">${x ? `<span class="aus-c ${x.estado === "pendiente" ? "pend" : ""}" style="--c:${COL_AUS[x.tipo] || COL_AUS.medica}" title="${esc(u.nombre)}: ${esc(tipoAus(x))}${x.nota ? " · " + esc(x.nota) : ""}${x.estado === "pendiente" ? " (pendiente)" : ""}"></span>` : ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="aus-ley" style="padding:10px 14px 0"><span><i style="background:${COL_AUS.vacaciones}"></i>Vacaciones</span><span><i style="background:${COL_AUS.dia}"></i>Día pedido</span><span><i class="pend"></i>Pendiente</span></div></div>`;
 }
 function corregirSheet(f) {
   const d = new Date(f.ts);
@@ -970,7 +1004,7 @@ document.addEventListener("click", (e) => {
   else if (a === "albaran") albaranSheet();
   else if (a === "menu-edit") menuSheet();
   else if (a === "vacaciones") ausenciaSheet("vacaciones");
-  else if (a === "justificante") ausenciaSheet("medica");
+  else if (a === "pedir-dia") ausenciaSheet("dia");
   else if (a === "csv") descargarCSV();
   else if (a === "receta-nueva") recetaNueva();
   else if (a === "leidos") { S.avisos.forEach((x) => (x.leido = true)); save(); render(); }

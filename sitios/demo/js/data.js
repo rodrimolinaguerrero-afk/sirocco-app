@@ -107,7 +107,9 @@ window.SEED = function () {
     ],
     ausencias: [
       { id: "a1", uid: "u2", tipo: "vacaciones", desde: d(20), hasta: d(26), estado: "pendiente", nota: "Viaje familiar", creado: ts(-2, 17, 10) },
-      { id: "a2", uid: "u4", tipo: "vacaciones", desde: d(40), hasta: d(44), estado: "aprobada", nota: "", creado: ts(-9, 12, 0) }
+      { id: "a2", uid: "u4", tipo: "vacaciones", desde: d(12), hasta: d(16), estado: "aprobada", nota: "", creado: ts(-9, 12, 0) },
+      { id: "a3", uid: "u3", tipo: "dia", desde: d(2), hasta: d(2), motivo: "Médico", estado: "pendiente", nota: "Cita en el centro de salud a las 10:00", creado: ts(0, 9, 40) },
+      { id: "a4", uid: "u1", tipo: "dia", desde: d(5), hasta: d(5), motivo: "Asunto personal", estado: "aprobada", nota: "Boda de mi prima", creado: ts(-4, 18, 5) }
     ],
     reservas: [
       { id: "r1", fecha: d(0), hora: "14:00", pax: 4, nombre: "Amelia", tel: "600 000 000", zona: "terraza", nota: "Una trona", por: "Laura", creado: ts(-1, 20, 12), origen: "equipo" },

@@ -250,3 +250,13 @@ textarea.cell-in{resize:none;min-height:0;line-height:1.35;font-family:var(--san
 .fchip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font:600 13px/1 inherit;font-family:inherit;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:4px}
 .fchip:hover{border-color:var(--red)}
 .fchip.on{background:var(--red);border-color:var(--red);color:#fff}
+
+/* Calendario de ausencias (como ClickNoise) */
+.aus-cal-w{overflow-x:auto;padding:0 20px}
+.aus-cal{border-collapse:collapse;font-size:12px;min-width:100%}
+.aus-cal th,.aus-cal td{border:1px solid var(--line);text-align:center;padding:0;height:34px;min-width:28px}
+.aus-cal thead th{font-weight:700;padding:3px 0;line-height:1.1}.aus-cal thead small{display:block;font-weight:600;color:#9AA0A1;font-size:10px}
+.aus-cal tbody th{text-align:left;padding:0 12px;font-weight:700;white-space:nowrap;position:sticky;left:0;background:#fff;z-index:1}
+.aus-cal .fin{background:#F4F0E8}.aus-cal .hoy{box-shadow:inset 0 0 0 2px var(--teal)}
+.aus-c{display:block;width:100%;height:32px;border:0;padding:0;background:var(--c);cursor:pointer}.aus-c.pend{background:repeating-linear-gradient(45deg,var(--c) 0 6px,transparent 6px 10px);opacity:.8}
+.aus-ley{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:#7A7F80;padding:12px 20px 18px}.aus-ley i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}.aus-ley i.pend{background:repeating-linear-gradient(45deg,#888 0 3px,transparent 3px 5px)}
