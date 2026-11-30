@@ -1,6 +1,6 @@
 /* Sirocco · funciona sin conexión y se actualiza sola */
-const CACHE = "sirocco-v8";
-const FILES = ["./", "./index.html", "./manifest.json", "./css/app.css?v=2", "./js/data.js?v=6", "./js/app.js?v=5",
+const CACHE = "sirocco-v9";
+const FILES = ["./", "./index.html", "./manifest.json", "./css/app.css?v=2", "./js/data.js?v=7", "./js/app.js?v=5",
   "./img/logo-light.png", "./img/logo-dark.png", "./img/terraza.jpg", "./img/azulejo.jpg", "./img/paella.jpg", "./img/pulpo.jpg",
   "./img/burrata.jpg", "./img/calamar.jpg", "./img/ilu-entrantes.png", "./img/ilu-pasta.png", "./img/ilu-pescado.png", "./img/ilu-postre.png",
   "./img/icon-192.png", "./img/icon-512.png", "./panel.html", "./css/panel.css?v=5", "./js/panel.js?v=7"];

@@ -121,7 +121,7 @@ window.SEED = function () {
   const da = (n) => { const v = d(n); return v.slice(0, 7) < mesRef ? mesRef + "-01" : v; };
   const ts = (n, h, m) => { const x = new Date(hoy); x.setDate(x.getDate() + n); x.setHours(h, m, 0, 0); return x.getTime(); };
   const o = {
-    version: 8,
+    version: 9,
     usuarios: [
       { id: "u0", nombre: "Dueño", rol: "dueno", puesto: "Dirección", pin: "0000" },
       { id: "u1", nombre: "Laura", rol: "equipo", puesto: "Encargada de sala", pin: "1111" },
@@ -151,6 +151,10 @@ window.SEED = function () {
       { id: "r5", fecha: d(0), hora: "13:30", pax: 2, nombre: "Carmen", tel: "", zona: "salon", nota: "", por: "Iván", creado: ts(-2, 12, 40), origen: "equipo" },
       { id: "r6", fecha: d(0), hora: "14:00", pax: 5, nombre: "Hnos. Pérez", tel: "", zona: "salon", nota: "Mesa redonda", por: "Laura", creado: ts(-1, 13, 5), origen: "equipo" },
       { id: "r7", fecha: d(0), hora: "15:00", pax: 3, nombre: "Mike", tel: "", zona: "terraza", nota: "", por: "Marcos", creado: ts(0, 9, 10), origen: "equipo" },
+      { id: "r11", fecha: d(0), hora: "15:00", pax: 2, nombre: "Lucía", tel: "", zona: "salon", nota: "", por: "Laura", creado: ts(-1, 19, 20), origen: "equipo" },
+      { id: "r12", fecha: d(0), hora: "15:00", pax: 6, nombre: "Familia Gómez", tel: "", zona: "salon", nota: "2 tronas", por: "Marcos", creado: ts(-2, 14, 0), origen: "equipo" },
+      { id: "r13", fecha: d(0), hora: "15:00", pax: 4, nombre: "Hans", tel: "", zona: "terraza", nota: "", por: "App de clientes", creado: ts(-1, 10, 15), origen: "app", estado: "confirmada" },
+      { id: "r14", fecha: d(0), hora: "15:00", pax: 3, nombre: "Rosa", tel: "", zona: "terraza", nota: "Celíaca", por: "Iván", creado: ts(0, 9, 40), origen: "equipo" },
       { id: "r8", fecha: d(0), hora: "20:30", pax: 4, nombre: "Olga", tel: "", zona: "terraza", nota: "Perro pequeño", por: "Laura", creado: ts(-3, 21, 0), origen: "equipo" },
       { id: "r9", fecha: d(0), hora: "21:30", pax: 2, nombre: "Antonio", tel: "", zona: "salon", nota: "", por: "Dueño", creado: ts(-1, 18, 30), origen: "equipo" },
       { id: "r10", fecha: d(0), hora: "22:00", pax: 8, nombre: "Empresa Levante", tel: "", zona: "salon", nota: "Menú grupo", por: "Laura", creado: ts(-6, 11, 0), origen: "equipo" },
