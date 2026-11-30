@@ -37,6 +37,7 @@ const equipo = () => S.usuarios.filter((u) => u.rol !== "dueno");
 const num = (v) => parseFloat(String(v).replace(",", ".")) || 0;
 
 const P = {
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
@@ -215,8 +216,9 @@ function pagina(d, turno) {
   return `<div class="page ${turno === "comida" ? "left" : "right"}">
     <div class="ph-head"><div class="big-day">${dd.getDate()}</div><div><div class="wd">${DIAS_L[dd.getDay()]}</div><div class="my">${MESES[dd.getMonth()]} ${dd.getFullYear()}</div></div>
       <div class="turno-tag">${turno === "comida" ? "Mediodía" : "Noche"}</div></div>
-    <div class="ph-sum">${rs.length} reservas · ${pax("salon") + pax("terraza")} pax <span>· Salón ${pax("salon")} · Terraza ${pax("terraza")}</span></div>
-    <div class="lines">${lineas.map((l) => l.r ? `<button class="ln ${l.r.estado === "pendiente" ? "pend" : ""}" data-res="${l.r.id}"><span class="t">${l.s}</span><span class="w">${esc(l.r.nombre)} ${l.r.pax}p ${l.r.zona === "terraza" ? "fuera" : "dentro"}${l.r.hora !== l.libre ? ` <small>(${l.r.hora})</small>` : ""}${l.r.nota ? ` <small>— ${esc(l.r.nota)}</small>` : ""}${l.r.estado === "pendiente" ? ' <em>¿confirmar?</em>' : ""}</span><span class="by">${esc((l.r.por || "").replace("App de clientes", "App").replace("Dueño (panel)", "Dueño"))}</span></button>` : `<button class="ln empty-ln" data-new="${d}|${l.s}"><span class="t">${l.s}</span><span class="w"></span></button>`).join("")}</div>
+    <div class="ph-sum">${rs.length} reservas · ${pax("salon") + pax("terraza")} personas <span>· Salón ${pax("salon")} · Terraza ${pax("terraza")}</span></div>
+    <div class="ln-head" aria-hidden="true"><span>Hora</span><span class="pxh">${I("user")}</span><span>Nombre · zona</span></div>
+    <div class="lines">${lineas.map((l) => l.r ? `<button class="ln ${l.r.estado === "pendiente" ? "pend" : ""}" data-res="${l.r.id}"><span class="t">${l.s}</span><span class="px">${l.r.pax}</span><span class="w">${esc(l.r.nombre)} ${l.r.zona === "terraza" ? "fuera" : "dentro"}${l.r.hora !== l.libre ? ` <small>(${l.r.hora})</small>` : ""}${l.r.nota ? ` <small>— ${esc(l.r.nota)}</small>` : ""}${l.r.estado === "pendiente" ? ' <em>¿confirmar?</em>' : ""}</span><span class="by">${esc((l.r.por || "").replace("App de clientes", "App").replace("Dueño (panel)", "Dueño"))}</span></button>` : `<button class="ln empty-ln" data-new="${d}|${l.s}"><span class="t">${l.s}</span><span class="px"></span><span class="w"></span></button>`).join("")}</div>
     ${c.salon || c.terraza ? `<div class="stamp">${c.salon && c.terraza ? "Todo completo" : c.salon ? "Salón completo" : "Terraza completa"}</div>` : ""}
     <div class="page-num">${(() => { const n = Math.round((dd - new Date(dd.getFullYear(), 0, 1)) / 864e5) + 1; return turno === "comida" ? n * 2 - 1 : n * 2; })()}</div></div>`;
 }
