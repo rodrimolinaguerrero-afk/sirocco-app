@@ -137,6 +137,12 @@ window.SEED = function () {
       { id: "c6", producto: "Harina", cantidad: "", por: "Sofía", hecho: false, lista: "pedidos" },
       { id: "c7", producto: "Levadura", cantidad: "", por: "Sofía", hecho: false, lista: "pedidos" }
     ],
+    habituales: {
+      "servilletas": { nombre: "Servilletas", n: 9, ultima: ts(-6, 11, 0) }, "papel film": { nombre: "Papel film", n: 6, ultima: ts(-6, 11, 0) },
+      "limones": { nombre: "Limones", n: 8, ultima: ts(-3, 10, 0) }, "nata para cocinar": { nombre: "Nata para cocinar", n: 5, ultima: ts(-10, 10, 0) },
+      "palillos": { nombre: "Palillos", n: 3, ultima: ts(-20, 10, 0) }, "bolsas de basura": { nombre: "Bolsas de basura", n: 4, ultima: ts(-13, 10, 0) },
+      "agua con gas": { nombre: "Agua con gas", n: 2, ultima: ts(-1, 10, 0) }
+    },
     proveedores: ["Pescadería", "Frutería", "Carnicería", "Italiano", "Distribuidor", "Bebidas"],
     albaranes: [
       { id: "al1", proveedor: "Pescadería", fecha: da(-12), por: "Iván", lineas: [["Gamba roja", 4, "kg", 24], ["Pulpo cocido", 5, "kg", 21.5], ["Calamar", 6, "kg", 13.8]] },

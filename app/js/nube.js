@@ -27,7 +27,7 @@ const COLS = {
   usuarios: () => db.collection("usuarios"),
   auditoria: () => db.collection("auditoria").orderBy("at", "desc").limit(60)
 };
-const CONFIG = ["menuDia", "completo", "horario", "proveedores"];
+const CONFIG = ["menuDia", "completo", "horario", "proveedores", "habituales"];
 
 let S = null, aviso = () => {}, unsubs = [], last = {}, listo = false;
 function rol() {
@@ -124,7 +124,7 @@ async function cargarEjemplo(seed) {
   for (const col of borrar) { const snap = await db.collection(col).get(); let b = db.batch(), n = 0; for (const d of snap.docs) { b.delete(d.ref); if (++n >= 400) { await b.commit(); b = db.batch(); n = 0; } } await b.commit(); }
   let b = db.batch(), n = 0; const put = async (ref, data) => { b.set(ref, data); if (++n >= 400) { await b.commit(); b = db.batch(); n = 0; } };
   for (const col of Object.keys(COLS)) for (const o of seed[col] || []) await put(db.collection(col).doc(o.id), campos(col, o));
-  for (const k of CONFIG) await put(db.collection("config").doc(k), { j: JSON.stringify(seed[k]) });
+  for (const k of CONFIG) await put(db.collection("config").doc(k), { j: JSON.stringify(seed[k] ?? {}) });
   await b.commit();
 }
 

@@ -579,6 +579,7 @@ function reservaSheet(r) {
 /* ----- Lista de la compra ----- */
 let LC = "compra", PW = 0; // PW: semana de pedidos que se está mirando (0 = esta) // "compra" (lista de la compra) o "pedidos" (lo que hay que pedir a los proveedores)
 function vCompra() {
+  if (LC === "habituales") return vHabituales();
   const ped = LC === "pedidos";
   // Pedidos va por semanas (de lunes a domingo) para no volver a pedir lo que ya se pidió
   const lun = addDays(today(), -weekdayIdx(today()) + PW * 7), dom = addDays(lun, 6);
@@ -590,7 +591,7 @@ function vCompra() {
   const fila = (c) => `<button class="li" data-c="${c.id}"><span style="width:24px;height:24px;border-radius:7px;border:1.5px solid ${c.hecho ? "var(--olive)" : "#CFC4B1"};background:${c.hecho ? "var(--olive)" : "transparent"};color:#fff;display:flex;align-items:center;justify-content:center;flex:none">${c.hecho ? I("check").replace("<svg", '<svg width="16" height="16"') : ""}</span><div class="grow" style="${c.hecho ? "opacity:.5;text-decoration:line-through" : ""}"><div class="t">${esc(c.producto)}${c.cantidad && c.cantidad !== "—" ? ` <span class="muted" style="font-weight:400">· ${esc(c.cantidad)}</span>` : ""}</div><div class="s">lo apuntó ${esc(c.por)}</div></div></button>`;
   page(`${demoBar()}${top(ped ? "Pedidos" : "Lista de la compra", ped ? "Para los proveedores" : "Lo que falta en la cocina")}
   <div class="wrap">
-    <div class="seg" style="margin-bottom:12px"><button class="${ped ? "" : "on"}" data-lc="compra">Compra${nPend("compra") ? ` · ${nPend("compra")}` : ""}</button><button class="${ped ? "on" : ""}" data-lc="pedidos">Pedidos${nPend("pedidos") ? ` · ${nPend("pedidos")}` : ""}</button></div>
+    <div class="seg" style="margin-bottom:12px"><button class="${ped ? "" : "on"}" data-lc="compra">Compra${nPend("compra") ? ` · ${nPend("compra")}` : ""}</button><button class="${ped ? "on" : ""}" data-lc="pedidos">Pedidos${nPend("pedidos") ? ` · ${nPend("pedidos")}` : ""}</button><button data-lc="habituales">Habituales</button></div>
     ${ped ? `<div class="between" style="margin:2px 0 10px"><button class="icon-btn" data-pw="-1" aria-label="Semana anterior">${I("back")}</button><div style="text-align:center"><b>Semana del ${fechaCorta(lun)} al ${fechaCorta(dom)}</b>${PW ? `<div><button class="link small" data-pw="0">Volver a esta semana</button></div>` : `<div class="tiny muted">Esta semana</div>`}</div><button class="icon-btn" data-pw="1" aria-label="Semana siguiente" ${PW >= 0 ? "disabled style='opacity:.3'" : ""}>${I("next")}</button></div>` : ""}
     ${ped && PW ? "" : `${ped ? `<p class="small muted" style="margin:0 0 10px">Si algo se acaba en el almacén, apúntalo. Si ya está apuntado esta semana, la app te avisa para no pedirlo dos veces.</p>` : ""}<form id="c-form" class="row" style="gap:8px;margin:4px 0 14px"><input class="input grow" id="c-p" placeholder="${ped ? "Añadir… (ej. pan de burger, harina)" : "Añadir… (ej. nuez moscada 2 bolsas)"}" autocomplete="off" enterkeyhint="done"><button class="btn" style="flex:none" aria-label="Añadir">${I("plus")}</button></form>`}
     ${pend.length ? `<div class="list">${pend.map(fila).join("")}</div>` : hechos.length ? "" : `<div class="empty">${ped ? (PW ? "Esa semana no se apuntó nada." : "No hay nada que pedir esta semana.") : "No falta nada. Escribe arriba lo que se acabe."}</div>`}
@@ -604,10 +605,27 @@ function vCompra() {
     const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
     const ya = S.compra.find((c) => deLista(c) && norm(c.producto) === norm(txt));
     if (ya) { toast(ya.hecho ? `«${ya.producto}» ya se pidió esta semana (lo apuntó ${ya.por})` : `«${ya.producto}» ya está apuntado (por ${ya.por})`); $("#c-p").value = ""; const el = $(`[data-c="${ya.id}"]`); if (el) { el.scrollIntoView({ block: "center" }); el.style.background = "var(--sand-soft)"; setTimeout(() => (el.style.background = ""), 1600); } return; }
-    S.compra.push({ id: uid(), producto: txt, cantidad: "", por: me().nombre, hecho: false, lista: LC, creado: Date.now() }); save(); vCompra(); setTimeout(() => $("#c-p") && $("#c-p").focus(), 50); };
+    S.compra.push({ id: uid(), producto: txt, cantidad: "", por: me().nombre, hecho: false, lista: LC, creado: Date.now() }); if (!ped) recordarHabitual(txt); save(); vCompra(); setTimeout(() => $("#c-p") && $("#c-p").focus(), 50); };
   $$("[data-c]").forEach((b) => (b.onclick = () => { const c = S.compra.find((x) => x.id === b.dataset.c); c.hecho = !c.hecho; save(); vCompra(); }));
   $("#c-wa").onclick = () => { const t = `${ped ? "Pedido" : "Lista de la compra"} de ${R.nombre}:\n` + pend.map((c) => `• ${c.producto}${c.cantidad && c.cantidad !== "—" ? " — " + c.cantidad : ""}`).join("\n"); window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank"); };
   if ($("#clean")) $("#clean").onclick = () => { S.compra = S.compra.filter((c) => !(deLista(c) && c.hecho)); save(); vCompra(); };
+}
+// Compra habitual: la app recuerda todo lo que se apunta en la lista de la compra y cuántas veces
+const normP = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+function recordarHabitual(txt) { if (!S.habituales || Array.isArray(S.habituales)) S.habituales = {}; const k = normP(txt); const h = S.habituales[k] || { nombre: txt, n: 0 }; h.n++; h.ultima = Date.now(); S.habituales[k] = h; }
+function vHabituales() {
+  const H = S.habituales && !Array.isArray(S.habituales) ? S.habituales : {};
+  const enLista = (k) => S.compra.some((c) => (c.lista || "compra") === "compra" && !c.hecho && normP(c.producto) === k);
+  const items = Object.entries(H).sort((a, b) => b[1].n - a[1].n || (b[1].ultima || 0) - (a[1].ultima || 0));
+  page(`${demoBar()}${top("Compra habitual", "Lo que se suele comprar")}
+  <div class="wrap">
+    <div class="seg" style="margin-bottom:12px"><button data-lc="compra">Compra</button><button data-lc="pedidos">Pedidos</button><button class="on" data-lc="habituales">Habituales</button></div>
+    <p class="small muted" style="margin:0 0 12px">Todo lo que se apunta en la compra queda aquí. Antes de ir al súper, repásala para que no se olvide nada: pulsa <b>+</b> y pasa a la lista de la compra.</p>
+    ${items.length ? `<div class="list">${items.map(([k, h]) => { const ya = enLista(k); return `<div class="li"><div class="grow"><div class="t">${esc(h.nombre)}</div><div class="s">${h.n} ${h.n === 1 ? "vez" : "veces"}${h.ultima ? ` · última ${hace(h.ultima)}` : ""}</div></div>${ya ? `<span class="badge ok">${I("check").replace("<svg", '<svg width="13" height="13"')} En la lista</span>` : `<button class="icon-btn" data-hadd="${esc(k)}" aria-label="Añadir ${esc(h.nombre)} a la compra" style="background:var(--teal);color:#fff">${I("plus")}</button>`}<button class="icon-btn" data-hdel="${esc(k)}" aria-label="Quitar ${esc(h.nombre)} de habituales" style="margin-left:4px;color:#9AA0A1">${I("x")}</button></div>`; }).join("")}</div>` : `<div class="empty">Aún no hay nada. Se irá llenando solo con lo que apuntéis en la lista de la compra.</div>`}
+  </div>`, me().rol === "dueno" ? "dueno" : "equipo", "#/e/compra");
+  $$("[data-lc]").forEach((b) => (b.onclick = () => { LC = b.dataset.lc; PW = 0; vCompra(); }));
+  $$("[data-hadd]").forEach((b) => (b.onclick = () => { const h = H[b.dataset.hadd]; S.compra.push({ id: uid(), producto: h.nombre, cantidad: "", por: me().nombre, hecho: false, lista: "compra", creado: Date.now() }); recordarHabitual(h.nombre); save(); toast(`${h.nombre} añadido a la compra`); vHabituales(); }));
+  $$("[data-hdel]").forEach((b) => (b.onclick = () => { if (!b.dataset.s) { b.dataset.s = 1; b.style.color = "var(--red)"; return toast("Pulsa otra vez la X para quitarlo de habituales"); } delete H[b.dataset.hdel]; save(); vHabituales(); }));
 }
 function compraSheet() { go("#/e/compra"); setTimeout(() => $("#c-p") && $("#c-p").focus(), 80); }
 
