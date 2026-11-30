@@ -468,7 +468,7 @@ function vEquipoHoy() {
   const turno = (S.horario[u.id] || [])[weekdayIdx(today())] || "Sin turno asignado";
   const rs = S.reservas.filter((r) => r.fecha === today());
   const pax = (z) => rs.filter((r) => r.zona === z).reduce((a, r) => a + r.pax, 0);
-  const nuevos = S.avisos.filter((a) => a.para === "todos" && Date.now() - a.ts < 86400000).slice(0, 3);
+  const nuevos = S.avisos.filter((a) => a.para === "todos" && !String(a.id).startsWith("rec-") && Date.now() - a.ts < 86400000).slice(0, 3);
   page(`${demoBar()}${top(`Hola, ${esc(u.nombre)}`, fechaLarga(today()), { right: `<span class="badge">${esc(u.puesto)}</span>` })}
   <div class="wrap stack">
     <div class="card" style="text-align:center;padding:22px 16px 18px">
@@ -482,6 +482,7 @@ function vEquipoHoy() {
     </div>
     ${list.length ? `<div class="card"><div class="between"><div class="eyebrow">Hoy</div><b class="num">${horas(trabajado(list))}</b></div><div class="timeline" style="margin-top:8px">${list.map((x) => `<div class="tl ${x.tipo}"><div class="between"><span>${TIPO[x.tipo]}</span><b class="num">${hora(x.ts)}</b></div></div>`).join("")}</div></div>` : ""}
     ${(() => { const n = S.reservas.filter((r) => r.estado === "pendiente" && r.fecha >= today()).length; return n ? `<a class="note warn" href="#/e/reservas" style="text-decoration:none">${I("bell")}<div><b>${n} ${n === 1 ? "reserva" : "reservas"} de la app por confirmar</b><div class="tiny">Toca para revisarlas</div></div></a>` : ""; })()}
+    ${(() => { const d = new Date().getDay(), l = pedidosSinPedir(); return (d === 5 || d === 0) && l.length ? `<a class="note warn" href="#/e/compra?l=pedidos" style="text-decoration:none">${I("cart")}<div><b>Hoy toca repasar pedidos: ${l.length === 1 ? "queda 1" : "quedan " + l.length} sin pedir</b><div class="tiny">${esc(l.slice(0, 5).map((c) => c.producto).join(", "))}${l.length > 5 ? "…" : ""}</div></div></a>` : ""; })()}
     ${nuevos.map((a) => `<a class="note" href="${a.ir || "#/e/reservas"}" style="text-decoration:none">${I("bell")}<div><b>${esc(a.texto)}</b><div class="tiny" style="opacity:.75">${hace(a.ts)}</div></div></a>`).join("")}
     <div class="grid2">
       <a class="tile primary" href="#/e/reservas"><span class="ic">${I("cal")}</span><span><b>Reservas de hoy</b><small>${rs.length} reservas · ${pax("salon") + pax("terraza")} pax</small></span></a>
@@ -1078,8 +1079,20 @@ function installCard() {
 }
 
 function go(h) { if (location.hash === h) render(); else location.hash = h; }
+// Recordatorio de pedidos: viernes por la mañana y domingo por la tarde, si queda algo sin pedir esta semana
+function pedidosSinPedir() { const lun = addDays(today(), -weekdayIdx(today())); return S.compra.filter((c) => c.lista === "pedidos" && !c.hecho && (() => { const d = c.creado ? iso(new Date(c.creado)) : today(); return addDays(d, -weekdayIdx(d)) === lun; })()); }
+function recordatorioPedidos() {
+  const ahora = new Date(), dia = ahora.getDay(), h = ahora.getHours();
+  const franja = dia === 5 && h >= 8 && h < 14 ? "vie" : dia === 0 && h >= 16 && h < 23 ? "dom" : null;
+  if (!franja || !me() || (NUBE && !NUBE.listo())) return;
+  const id = `rec-${franja}-${today()}`; if (S.avisos.some((x) => x.id === id)) return;
+  const l = pedidosSinPedir(); if (!l.length) return;
+  S.avisos.unshift({ id, texto: `${franja === "vie" ? "Es viernes" : "Es domingo"}: ${l.length === 1 ? "queda 1 pedido" : `quedan ${l.length} pedidos`} sin pedir (${l.slice(0, 4).map((c) => c.producto).join(", ")}${l.length > 4 ? "…" : ""})`, para: "todos", ir: "#/e/compra?l=pedidos", ts: Date.now(), leido: false });
+  S.avisos = S.avisos.slice(0, 40); save();
+  if ("Notification" in window && Notification.permission === "granted") try { navigator.serviceWorker?.ready.then((r) => r.showNotification(R.nombre, { body: S.avisos[0].texto, icon: "img/icon-192.png" })); } catch (e) {}
+}
 function render() {
-  closeSheet(); clearInterval(clockT);
+  closeSheet(); clearInterval(clockT); try { recordatorioPedidos(); } catch (e) {}
   const [path, qs] = (location.hash.slice(1) || "/").split("?"); const q = new URLSearchParams(qs || "");
   const u = me();
   if (path.startsWith("/e") || path.startsWith("/d")) {
@@ -1089,7 +1102,7 @@ function render() {
   if (path === "/d" && u) { /* marcar como vistos al entrar en otra pantalla */ }
   const routes = {
     "/": vInicio, "/carta": vCarta, "/menu": vMenu, "/reservar": vReservar, "/info": vInfo, "/llevar": vLlevar, "/pedido": vPedido, "/acceso": vAcceso,
-    "/e": () => (u.rol === "dueno" ? go("#/d") : vEquipoHoy()), "/e/reservas": vReservasEquipo, "/e/compra": vCompra, "/e/yo": () => (u.rol === "dueno" ? go("#/d") : vYo()),
+    "/e": () => (u.rol === "dueno" ? go("#/d") : vEquipoHoy()), "/e/reservas": vReservasEquipo, "/e/compra": () => { if (q.get("l")) { LC = q.get("l"); PW = 0; } vCompra(); }, "/e/yo": () => (u.rol === "dueno" ? go("#/d") : vYo()),
     "/d": vPanel, "/d/personal": () => vPersonal(q), "/d/compras": () => vCompras(q), "/d/costes": () => vCostes(q)
   };
   (routes[path] || vInicio)();
