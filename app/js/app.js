@@ -392,7 +392,7 @@ function vConectar(msg) {
     <button class="link" id="pw-alt" style="color:rgba(255,255,255,.75);margin:18px auto 0;display:block">${CONECTAR === "dueno" ? "Soy del equipo" : "Soy el dueño"}</button>
   </div>`;
   const ok = async () => { const b = $("#pw-ok"); b.disabled = true; b.textContent = "Conectando…"; try { await NUBE.entrar(CONECTAR, $("#pw").value); toast("Conectado"); setTimeout(render, 600); } catch (e) { b.disabled = false; b.textContent = "Conectar"; toast("Contraseña incorrecta"); } };
-  $("#pw-ok").onclick = ok; $("#pw").onkeydown = (e) => e.key === "Enter" && ok(); $("#pw-alt").onclick = () => { CONECTAR = CONECTAR === "dueno" ? "equipo" : "dueno"; vConectar(); };
+  $("#pw-ok").onclick = ok; $("#pw").onkeydown = (e) => { if (e.key === "Enter") ok(); }; $("#pw-alt").onclick = () => { CONECTAR = CONECTAR === "dueno" ? "equipo" : "dueno"; vConectar(); };
 }
 function vAcceso() {
   if (me()) return go(me().rol === "dueno" ? "#/d" : "#/e");

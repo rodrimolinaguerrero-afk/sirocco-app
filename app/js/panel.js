@@ -117,7 +117,7 @@ function vLoginNube() {
     <input class="input" id="pw" type="password" autocomplete="current-password" aria-label="Contraseña del dueño" style="background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff;font-size:18px;min-height:52px">
     <button class="btn" id="go" style="margin-top:14px;min-height:50px;background:#fff;color:var(--ink)">Entrar</button></div></div>`;
   const go = async () => { const b = $("#go"); b.disabled = true; b.textContent = "Entrando…"; try { await NUBE.entrar("dueno", $("#pw").value); } catch (e) { b.disabled = false; b.textContent = "Entrar"; toast("Contraseña incorrecta"); } };
-  $("#go").onclick = go; $("#pw").onkeydown = (e) => e.key === "Enter" && go(); $("#pw").focus();
+  $("#go").onclick = go; $("#pw").onkeydown = (e) => { if (e.key === "Enter") go(); }; $("#pw").focus();
 }
 function vLogin() {
   if (NUBE) return vLoginNube();
