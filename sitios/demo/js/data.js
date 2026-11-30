@@ -14,7 +14,14 @@ window.SIROCCO = {
   grupos: "COMIDAS Y CENAS DE GRUPO",
   agencia: "tu agencia de marketing",
   // Conexión a la nube (Firebase, proyecto tu-restaurante-beta-rm). Mientras sea null, la app funciona en modo local.
-  firebase: null,
+  firebase: {
+    apiKey: "AIzaSyApYiaxc7-GqaobRO0ggvp_a6dDG-kpyK4",
+    authDomain: "tu-restaurante-beta-rm.firebaseapp.com",
+    projectId: "tu-restaurante-beta-rm",
+    storageBucket: "tu-restaurante-beta-rm.firebasestorage.app",
+    messagingSenderId: "1031456889994",
+    appId: "1:1031456889994:web:e7dddb48b9d3f187216173"
+  },
   cuentas: { dueno: "dueno@demo.app", equipo: "equipo@demo.app" },
   destacados: [["Paella de marisco", "img/paella.jpg", 18.5, "Por persona · mínimo 2"], ["Pescado del día a la sal", "img/pescado.jpg", 21.0, "Con verduras de temporada"], ["Burrata", "img/burrata.jpg", 13.5, "Tomate cherry y albahaca"]],
   marketing: {
