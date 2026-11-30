@@ -1,0 +1,17 @@
+{
+  "name": "Sirocco · Gastronomía mediterránea",
+  "short_name": "Sirocco",
+  "description": "Reservas, carta y menú del día de Sirocco (Torrevieja). Acceso para el equipo.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF6EE",
+  "theme_color": "#0E0F0F",
+  "lang": "es",
+  "icons": [
+    {"src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "img/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

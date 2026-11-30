@@ -1,0 +1,846 @@
+/* ===========================================================
+   SIROCCO · App (clientes, equipo y dueño)
+   Versión demo: los datos se guardan en este móvil.
+   =========================================================== */
+(function () {
+"use strict";
+const R = window.SIROCCO;
+const KEY = "sirocco-demo-v1", UKEY = "sirocco-usuario";
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const app = $("#app");
+
+/* ---------- Datos ---------- */
+let S;
+function load() {
+  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+  if (!S || S.version !== SEED().version) { S = SEED(); save(); }
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("No hay espacio para guardar más fotos"); } }
+const uid = () => Math.random().toString(36).slice(2, 9);
+const me = () => S.usuarios.find((u) => u.id === localStorage.getItem(UKEY));
+const userName = (id) => (S.usuarios.find((u) => u.id === id) || {}).nombre || "—";
+function aviso(texto, para = "dueno", ir = "") { S.avisos.unshift({ id: uid(), texto, para, ir, ts: Date.now(), leido: false }); S.avisos = S.avisos.slice(0, 40); }
+
+/* ---------- Utilidades ---------- */
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const eur = (n) => (Math.round(n * 100) / 100).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
+const eur0 = (n) => (Number.isInteger(n) ? n.toLocaleString("es-ES") : n.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) + " €";
+const pad = (n) => String(n).padStart(2, "0");
+const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const today = () => iso(new Date());
+const addDays = (s, n) => { const d = new Date(s + "T12:00"); d.setDate(d.getDate() + n); return iso(d); };
+const DIAS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const DIAS_L = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const fechaLarga = (s) => { const d = new Date(s + "T12:00"); return `${DIAS_L[d.getDay()]} ${d.getDate()} de ${MESES[d.getMonth()]}`; };
+const fechaCorta = (s) => { const d = new Date(s + "T12:00"); return `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`; };
+const hora = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const hace = (ts) => { const m = Math.round((Date.now() - ts) / 60000); if (m < 1) return "ahora"; if (m < 60) return `hace ${m} min`; const h = Math.round(m / 60); if (h < 24) return `hace ${h} h`; return `hace ${Math.round(h / 24)} d`; };
+const horas = (ms) => { const m = Math.round(ms / 60000); return `${Math.floor(m / 60)} h ${pad(m % 60)}`; };
+const weekdayIdx = (s) => (new Date(s + "T12:00").getDay() + 6) % 7; // 0 = lunes
+const ini = (n) => (n || "?").trim().charAt(0).toUpperCase();
+
+/* ---------- Iconos ---------- */
+const P = {
+  home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+  book: '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H19v-3"/><path d="M8 7h7M8 11h5"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  phone: '<path d="M5 4h3.5l1.8 4.6-2.3 1.4a11.5 11.5 0 0 0 6 6l1.4-2.3L20 15.5V19a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
+  cart: '<path d="M3 4h2.2l2.3 11h10.8L21 7.5H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
+  receipt: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  camera: '<path d="M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
+  chart: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
+  bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  insta: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor"/>',
+  chev: '<path d="m9 5 7 7-7 7"/>', back: '<path d="M15 5 8 12l7 7"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  share: '<path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  down: '<path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 19h16"/>',
+  edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14"/>',
+  logout: '<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5"/><path d="M15 8l4 4-4 4M19 12H9"/>',
+  alert: '<path d="M12 3 2.5 20h19z"/><path d="M12 10v4.5M12 17.5v.01"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.01"/>',
+  leaf: '<path d="M5 19c0-8 5-14 15-15-1 10-7 15-15 15z"/><path d="M5 19 13 11"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+  file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h4"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/>',
+  coffee: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3.5v2.5M12 3.5v2.5"/>',
+  bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 21h4"/>',
+  play: '<path d="M8 5v14l11-7z"/>', pause: '<path d="M8 5v14M16 5v14"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-1.9-1-1 .8a4 4 0 0 1-2.2-2.2l.8-1-1-1.9z"/>',
+  sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
+  chef: '<path d="M7 14.5V20h10v-5.5"/><path d="M7 14.5A4 4 0 0 1 6.5 6.6 5 5 0 0 1 16 5a4 4 0 0 1 1 9.5z"/><path d="M7 17h10"/>'
+};
+const I = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ""}</svg>`;
+
+/* ---------- Avisos en pantalla y hojas ---------- */
+let toastT;
+function toast(t) { $$(".toast").forEach((e) => e.remove()); const el = document.createElement("div"); el.className = "toast"; el.textContent = t; document.body.appendChild(el); clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 2600); }
+function sheet(html, mount) {
+  closeSheet();
+  const scrim = document.createElement("div"); scrim.className = "scrim"; scrim.onclick = closeSheet;
+  const sh = document.createElement("div"); sh.className = "sheet"; sh.setAttribute("role", "dialog"); sh.setAttribute("aria-modal", "true");
+  sh.innerHTML = `<div class="grab"></div>${html}`;
+  document.body.append(scrim, sh); document.body.style.overflow = "hidden";
+  $$("[data-close]", sh).forEach((b) => (b.onclick = closeSheet));
+  if (mount) mount(sh);
+  return sh;
+}
+function closeSheet() { $$(".scrim,.sheet").forEach((e) => e.remove()); document.body.style.overflow = ""; }
+function compressImg(file, max = 1100, q = 0.72) {
+  return new Promise((res) => {
+    const r = new FileReader();
+    r.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", q)); }; im.src = r.result; };
+    r.readAsDataURL(file);
+  });
+}
+function bindPhoto(sh, cb) {
+  const inp = $("input[type=file]", sh); if (!inp) return;
+  inp.onchange = async () => { if (!inp.files[0]) return; const data = await compressImg(inp.files[0]); const box = inp.closest(".photo-in"); $$("img", box).forEach((e) => e.remove()); const im = new Image(); im.src = data; box.prepend(im); cb(data); };
+}
+
+/* ---------- Estructura común ---------- */
+const TABS = {
+  cliente: [["#/", "home", "Inicio"], ["#/carta", "book", "Carta"], ["#/reservar", "cal", "Reservar"], ["#/info", "pin", "Contacto"]],
+  equipo: [["#/e", "clock", "Hoy"], ["#/e/reservas", "cal", "Reservas"], ["#/e/compra", "cart", "Compra"], ["#/e/yo", "user", "Yo"]],
+  dueno: [["#/d", "home", "Panel"], ["#/e/reservas", "cal", "Reservas"], ["#/d/personal", "users", "Personal"], ["#/d/compras", "receipt", "Compras"], ["#/d/costes", "chart", "Costes"]]
+};
+function tabbar(kind, active) {
+  const pend = kind === "dueno" ? S.avisos.filter((a) => !a.leido && a.para === "dueno").length : 0;
+  return `<nav class="tabbar" aria-label="Secciones">${TABS[kind].map(([h, ic, t]) => `<a href="${h}" class="${h === active ? "on" : ""}" ${h === active ? 'aria-current="page"' : ""}>${I(ic)}${h === "#/d" && pend ? '<span class="dot"></span>' : ""}<span>${t}</span></a>`).join("")}</nav>`;
+}
+const demoBar = () => `<div class="demo-bar"><span>${I("info", "").replace("<svg", '<svg width="14" height="14" style="vertical-align:-2px;margin-right:4px"')}Demostración · datos de ejemplo</span><button data-act="reset">Reiniciar</button></div>`;
+function top(title, sub = "", { back = "", right = "" } = {}) {
+  return `<header class="top">${back ? `<a class="icon-btn ghost" href="${back}" aria-label="Volver">${I("back")}</a>` : ""}<div style="flex:1;min-width:0">${sub ? `<div class="sub">${esc(sub)}</div>` : ""}<h1>${title}</h1></div>${right}</header>`;
+}
+function page(html, kind, active) { app.innerHTML = `<div class="view">${html}</div>${kind ? tabbar(kind, active) : ""}`; window.scrollTo(0, 0); }
+
+/* ===========================================================
+   CLIENTES
+   =========================================================== */
+function vInicio() {
+  const m = S.menuDia;
+  const dest = [["Paella de marisco", "img/paella.jpg", 17.9, "Por persona · mínimo 2"], ["Pata de pulpo a la brasa", "img/pulpo.jpg", 18.9, "Con patata"], ["Burrata", "img/burrata.jpg", 12.9, "Cherry y pesto de albahaca"], ["Calamar de la bahía", "img/calamar.jpg", 17.9, "A la plancha"]];
+  page(`
+  <section class="hero" style="background-image:url(img/terraza.jpg)">
+    <div class="hero-top"><span class="pill">${I("pin").replace("<svg", '<svg width="14" height="14"')} Torrevieja</span><a class="icon-btn ghost" style="color:#fff" href="https://instagram.com/${R.instagram}" target="_blank" rel="noopener" aria-label="Instagram">${I("insta")}</a></div>
+    <div class="hero-body">
+      <img class="hero-logo" src="img/logo-light.png" alt="Sirocco · Gastronomía mediterránea">
+      <p>Av. de los Marineros 1 · Torrevieja</p>
+      <div class="grid2"><a class="btn light" href="#/reservar">${I("cal")} Reservar</a><a class="btn outline on-dark" href="#/carta">${I("book")} La carta</a></div>
+    </div>
+  </section>
+  <div class="wrap">
+    <div id="install"></div>
+    ${misReservas().map((r) => `<a href="#/reservar" class="card mt" style="display:block;text-decoration:none;color:inherit"><div class="between"><div class="eyebrow">Tu reserva</div>${estadoReserva(r)}</div><h3 style="margin-top:6px">${esc(fechaLarga(r.fecha))} · ${r.hora}</h3><div class="small muted">${r.pax} ${r.pax === 1 ? "persona" : "personas"} · ${r.zona === "terraza" ? "Terraza" : "Salón"}${r.estado === "pendiente" ? " · Te avisaremos por WhatsApp" : ""}</div></a>`).join("")}
+    <div class="grid2 mt">
+      <a class="tile" href="#/menu"><span class="ic">${I("coffee")}</span><span><b>Menú del día</b><small>${m.fecha === today() ? "Publicado hoy" : "Ver el último"}</small></span></a>
+      <a class="tile" href="#/info"><span class="ic">${I("bag")}</span><span><b>Para llevar</b><small>13–16 h · 19–22:30 h</small></span></a>
+      <a class="tile" href="tel:+34${R.telefonos[0].replace(/ /g, "")}"><span class="ic">${I("phone")}</span><span><b>Llamar</b><small>${R.telefonos[0]}</small></span></a>
+      <a class="tile" href="${R.mapa}" target="_blank" rel="noopener"><span class="ic">${I("pin")}</span><span><b>Cómo llegar</b><small>Abrir en el mapa</small></span></a>
+    </div>
+
+    <div class="sec-title"><h2>Menú del día</h2><a href="#/menu">Ver</a></div>
+    <a href="#/menu" style="text-decoration:none;color:inherit;display:block" class="menu-dia"><div class="plate">
+      <div class="eyebrow" style="color:var(--sand)">${esc(fechaLarga(m.fecha))}</div>
+      <h3>${esc(m.primeros[0] || "")}${m.segundos[0] ? " · " + esc(m.segundos[0]) : ""}</h3>
+      <div class="small muted" style="margin-top:8px">${m.primeros.length + m.segundos.length} platos para elegir · <b style="color:var(--ink)">${eur(m.precio)}</b></div>
+    </div></a>
+
+    <div class="sec-title"><h2>De nuestra cocina</h2><a href="#/carta">Carta</a></div>
+    <div class="rail">${dest.map(([n, img, p, d]) => `<a class="dish" href="#/carta" style="text-decoration:none;color:inherit"><div class="ph" style="background-image:url(${img})"></div><div class="bd"><div class="between" style="align-items:flex-start"><b>${n}</b><span class="price">${eur0(p)}</span></div><div class="small muted">${d}</div></div></a>`).join("")}</div>
+
+    <div class="sec-title"><h2>Menús de grupo</h2></div>
+    <div class="card tight">
+      <div style="background:url(img/azulejo.jpg) center/cover;height:120px;display:flex;align-items:center;justify-content:center"><span style="background:#F4EFE4;border:3px solid #0B4246;border-radius:12px;padding:10px 18px;font-family:var(--label);letter-spacing:.18em;font-size:17px;color:var(--teal)">CENAS DE EMPRESA · NAVIDAD</span></div>
+      <div style="padding:16px">
+        <p class="small muted" style="margin:0 0 12px">Comidas y cenas para grupos. Pregúntanos por los menús y las fechas libres.</p>
+        <div class="grid2"><a class="btn small outline" href="tel:+34${R.telefonos[0].replace(/ /g, "")}">${I("phone")} Pedir info</a><button class="btn small" data-act="share-grupo">${I("share")} Compartir</button></div>
+      </div>
+    </div>
+
+    <div class="foot"><img src="img/logo-dark.png" alt=""><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a></div>
+  </div>`, "cliente", "#/");
+  installCard();
+}
+
+function vCarta() {
+  page(`${top("La carta", "Gastronomía mediterránea")}
+  <nav class="cats" aria-label="Categorías">${CARTA.map((c, i) => `<button class="cat-chip ${i ? "" : "on"}" data-cat="${c.id}">${c.nombre}</button>`).join("")}</nav>
+  ${CARTA.map((c) => `<section class="cat" id="cat-${c.id}">
+     <div class="cat-head"><h2>${c.nombre}</h2>${c.ilu ? `<img src="${c.ilu}" alt="">` : ""}</div>
+     ${c.nota ? `<p class="cat-note">${esc(c.nota)}</p>` : ""}
+     ${c.platos.map(([n, d, p, img, ud]) => `<div class="plato"><div class="grow"><div class="n">${esc(n)}</div>${d ? `<div class="d">${esc(d)}</div>` : ""}</div>${img ? `<div class="thumb" style="background-image:url(${img})"></div>` : ""}<div class="price num">${eur0(p)}${ud ? `<span class="tiny muted"> ${ud}</span>` : ""}</div></div>`).join("")}
+  </section>`).join("")}
+  <div class="wrap"><div class="note mt">${I("info")}<div><b>Alérgenos:</b> pregunta a nuestro equipo por los alérgenos de cada plato. Tenemos pan, pasta y masa de pizza sin gluten, y queso sin lactosa. Precios con IVA incluido.</div></div></div>`, "cliente", "#/carta");
+  const chips = $$(".cat-chip");
+  chips.forEach((b) => (b.onclick = () => { const t = $("#cat-" + b.dataset.cat); window.scrollTo({ top: t.offsetTop - 118, behavior: "smooth" }); }));
+  const obs = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { const id = e.target.id.slice(4); chips.forEach((c) => c.classList.toggle("on", c.dataset.cat === id)); const on = chips.find((c) => c.dataset.cat === id); on && on.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } }), { rootMargin: "-140px 0px -70% 0px" });
+  $$(".cat").forEach((s) => obs.observe(s));
+}
+
+function vMenu() {
+  const m = S.menuDia;
+  const block = (t, arr) => arr.length ? `<div class="course"><div class="eyebrow">${t}</div>${arr.map((x) => `<div>${esc(x)}</div>`).join("")}</div>` : "";
+  page(`${top("Menú del día", fechaLarga(m.fecha), { back: "#/" })}
+  <div class="wrap"><div class="menu-dia" style="padding:6px 0"><div class="plate" style="padding:26px 20px">
+    <img src="img/logo-dark.png" alt="Sirocco" style="width:130px;margin:0 auto 6px">
+    ${block("Primeros", m.primeros)}${block("Segundos", m.segundos)}${block("Postres", m.postres)}
+    <div class="divider" style="margin:18px 30px"></div>
+    <div class="price" style="font-size:32px;color:var(--teal)">${eur(m.precio)}</div>
+    <div class="small muted">${esc(m.incluye)}</div>
+  </div></div>
+  <div class="grid2 mt"><a class="btn" href="#/reservar">${I("cal")} Reservar</a><button class="btn outline" data-act="share-menu">${I("share")} Compartir</button></div></div>`, "cliente", "#/");
+}
+
+let RS = null; // estado del formulario de reserva
+function zonaCompleta(f, z) { const c = S.completo[f] || {}; return z === "cualquiera" ? c.salon && c.terraza : !!c[z]; }
+function slots(turno, fecha) {
+  const [a, b] = R.turnos[turno]; const out = []; let [h, m] = a.split(":").map(Number); const [h2, m2] = b.split(":").map(Number);
+  const now = new Date(); const limite = fecha === today() ? now.getHours() * 60 + now.getMinutes() + 30 : -1;
+  while (h * 60 + m <= h2 * 60 + m2) { if (h * 60 + m > limite) out.push(`${pad(h)}:${pad(m)}`); m += 15; if (m >= 60) { m -= 60; h++; } }
+  return out;
+}
+const MIS = "sirocco-mis-reservas";
+const misReservas = () => { let ids = []; try { ids = JSON.parse(localStorage.getItem(MIS)) || []; } catch (e) {} return S.reservas.filter((r) => ids.includes(r.id) && r.fecha >= today()).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); };
+const estadoReserva = (r) => r.estado === "pendiente" ? `<span class="badge warn">Pendiente de confirmar</span>` : r.estado === "rechazada" ? `<span class="badge bad">No disponible</span>` : `<span class="badge ok">${I("check").replace("<svg", '<svg width="13" height="13"')} Confirmada</span>`;
+function vReservar() {
+  if (!RS) RS = { fecha: today(), turno: new Date().getHours() >= 16 ? "cena" : "comida", hora: "", pax: 2, zona: "cualquiera", nombre: "", tel: "", nota: "" };
+  const dias = Array.from({ length: 21 }, (_, i) => addDays(today(), i));
+  const hs = slots(RS.turno, RS.fecha);
+  if (!hs.includes(RS.hora)) RS.hora = hs[Math.min(hs.length - 1, RS.turno === "comida" ? 4 : 6)] || "";
+  const full = zonaCompleta(RS.fecha, RS.zona);
+  page(`${top("Reservar mesa", "Sirocco · Torrevieja")}
+  <div class="wrap stack">
+    <div class="field"><span>Día</span><div class="days">${dias.map((d) => { const dd = new Date(d + "T12:00"); const f = zonaCompleta(d, "cualquiera"); return `<button class="day ${d === RS.fecha ? "on" : ""} ${f ? "full" : ""}" data-fecha="${d}" ${f ? "disabled" : ""} aria-label="${fechaLarga(d)}"><small>${d === today() ? "Hoy" : DIAS[dd.getDay()]}</small><b>${dd.getDate()}</b><small>${MESES[dd.getMonth()].slice(0, 3)}</small></button>`; }).join("")}</div></div>
+    <div class="seg" role="tablist"><button class="${RS.turno === "comida" ? "on" : ""}" data-turno="comida">${I("sun").replace("<svg", '<svg width="16" height="16" style="vertical-align:-3px;margin-right:4px"')}Comida</button><button class="${RS.turno === "cena" ? "on" : ""}" data-turno="cena">Cena</button></div>
+    <div class="field"><span>Hora</span>${hs.length ? `<div class="wheel"><div class="wheel-hl"></div><div class="wheel-list" id="wheel" tabindex="0" aria-label="Elige la hora">${hs.map((h) => `<div class="wheel-it ${h === RS.hora ? "on" : ""}" data-h="${h}">${h}</div>`).join("")}</div></div>` : `<div class="empty" style="padding:14px">Ya no quedan horas para ${RS.turno === "comida" ? "comer" : "cenar"} hoy. Prueba otro turno u otro día.</div>`}</div>
+    <div class="field"><span>Personas</span><div class="stepper"><button data-pax="-1" aria-label="Menos">−</button><b class="num">${RS.pax}</b><button data-pax="1" aria-label="Más">+</button></div></div>
+    <div class="field"><span>Zona</span><div class="seg"><button class="${RS.zona === "salon" ? "on" : ""}" data-zona="salon">Salón</button><button class="${RS.zona === "terraza" ? "on" : ""}" data-zona="terraza">Terraza</button><button class="${RS.zona === "cualquiera" ? "on" : ""}" data-zona="cualquiera">Me da igual</button></div></div>
+    ${full ? `<div class="note warn">${I("alert")}<div>Esa zona está completa ese día. Prueba con otra zona u otro día, o llámanos al ${R.telefonos[0]}.</div></div>` : ""}
+    <label class="field"><span>Nombre</span><input class="input" id="r-nombre" autocomplete="name" value="${esc(RS.nombre)}" placeholder="A nombre de…"></label>
+    <label class="field"><span>Teléfono (WhatsApp)</span><input class="input" id="r-tel" type="tel" autocomplete="tel" inputmode="tel" value="${esc(RS.tel)}" placeholder="Te confirmamos por aquí"></label>
+    <label class="field"><span>Comentario (opcional)</span><textarea class="input" id="r-nota" placeholder="Trona, celebración, alergias…">${esc(RS.nota)}</textarea></label>
+    <div class="note">${I("info")}<div>Tu reserva queda <b>pendiente</b> hasta que el restaurante la confirme. Te avisaremos <b>por la app o por WhatsApp</b>.</div></div>
+    <button class="btn block" id="r-ok" ${full || !hs.length ? "disabled" : ""}>${I("cal")} Solicitar reserva${RS.hora ? " · " + RS.hora : ""}</button>
+    <p class="tiny muted" style="text-align:center;margin:0">Para grupos de más de 10 personas, llámanos al ${R.telefonos[0]}.</p>
+  </div>`, "cliente", "#/reservar");
+  const keep = () => { RS.nombre = $("#r-nombre").value; RS.tel = $("#r-tel").value; RS.nota = $("#r-nota").value; };
+  $$("[data-fecha]").forEach((b) => (b.onclick = () => { keep(); RS.fecha = b.dataset.fecha; vReservar(); $(`[data-fecha="${RS.fecha}"]`).scrollIntoView({ inline: "center", block: "nearest" }); }));
+  $$("[data-turno]").forEach((b) => (b.onclick = () => { keep(); RS.turno = b.dataset.turno; RS.hora = ""; vReservar(); }));
+  $$("[data-pax]").forEach((b) => (b.onclick = () => { keep(); RS.pax = Math.max(1, Math.min(10, RS.pax + +b.dataset.pax)); vReservar(); }));
+  $$("[data-zona]").forEach((b) => (b.onclick = () => { keep(); RS.zona = b.dataset.zona; vReservar(); }));
+  // Ruleta de horas
+  const w = $("#wheel");
+  if (w) {
+    const H = 44, its = $$(".wheel-it", w), okBtn = $("#r-ok");
+    w.scrollTop = Math.max(0, hs.indexOf(RS.hora)) * H;
+    let tmr;
+    const pick = () => { const i = Math.max(0, Math.min(hs.length - 1, Math.round(w.scrollTop / H))); if (RS.hora !== hs[i] && navigator.vibrate) navigator.vibrate(5); RS.hora = hs[i]; its.forEach((e, k) => e.classList.toggle("on", k === i)); okBtn.innerHTML = `${I("cal")} Solicitar reserva · ${RS.hora}`; };
+    w.addEventListener("scroll", () => { clearTimeout(tmr); tmr = setTimeout(pick, 60); }, { passive: true });
+    its.forEach((e, k) => (e.onclick = () => w.scrollTo({ top: k * H, behavior: "smooth" })));
+    w.addEventListener("keydown", (e) => { const i = hs.indexOf(RS.hora); if (e.key === "ArrowDown") { e.preventDefault(); w.scrollTo({ top: Math.min(hs.length - 1, i + 1) * H, behavior: "smooth" }); } if (e.key === "ArrowUp") { e.preventDefault(); w.scrollTo({ top: Math.max(0, i - 1) * H, behavior: "smooth" }); } });
+  }
+  $("#r-ok").onclick = () => {
+    keep();
+    if (!RS.hora) return toast("Elige una hora");
+    if (!RS.nombre.trim()) return toast("Pon un nombre para la reserva");
+    if (RS.tel.replace(/\D/g, "").length < 9) return toast("Pon un teléfono para confirmarte");
+    const r = { id: uid(), fecha: RS.fecha, hora: RS.hora, pax: RS.pax, nombre: RS.nombre.trim(), tel: RS.tel.trim(), zona: RS.zona === "cualquiera" ? "salon" : RS.zona, nota: RS.nota.trim() + (RS.zona === "cualquiera" ? (RS.nota.trim() ? " · " : "") + "Le da igual la zona" : ""), por: "App de clientes", creado: Date.now(), origen: "app", estado: "pendiente" };
+    S.reservas.push(r); aviso(`Reserva por confirmar: ${r.nombre}, ${r.pax}p, ${fechaCorta(r.fecha)} ${r.hora}`, "todos", "#/e/reservas"); save();
+    try { const ids = JSON.parse(localStorage.getItem(MIS) || "[]"); ids.push(r.id); localStorage.setItem(MIS, JSON.stringify(ids)); } catch (e) {}
+    RS = null;
+    page(`${top("Solicitud enviada", "", { back: "#/" })}<div class="wrap stack">
+      <div class="card" style="text-align:center;padding:26px 18px">
+        <div style="width:64px;height:64px;border-radius:50%;background:var(--sand-soft);color:var(--sand);display:flex;align-items:center;justify-content:center;margin:0 auto 12px">${I("clock").replace("<svg", '<svg width="30" height="30"')}</div>
+        <h2>Gracias, ${esc(r.nombre.split(" ")[0])}</h2>
+        <p class="muted" style="margin:10px 0 12px">${esc(fechaLarga(r.fecha))} a las <b style="color:var(--ink)">${r.hora}</b><br>${r.pax} ${r.pax === 1 ? "persona" : "personas"} · ${r.zona === "terraza" ? "Terraza" : "Salón"}</p>
+        ${estadoReserva(r)}
+      </div>
+      <div class="note">${I("info")}<div>El restaurante revisará tu reserva y te la confirmará <b>en esta app y por WhatsApp</b> al ${esc(r.tel)}. La reserva no es definitiva hasta entonces.</div></div>
+      <a class="btn outline block" href="#/">Volver al inicio</a></div>`, "cliente", "#/reservar");
+  };
+}
+
+function vInfo() {
+  page(`${top("Contacto", "Sirocco · Torrevieja")}
+  <div class="wrap stack">
+    <div class="card tight"><div style="height:170px;background:url(img/terraza.jpg) center 40%/cover"></div>
+      <div style="padding:16px"><h3>Av. de los Marineros 1</h3><p class="muted small" style="margin:4px 0 14px">03182 Torrevieja · Alicante</p><a class="btn block" href="${R.mapa}" target="_blank" rel="noopener">${I("pin")} Cómo llegar</a></div></div>
+    <div class="list">
+      ${R.telefonos.map((t) => `<a class="li" href="tel:+34${t.replace(/ /g, "")}"><span class="ic" style="color:var(--teal)">${I("phone")}</span><div class="grow"><div class="t num">${t}</div><div class="s">Reservas y pedidos</div></div>${I("chev", "chev")}</a>`).join("")}
+      <a class="li" href="https://instagram.com/${R.instagram}" target="_blank" rel="noopener"><span style="color:var(--teal)">${I("insta")}</span><div class="grow"><div class="t">@${R.instagram}</div><div class="s">Síguenos en Instagram</div></div>${I("chev", "chev")}</a>
+    </div>
+    <div class="card"><div class="eyebrow">Para llevar</div><h3 style="margin-top:4px">${R.paraLlevar}</h3><p class="small muted" style="margin:6px 0 0">Llama y pásalo a recoger. Toda la carta disponible.</p></div>
+    <div class="card"><div class="eyebrow">Alérgenos</div><p class="small" style="margin:8px 0 10px">Trabajamos con estos 14 alérgenos. Pregunta a nuestro equipo por cualquier plato.</p><div class="chips">${ALERGENOS.map((a) => `<span class="pill">${a}</span>`).join("")}</div></div>
+    <div class="foot"><a href="#/acceso" class="link">Acceso equipo</a></div>
+  </div>`, "cliente", "#/info");
+}
+
+/* ===========================================================
+   ACCESO EQUIPO
+   =========================================================== */
+let LG = { uid: "", pin: "" };
+function vAcceso() {
+  if (me()) return go(me().rol === "dueno" ? "#/d" : "#/e");
+  app.innerHTML = `<div class="login">
+    <a href="#/" class="icon-btn ghost" style="color:#fff" aria-label="Volver">${I("back")}</a>
+    <img class="logo" src="img/logo-light.png" alt="Sirocco">
+    <p style="text-align:center;font-family:var(--label);letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.6);margin:0 0 20px">Equipo</p>
+    <div class="who" role="radiogroup">${S.usuarios.map((u) => `<button class="${LG.uid === u.id ? "on" : ""}" data-u="${u.id}"><i>${ini(u.nombre)}</i>${esc(u.nombre)}</button>`).join("")}</div>
+    <div class="pin-dots" id="dots">${[0, 1, 2, 3].map((i) => `<i class="${LG.pin.length > i ? "on" : ""}"></i>`).join("")}</div>
+    <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "⌫"].map((k) => k === "" ? "<span></span>" : `<button data-k="${k}" aria-label="${k === "⌫" ? "Borrar" : k}">${k}</button>`).join("")}</div>
+    <p style="text-align:center;color:rgba(255,255,255,.55);font-size:12.5px;margin-top:auto;padding-top:24px">Demo · PIN: Dueño 0000 · Laura 1111 · Marcos 2222 · Iván 3333 · Sofía 4444</p>
+  </div>`;
+  if (!LG.uid) LG.uid = S.usuarios[1].id;
+  $$("[data-u]").forEach((b) => (b.onclick = () => { LG = { uid: b.dataset.u, pin: "" }; vAcceso(); }));
+  $$("[data-k]").forEach((b) => (b.onclick = () => {
+    const k = b.dataset.k;
+    LG.pin = k === "⌫" ? LG.pin.slice(0, -1) : (LG.pin + k).slice(0, 4);
+    $$("#dots i").forEach((d, i) => d.classList.toggle("on", LG.pin.length > i));
+    if (LG.pin.length === 4) {
+      const u = S.usuarios.find((x) => x.id === LG.uid);
+      if (u && u.pin === LG.pin) { localStorage.setItem(UKEY, u.id); LG = { uid: "", pin: "" }; go(u.rol === "dueno" ? "#/d" : "#/e"); }
+      else { LG.pin = ""; const d = $("#dots"); d.classList.add("shake"); setTimeout(() => { d.classList.remove("shake"); $$("#dots i").forEach((x) => x.classList.remove("on")); }, 380); }
+    }
+  }));
+}
+
+/* ===========================================================
+   FICHAJES
+   =========================================================== */
+const fichDia = (u, f) => S.fichajes.filter((x) => x.uid === u && iso(new Date(x.ts)) === f).sort((a, b) => a.ts - b.ts);
+function estado(u) { const l = fichDia(u, today()).slice(-1)[0]; return !l || l.tipo === "salida" ? "fuera" : l.tipo === "pausa" ? "pausa" : "dentro"; }
+function trabajado(list, hasta = Date.now()) {
+  let t = 0, ini = null;
+  list.forEach((x) => { if (x.tipo === "entrada" || x.tipo === "vuelta") ini = x.ts; else if (ini) { t += x.ts - ini; ini = null; } });
+  if (ini) t += hasta - ini; return t;
+}
+const TIPO = { entrada: "Entrada", pausa: "Pausa", vuelta: "Vuelta de pausa", salida: "Salida" };
+function fichar(tipo) {
+  const u = me(); S.fichajes.push({ id: uid(), uid: u.id, tipo, ts: Date.now() }); save();
+  toast(`${TIPO[tipo]} registrada a las ${hora(Date.now())}`); render();
+}
+
+/* ===========================================================
+   EQUIPO
+   =========================================================== */
+let clockT;
+function vEquipoHoy() {
+  const u = me(), st = estado(u.id), list = fichDia(u.id, today());
+  const turno = (S.horario[u.id] || [])[weekdayIdx(today())] || "Sin turno asignado";
+  const rs = S.reservas.filter((r) => r.fecha === today());
+  const pax = (z) => rs.filter((r) => r.zona === z).reduce((a, r) => a + r.pax, 0);
+  const nuevos = S.avisos.filter((a) => a.para === "todos" && Date.now() - a.ts < 86400000).slice(0, 3);
+  page(`${demoBar()}${top(`Hola, ${esc(u.nombre)}`, fechaLarga(today()), { right: `<span class="badge">${esc(u.puesto)}</span>` })}
+  <div class="wrap stack">
+    <div class="card" style="text-align:center;padding:22px 16px 18px">
+      <div class="eyebrow">Tu turno hoy · ${esc(turno)}</div>
+      <div class="clock num" id="clock" style="margin-top:10px">${hora(Date.now())}</div>
+      ${st === "fuera" ? `<button class="punch" data-f="entrada">${I("play")}<b>Fichar entrada</b><small>${list.length ? "Ya saliste una vez hoy" : "Empieza tu jornada"}</small></button>`
+        : st === "dentro" ? `<button class="punch out" data-f="salida">${I("stop")}<b>Fichar salida</b><small>Trabajando · <span id="worked">${horas(trabajado(list))}</span></small></button>`
+        : `<button class="punch" data-f="vuelta">${I("play")}<b>Volver de la pausa</b><small>En pausa desde las ${hora(list.slice(-1)[0].ts)}</small></button>`}
+      ${st === "dentro" ? `<button class="btn outline small" data-f="pausa" style="margin-top:6px">${I("pause")} Empezar pausa</button>` : ""}
+      <div class="tiny muted" style="margin-top:12px">Se guarda la hora real. Si hay que corregir un fichaje, queda anotado quién y por qué.</div>
+    </div>
+    ${list.length ? `<div class="card"><div class="between"><div class="eyebrow">Hoy</div><b class="num">${horas(trabajado(list))}</b></div><div class="timeline" style="margin-top:8px">${list.map((x) => `<div class="tl ${x.tipo}"><div class="between"><span>${TIPO[x.tipo]}</span><b class="num">${hora(x.ts)}</b></div></div>`).join("")}</div></div>` : ""}
+    ${(() => { const n = S.reservas.filter((r) => r.estado === "pendiente" && r.fecha >= today()).length; return n ? `<a class="note warn" href="#/e/reservas" style="text-decoration:none">${I("bell")}<div><b>${n} ${n === 1 ? "reserva" : "reservas"} de la app por confirmar</b><div class="tiny">Toca para revisarlas</div></div></a>` : ""; })()}
+    ${nuevos.map((a) => `<a class="note" href="${a.ir || "#/e/reservas"}" style="text-decoration:none">${I("bell")}<div><b>${esc(a.texto)}</b><div class="tiny" style="opacity:.75">${hace(a.ts)}</div></div></a>`).join("")}
+    <div class="grid2">
+      <a class="tile primary" href="#/e/reservas"><span class="ic">${I("cal")}</span><span><b>Reservas de hoy</b><small>${rs.length} reservas · ${pax("salon") + pax("terraza")} pax</small></span></a>
+      <a class="tile" href="#/e/compra"><span class="ic">${I("cart")}</span><span><b>Lista de la compra</b><small>${S.compra.filter((c) => !c.hecho).length} por pedir</small></span></a>
+      <button class="tile" data-act="albaran"><span class="ic">${I("camera")}</span><span><b>Subir albarán</b><small>Foto y productos</small></span></button>
+      <button class="tile" data-act="menu-edit"><span class="ic">${I("coffee")}</span><span><b>Menú del día</b><small>${S.menuDia.fecha === today() ? "Publicado hoy" : "Sin publicar hoy"}</small></span></button>
+    </div>
+  </div>`, "equipo", "#/e");
+  $$("[data-f]").forEach((b) => (b.onclick = () => fichar(b.dataset.f)));
+  clearInterval(clockT); clockT = setInterval(() => { const c = $("#clock"); if (!c) return clearInterval(clockT); c.textContent = hora(Date.now()); const w = $("#worked"); if (w) w.textContent = horas(trabajado(fichDia(u.id, today()))); }, 15000);
+}
+
+/* ----- Reservas (equipo y dueño) ----- */
+let RF = today();
+function vReservasEquipo() {
+  const u = me();
+  const dias = Array.from({ length: 21 }, (_, i) => addDays(today(), i - 1));
+  const rs = S.reservas.filter((r) => r.fecha === RF && r.estado !== "rechazada").sort((a, b) => a.hora.localeCompare(b.hora));
+  const c = S.completo[RF] || {};
+  const grupo = (t, arr) => arr.length ? `<div class="eyebrow" style="margin:16px 0 8px">${t} · ${arr.reduce((a, r) => a + r.pax, 0)} pax</div><div class="list">${arr.map((r) => `<button class="li" data-r="${r.id}"><div class="ava" style="background:${r.zona === "terraza" ? "var(--sand-soft)" : "var(--teal-soft)"};color:${r.zona === "terraza" ? "var(--sand)" : "var(--teal)"};font-family:var(--sans);font-size:14px;font-weight:700">${r.hora}</div><div class="grow"><div class="t">${esc(r.nombre)} · ${r.pax}p ${r.estado === "pendiente" ? '<span class="badge warn" style="margin-left:4px">Por confirmar</span>' : ""}</div><div class="s">${r.zona === "terraza" ? "Terraza" : "Salón"}${r.nota ? " · " + esc(r.nota) : ""}</div><div class="tiny muted">${r.origen === "app" ? "📱 " : ""}Apuntada por ${esc(r.por)} · ${hace(r.creado)}</div></div>${I("chev", "chev")}</button>`).join("")}</div>` : "";
+  const comida = rs.filter((r) => r.hora < "17:00"), cena = rs.filter((r) => r.hora >= "17:00");
+  page(`${demoBar()}${top("Reservas", fechaLarga(RF), { right: `<button class="icon-btn" data-act="nueva-reserva" aria-label="Nueva reserva">${I("plus")}</button>` })}
+  <div class="wrap">
+    <div class="days">${dias.map((d) => { const dd = new Date(d + "T12:00"); const n = S.reservas.filter((r) => r.fecha === d).length; return `<button class="day ${d === RF ? "on" : ""}" data-d="${d}"><small>${d === today() ? "Hoy" : DIAS[dd.getDay()]}</small><b>${dd.getDate()}</b><small>${n ? n + " res." : "·"}</small></button>`; }).join("")}</div>
+    <div class="grid3 mt-s">
+      <div class="stat"><small>Reservas</small><b class="num">${rs.length}</b></div>
+      <div class="stat"><small>Salón</small><b class="num">${rs.filter((r) => r.zona === "salon").reduce((a, r) => a + r.pax, 0)}</b></div>
+      <div class="stat"><small>Terraza</small><b class="num">${rs.filter((r) => r.zona === "terraza").reduce((a, r) => a + r.pax, 0)}</b></div>
+    </div>
+    <div class="grid2 mt-s">
+      <button class="btn small ${c.salon ? "danger" : "outline"}" data-full="salon">${c.salon ? "Salón completo" : "Marcar salón completo"}</button>
+      <button class="btn small ${c.terraza ? "danger" : "outline"}" data-full="terraza">${c.terraza ? "Terraza completa" : "Marcar terraza completa"}</button>
+    </div>
+    ${(() => { const pen = S.reservas.filter((r) => r.estado === "pendiente" && r.fecha >= today()); return pen.length ? `<div class="note warn mt-s" style="flex-direction:column;gap:8px"><div class="row">${I("bell")}<b>${pen.length} ${pen.length === 1 ? "reserva por confirmar" : "reservas por confirmar"} desde la app</b></div>${pen.map((r) => `<button class="pill" data-r="${r.id}" style="justify-content:space-between;width:100%;min-height:40px"><span>${esc(r.nombre)} · ${r.pax}p · ${fechaCorta(r.fecha)} ${r.hora}</span><b>Revisar</b></button>`).join("")}</div>` : ""; })()}
+    ${rs.length ? grupo("Comida", comida) + grupo("Cena", cena) : `<div class="empty">No hay reservas este día.</div>`}
+    <button class="btn block mt" data-act="nueva-reserva">${I("plus")} Apuntar reserva</button>
+  </div>`, me().rol === "dueno" ? "dueno" : "equipo", "#/e/reservas");
+  $$("[data-d]").forEach((b) => (b.onclick = () => { RF = b.dataset.d; vReservasEquipo(); }));
+  const on = $(".day.on"); on && on.scrollIntoView({ inline: "center", block: "nearest" });
+  $$("[data-full]").forEach((b) => (b.onclick = () => { const z = b.dataset.full; S.completo[RF] = { ...(S.completo[RF] || {}), [z]: !(S.completo[RF] || {})[z] }; save(); toast(S.completo[RF][z] ? `${z === "salon" ? "Salón" : "Terraza"} completo: la app de clientes ya no deja reservar ahí` : "Vuelve a estar disponible"); vReservasEquipo(); }));
+  $$("[data-r]").forEach((b) => (b.onclick = () => reservaSheet(S.reservas.find((r) => r.id === b.dataset.r))));
+}
+function parseDictado(t) {
+  const o = {}; const s = t.toLowerCase();
+  const p = s.match(/(\d+)\s*(p\b|pax|personas|persona)/); if (p) o.pax = +p[1];
+  const h = s.match(/(\d{1,2})[:.,y ](\d{2})/) || s.match(/a las (\d{1,2})/);
+  if (h) { let hh = +h[1]; const mm = h[2] ? h[2] : "00"; if (hh < 12 && /noche|cena/.test(s)) hh += 12; if (hh >= 1 && hh <= 4) hh += 12; o.hora = `${pad(hh)}:${mm}`; }
+  if (/terraza|fuera/.test(s)) o.zona = "terraza"; else if (/sal[oó]n|dentro/.test(s)) o.zona = "salon";
+  const n = t.replace(/(\d+)\s*(p\b|pax|personas|persona)/i, "").replace(/a las.*$/i, "").replace(/\d{1,2}[:.,]\d{2}.*/, "").replace(/(terraza|fuera|sal[oó]n|dentro)/gi, "").trim().split(/\s+/).slice(0, 3).join(" ");
+  if (n) o.nombre = n.charAt(0).toUpperCase() + n.slice(1);
+  return o;
+}
+function reservaSheet(r) {
+  const nueva = !r; r = r || { fecha: RF, hora: "", pax: 2, nombre: "", tel: "", zona: "salon", nota: "" };
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  sheet(`<div class="between"><h2>${nueva ? "Nueva reserva" : "Reserva"}</h2>${nueva && SR ? `<button class="icon-btn" id="mic" aria-label="Dictar reserva">${I("mic")}</button>` : ""}</div>
+    ${nueva && SR ? `<p class="small muted" style="margin:-6px 0 12px">Pulsa el micro y di: «Amelia 3 personas 14:15 terraza».</p>` : ""}
+    <div class="stack">
+      <label class="field"><span>Nombre</span><input class="input" id="s-n" value="${esc(r.nombre)}"></label>
+      <div class="grid2"><label class="field"><span>Día</span><input class="input" type="date" id="s-f" value="${r.fecha}"></label><label class="field"><span>Hora</span><input class="input" type="time" id="s-h" value="${r.hora}"></label></div>
+      <div class="grid2"><label class="field"><span>Personas</span><input class="input" type="number" min="1" inputmode="numeric" id="s-p" value="${r.pax}"></label><label class="field"><span>Zona</span><select class="input" id="s-z"><option value="salon" ${r.zona === "salon" ? "selected" : ""}>Salón (dentro)</option><option value="terraza" ${r.zona === "terraza" ? "selected" : ""}>Terraza (fuera)</option></select></label></div>
+      <label class="field"><span>Teléfono</span><input class="input" type="tel" id="s-t" value="${esc(r.tel)}"></label>
+      <label class="field"><span>Nota</span><input class="input" id="s-o" value="${esc(r.nota)}"></label>
+      ${!nueva && r.estado === "pendiente" ? `<div class="note warn">${I("bell")}<div><b>Pendiente de confirmar.</b> Al confirmar se abre WhatsApp con el mensaje para el cliente ya escrito.</div></div><div class="grid2"><button class="btn olive" id="s-conf">${I("check")} Confirmar</button><button class="btn outline" id="s-rech">No hay sitio</button></div>` : ""}
+      ${!nueva ? `<div class="tiny muted">Apuntada por ${esc(r.por)} · ${new Date(r.creado).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</div>` : ""}
+      <button class="btn block" id="s-ok">${I("check")} ${nueva ? "Guardar reserva" : "Guardar cambios"}</button>
+      ${!nueva ? `<div class="grid2">${r.tel ? `<a class="btn outline" href="tel:${esc(r.tel.replace(/\s/g, ""))}">${I("phone")} Llamar</a>` : "<span></span>"}<button class="btn outline" id="s-del" style="color:var(--red)">${I("trash")} Anular</button></div>` : ""}
+    </div>`, (sh) => {
+    $("#s-ok", sh).onclick = () => {
+      const o = { fecha: $("#s-f", sh).value, hora: $("#s-h", sh).value, pax: +$("#s-p", sh).value || 1, nombre: $("#s-n", sh).value.trim(), tel: $("#s-t", sh).value.trim(), zona: $("#s-z", sh).value, nota: $("#s-o", sh).value.trim() };
+      if (!o.nombre || !o.hora || !o.fecha) return toast("Faltan nombre, día u hora");
+      if (nueva) S.reservas.push({ id: uid(), ...o, por: me().nombre, creado: Date.now(), origen: "equipo" }); else Object.assign(r, o);
+      save(); closeSheet(); RF = o.fecha; toast("Reserva guardada"); render();
+    };
+    const waCliente = (txt) => { const n = (r.tel || "").replace(/\D/g, ""); if (n.length >= 9) window.open(`https://wa.me/${n.length === 9 ? "34" + n : n}?text=${encodeURIComponent(txt)}`, "_blank"); };
+    const conf = $("#s-conf", sh); if (conf) conf.onclick = () => { r.estado = "confirmada"; r.confirmadaPor = me().nombre; save(); closeSheet(); toast("Reserva confirmada"); waCliente(`Hola ${r.nombre}, te confirmamos tu reserva en Sirocco para el ${fechaLarga(r.fecha)} a las ${r.hora}, ${r.pax} ${r.pax === 1 ? "persona" : "personas"} (${r.zona === "terraza" ? "terraza" : "salón"}). ¡Te esperamos! Si no puedes venir, avísanos por aquí.`); render(); };
+    const rech = $("#s-rech", sh); if (rech) rech.onclick = () => { r.estado = "rechazada"; save(); closeSheet(); toast("Reserva marcada como no disponible"); waCliente(`Hola ${r.nombre}, lo sentimos: el ${fechaLarga(r.fecha)} a las ${r.hora} no tenemos mesa disponible. Si quieres, dinos otra hora u otro día y te buscamos sitio.`); render(); };
+    const del = $("#s-del", sh); if (del) del.onclick = () => { if (del.dataset.sure) { S.reservas = S.reservas.filter((x) => x.id !== r.id); save(); closeSheet(); toast("Reserva anulada"); render(); } else { del.dataset.sure = 1; del.innerHTML = "Pulsa otra vez para anular"; } };
+    const mic = $("#mic", sh); if (mic) mic.onclick = () => {
+      const rec = new SR(); rec.lang = "es-ES"; rec.interimResults = false; mic.style.background = "var(--red-soft)";
+      rec.onresult = (e) => { const t = e.results[0][0].transcript; const o = parseDictado(t); if (o.nombre) $("#s-n", sh).value = o.nombre; if (o.pax) $("#s-p", sh).value = o.pax; if (o.hora) $("#s-h", sh).value = o.hora; if (o.zona) $("#s-z", sh).value = o.zona; toast("«" + t + "»"); };
+      rec.onend = () => (mic.style.background = ""); rec.onerror = () => toast("No te he entendido, prueba otra vez"); rec.start();
+    };
+  });
+}
+
+/* ----- Lista de la compra ----- */
+function vCompra() {
+  const provs = [...new Set([...S.proveedores, ...S.compra.map((c) => c.proveedor)])];
+  const pend = S.compra.filter((c) => !c.hecho);
+  page(`${demoBar()}${top("Lista de la compra", "Pedidos por proveedor", { right: `<button class="icon-btn" data-act="compra-add" aria-label="Añadir producto">${I("plus")}</button>` })}
+  <div class="wrap">
+    <p class="small muted" style="margin:0 0 6px">Apunta aquí lo que falte. Cada proveedor tiene su lista, lista para enviarla por WhatsApp.</p>
+    ${provs.map((p) => { const it = S.compra.filter((c) => c.proveedor === p); if (!it.length) return ""; const pn = it.filter((c) => !c.hecho);
+      return `<div class="between" style="margin:20px 0 8px"><div class="eyebrow">${esc(p)} · ${pn.length}</div>${pn.length ? `<button class="link" data-wa="${esc(p)}">${I("wa").replace("<svg", '<svg width="15" height="15" style="vertical-align:-3px;margin-right:3px"')}Enviar pedido</button>` : ""}</div>
+      <div class="list">${it.map((c) => `<button class="li" data-c="${c.id}"><span style="width:24px;height:24px;border-radius:7px;border:1.5px solid ${c.hecho ? "var(--olive)" : "#CFC4B1"};background:${c.hecho ? "var(--olive)" : "transparent"};color:#fff;display:flex;align-items:center;justify-content:center;flex:none">${c.hecho ? I("check").replace("<svg", '<svg width="16" height="16"') : ""}</span><div class="grow" style="${c.hecho ? "opacity:.5;text-decoration:line-through" : ""}"><div class="t">${esc(c.producto)}</div><div class="s">${esc(c.cantidad)} · lo apuntó ${esc(c.por)}</div></div></button>`).join("")}</div>`; }).join("")}
+    ${S.compra.length ? "" : `<div class="empty">No hay nada apuntado.</div>`}
+    <div class="grid2 mt"><button class="btn" data-act="compra-add">${I("plus")} Añadir</button><button class="btn outline" id="clean" ${S.compra.some((c) => c.hecho) ? "" : "disabled"}>Quitar pedidos</button></div>
+    <p class="tiny muted" style="text-align:center">${pend.length} productos por pedir</p>
+  </div>`, me().rol === "dueno" ? "dueno" : "equipo", "#/e/compra");
+  $$("[data-c]").forEach((b) => (b.onclick = () => { const c = S.compra.find((x) => x.id === b.dataset.c); c.hecho = !c.hecho; save(); vCompra(); }));
+  $$("[data-wa]").forEach((b) => (b.onclick = () => { const p = b.dataset.wa; const t = `Hola, pedido de Sirocco para ${p}:\n` + S.compra.filter((c) => c.proveedor === p && !c.hecho).map((c) => `• ${c.producto} — ${c.cantidad}`).join("\n") + "\nGracias."; window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank"); }));
+  $("#clean").onclick = () => { S.compra = S.compra.filter((c) => !c.hecho); save(); vCompra(); };
+}
+function compraSheet() {
+  sheet(`<h2>Añadir a la compra</h2><div class="stack">
+    <label class="field"><span>Producto</span><input class="input" id="c-p" placeholder="Ej. nuez moscada"></label>
+    <label class="field"><span>Cantidad</span><input class="input" id="c-q" placeholder="Ej. 2 kg, 1 caja"></label>
+    <label class="field"><span>Proveedor</span><select class="input" id="c-v">${S.proveedores.map((p) => `<option>${esc(p)}</option>`).join("")}</select></label>
+    <button class="btn block" id="c-ok">${I("plus")} Añadir</button></div>`, (sh) => {
+    $("#c-p", sh).focus();
+    $("#c-ok", sh).onclick = () => { const p = $("#c-p", sh).value.trim(); if (!p) return toast("Escribe el producto"); S.compra.push({ id: uid(), producto: p, cantidad: $("#c-q", sh).value.trim() || "—", proveedor: $("#c-v", sh).value, por: me().nombre, hecho: false }); save(); closeSheet(); render(); };
+  });
+}
+
+/* ----- Albarán ----- */
+function albaranSheet() {
+  let foto = null; const lineas = [["", "", "kg", ""]];
+  const pintar = (sh) => {
+    $("#lin", sh).innerHTML = lineas.map((l, i) => `<div style="display:grid;grid-template-columns:1fr 64px 70px 74px;gap:6px;margin-bottom:6px">
+      <input class="input" style="min-height:44px;padding:8px 10px;font-size:15px" data-i="${i}" data-k="0" list="prods" placeholder="Producto" value="${esc(l[0])}">
+      <input class="input" style="min-height:44px;padding:8px;font-size:15px" data-i="${i}" data-k="1" inputmode="decimal" placeholder="Cant." value="${l[1]}">
+      <select class="input" style="min-height:44px;padding:8px;font-size:15px" data-i="${i}" data-k="2">${["kg", "l", "ud", "caja", "manojo"].map((u) => `<option ${u === l[2] ? "selected" : ""}>${u}</option>`).join("")}</select>
+      <input class="input" style="min-height:44px;padding:8px;font-size:15px" data-i="${i}" data-k="3" inputmode="decimal" placeholder="€/ud" value="${l[3]}"></div>`).join("");
+    $$("[data-i]", sh).forEach((e) => (e.oninput = e.onchange = () => { lineas[e.dataset.i][e.dataset.k] = e.value; tot(sh); }));
+  };
+  const num = (v) => parseFloat(String(v).replace(",", ".")) || 0;
+  const tot = (sh) => ($("#tot", sh).textContent = eur(lineas.reduce((a, l) => a + num(l[1]) * num(l[3]), 0)));
+  sheet(`<h2>Subir albarán</h2><div class="stack">
+    <label class="photo-in">${I("camera")} Hacer foto del albarán<input type="file" accept="image/*" capture="environment"></label>
+    <div class="grid2"><label class="field"><span>Proveedor</span><select class="input" id="a-p">${S.proveedores.map((p) => `<option>${esc(p)}</option>`).join("")}</select></label><label class="field"><span>Fecha</span><input class="input" type="date" id="a-f" value="${today()}"></label></div>
+    <div class="field"><span>Productos (cantidad · unidad · precio por unidad)</span><div id="lin"></div><button class="link" id="a-add" style="text-align:left">+ Añadir línea</button></div>
+    <datalist id="prods">${productos().map((p) => `<option value="${esc(p.nombre)}">`).join("")}</datalist>
+    <div class="between card flat" style="padding:12px 16px"><span class="muted">Total albarán</span><b class="price num" id="tot">0,00 €</b></div>
+    <button class="btn block" id="a-ok">${I("check")} Guardar albarán</button></div>`, (sh) => {
+    pintar(sh); bindPhoto(sh, (d) => (foto = d));
+    $("#a-add", sh).onclick = () => { lineas.push(["", "", "kg", ""]); pintar(sh); };
+    $("#a-ok", sh).onclick = () => {
+      const ls = lineas.filter((l) => l[0].trim() && num(l[1]) && num(l[3])).map((l) => [l[0].trim(), num(l[1]), l[2], num(l[3])]);
+      if (!ls.length && !foto) return toast("Haz la foto o apunta algún producto");
+      const a = { id: uid(), proveedor: $("#a-p", sh).value, fecha: $("#a-f", sh).value, por: me().nombre, lineas: ls, foto };
+      S.albaranes.push(a); aviso(`${me().nombre} subió un albarán de ${a.proveedor}`, "dueno", "#/d/compras"); save(); closeSheet(); toast("Albarán guardado"); render();
+    };
+  });
+}
+
+/* ----- Menú del día (editor) ----- */
+function menuSheet() {
+  const m = S.menuDia;
+  sheet(`<h2>Menú del día</h2><div class="stack">
+    <label class="field"><span>Primeros (uno por línea)</span><textarea class="input" id="m1">${esc(m.primeros.join("\n"))}</textarea></label>
+    <label class="field"><span>Segundos</span><textarea class="input" id="m2">${esc(m.segundos.join("\n"))}</textarea></label>
+    <label class="field"><span>Postres</span><textarea class="input" id="m3" style="min-height:60px">${esc(m.postres.join("\n"))}</textarea></label>
+    <div class="grid2"><label class="field"><span>Precio (€)</span><input class="input" id="mp" inputmode="decimal" value="${String(m.precio).replace(".", ",")}"></label><label class="field"><span>Incluye</span><input class="input" id="mi" value="${esc(m.incluye)}"></label></div>
+    <button class="btn block olive" id="m-ok">${I("check")} Publicar menú de hoy</button></div>`, (sh) => {
+    const ls = (id) => $(id, sh).value.split("\n").map((x) => x.trim()).filter(Boolean);
+    $("#m-ok", sh).onclick = () => { S.menuDia = { fecha: today(), primeros: ls("#m1"), segundos: ls("#m2"), postres: ls("#m3"), precio: parseFloat($("#mp", sh).value.replace(",", ".")) || 0, incluye: $("#mi", sh).value.trim() }; save(); closeSheet(); toast("Menú publicado en la app de clientes"); render(); };
+  });
+}
+
+/* ----- Yo (horario, vacaciones, justificantes) ----- */
+function vYo() {
+  const u = me(); const h = S.horario[u.id] || [];
+  const lunes = addDays(today(), -weekdayIdx(today()));
+  const sem = Array.from({ length: 7 }, (_, i) => addDays(lunes, i));
+  const hSem = sem.reduce((a, d) => a + trabajado(fichDia(u.id, d)), 0);
+  const mias = S.ausencias.filter((a) => a.uid === u.id).sort((a, b) => b.creado - a.creado);
+  page(`${demoBar()}${top(esc(u.nombre), esc(u.puesto))}
+  <div class="wrap">
+    <div class="grid2"><div class="stat teal"><small>Horas esta semana</small><b class="num">${horas(hSem)}</b></div><div class="stat"><small>Vacaciones aprobadas</small><b class="num">${mias.filter((a) => a.tipo === "vacaciones" && a.estado === "aprobada").length}</b></div></div>
+    <div class="sec-title"><h2>Mi horario</h2><span class="tiny muted">Semana del ${fechaCorta(lunes)}</span></div>
+    <div class="list">${sem.map((d, i) => `<div class="li" style="${d === today() ? "background:var(--teal-soft)" : ""}"><div style="width:44px"><div class="eyebrow" style="font-size:13px">${DIAS[(i + 1) % 7]}</div><b class="num">${new Date(d + "T12:00").getDate()}</b></div><div class="grow ${/libre/i.test(h[i] || "") ? "muted" : ""}" style="font-weight:${d === today() ? 700 : 500}">${esc(h[i] || "—")}</div><span class="tiny muted num">${trabajado(fichDia(u.id, d)) ? horas(trabajado(fichDia(u.id, d))) : ""}</span></div>`).join("")}</div>
+    <div class="grid2 mt"><button class="btn" data-act="vacaciones">${I("sun")} Pedir vacaciones</button><button class="btn outline" data-act="justificante">${I("file")} Justificante</button></div>
+    <div class="sec-title"><h2>Mis solicitudes</h2></div>
+    ${mias.length ? `<div class="list">${mias.map((a) => `<div class="li"><div class="grow"><div class="t">${a.tipo === "vacaciones" ? "Vacaciones" : "Ausencia médica"}</div><div class="s">${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}</div></div>${estadoBadge(a)}</div>`).join("")}</div>` : `<div class="empty">Aún no has pedido nada.</div>`}
+    <button class="btn outline block mt" data-act="logout">${I("logout")} Cerrar sesión</button>
+  </div>`, "equipo", "#/e/yo");
+}
+const estadoBadge = (a) => a.tipo === "medica" ? `<span class="badge ${a.estado === "recibido" ? "ok" : "warn"}">${a.estado === "recibido" ? "Recibido" : "Enviado"}</span>` : `<span class="badge ${a.estado === "aprobada" ? "ok" : a.estado === "rechazada" ? "bad" : "warn"}">${a.estado === "aprobada" ? "Aprobada" : a.estado === "rechazada" ? "Rechazada" : "Pendiente"}</span>`;
+function ausenciaSheet(tipo) {
+  let foto = null; const med = tipo === "medica";
+  sheet(`<h2>${med ? "Justificante médico" : "Pedir vacaciones"}</h2><div class="stack">
+    ${med ? `<label class="photo-in">${I("camera")} Foto del justificante<input type="file" accept="image/*" capture="environment"></label><div class="note">${I("info")}<div>Solo lo ve el dueño. Nadie más del equipo tiene acceso.</div></div>` : ""}
+    <div class="grid2"><label class="field"><span>Desde</span><input class="input" type="date" id="v-d" value="${med ? today() : addDays(today(), 14)}"></label><label class="field"><span>Hasta</span><input class="input" type="date" id="v-h" value="${med ? today() : addDays(today(), 20)}"></label></div>
+    <label class="field"><span>Comentario (opcional)</span><input class="input" id="v-n"></label>
+    <button class="btn block" id="v-ok">${I("check")} Enviar</button></div>`, (sh) => {
+    bindPhoto(sh, (d) => (foto = d));
+    $("#v-ok", sh).onclick = () => {
+      const d = $("#v-d", sh).value, h = $("#v-h", sh).value || d; if (!d || h < d) return toast("Revisa las fechas"); if (med && !foto) return toast("Haz la foto del justificante");
+      S.ausencias.push({ id: uid(), uid: me().id, tipo, desde: d, hasta: h, estado: med ? "enviado" : "pendiente", nota: $("#v-n", sh).value.trim(), foto, creado: Date.now() });
+      aviso(med ? `${me().nombre} ha subido un justificante médico` : `${me().nombre} pide vacaciones del ${fechaCorta(d)} al ${fechaCorta(h)}`, "dueno", "#/d/personal?t=ausencias");
+      save(); closeSheet(); toast(med ? "Justificante enviado al dueño" : "Solicitud enviada"); render();
+    };
+  });
+}
+
+/* ===========================================================
+   DUEÑO
+   =========================================================== */
+function vPanel() {
+  const rs = S.reservas.filter((r) => r.fecha === today());
+  const dentro = S.usuarios.filter((u) => u.rol !== "dueno" && estado(u.id) !== "fuera");
+  const pend = S.ausencias.filter((a) => (a.tipo === "vacaciones" && a.estado === "pendiente") || (a.tipo === "medica" && a.estado === "enviado")).length;
+  const mal = cuadre(mesActivo()).filter((c) => c.estado !== "ok").length;
+  const avisos = S.avisos.filter((a) => a.para === "dueno" || a.para === "todos").slice(0, 6);
+  const hr = new Date().getHours();
+  page(`${demoBar()}${top(hr < 14 ? "Buenos días" : hr < 21 ? "Buenas tardes" : "Buenas noches", fechaLarga(today()), { right: `<button class="icon-btn" data-act="logout" aria-label="Cerrar sesión">${I("logout")}</button>` })}
+  <div class="wrap">
+    <div class="grid2">
+      <a class="stat teal" href="#/e/reservas" style="text-decoration:none"><small>Reservas hoy</small><b class="num">${rs.length}</b><div class="tiny" style="opacity:.8;margin-top:6px">${rs.reduce((a, r) => a + r.pax, 0)} comensales</div></a>
+      <a class="stat" href="#/d/personal" style="text-decoration:none;color:inherit"><small>Trabajando ahora</small><b class="num">${dentro.length}</b><div class="tiny muted" style="margin-top:6px">${dentro.map((u) => esc(u.nombre)).join(", ") || "Nadie ha fichado"}</div></a>
+      <a class="stat" href="#/d/personal?t=ausencias" style="text-decoration:none;color:inherit"><small>Solicitudes</small><b class="num">${pend}</b><div class="tiny muted" style="margin-top:6px">${pend ? "Por revisar" : "Todo al día"}</div></a>
+      <a class="stat" href="#/d/compras" style="text-decoration:none;color:inherit"><small>Facturas</small><b class="num" style="color:${mal ? "var(--red)" : "inherit"}">${mal}</b><div class="tiny muted" style="margin-top:6px">${mal ? "No cuadran o faltan" : "Todo cuadra"}</div></a>
+    </div>
+    <div class="grid3 mt-s">
+      <button class="tile" style="min-height:96px;padding:12px" data-act="menu-edit"><span class="ic">${I("coffee")}</span><b style="font-size:13.5px">Menú del día</b></button>
+      <button class="tile" style="min-height:96px;padding:12px" data-act="albaran"><span class="ic">${I("camera")}</span><b style="font-size:13.5px">Albarán</b></button>
+      <a class="tile" style="min-height:96px;padding:12px" href="#/e/compra"><span class="ic">${I("cart")}</span><b style="font-size:13.5px">Compra</b></a>
+    </div>
+    <div class="sec-title"><h2>Avisos</h2>${avisos.some((a) => !a.leido) ? `<button class="link" data-act="leidos">Marcar leídos</button>` : ""}</div>
+    ${avisos.length ? `<div class="list">${avisos.map((a) => `<a class="li" href="${a.ir || "#/d"}"><span style="color:${a.leido ? "#B9B0A0" : "var(--teal)"}">${I("bell")}</span><div class="grow"><div class="t" style="font-weight:${a.leido ? 500 : 650}">${esc(a.texto)}</div><div class="s">${hace(a.ts)}</div></div>${I("chev", "chev")}</a>`).join("")}</div>` : `<div class="empty">Aquí te saldrán las reservas nuevas desde la app, las solicitudes de vacaciones, los justificantes y los albaranes que suba el equipo.</div>`}
+    <div class="sec-title"><h2>Costes de platos</h2><a href="#/d/costes">Ver</a></div>
+    <div class="list">${S.recetas.slice(0, 3).map((r) => { const c = costeReceta(r); return `<a class="li" href="#/d/costes?r=${r.id}"><div class="grow"><div class="t">${esc(r.plato)}</div><div class="s">Coste ${eur(c.coste)} · Carta ${eur(r.precio)}</div></div>${fcBadge(c.fc)}</a>`; }).join("")}</div>
+  </div>`, "dueno", "#/d");
+}
+
+/* ----- Personal ----- */
+let PF = today();
+function vPersonal(q) {
+  const t = q.get("t") || "fichajes";
+  const seg = `<div class="seg" style="margin-bottom:14px">${[["fichajes", "Fichajes"], ["horarios", "Horarios"], ["ausencias", "Ausencias"]].map(([k, n]) => `<button class="${t === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("")}</div>`;
+  const equipo = S.usuarios.filter((u) => u.rol !== "dueno");
+  let body = "";
+  if (t === "fichajes") {
+    const dias = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 13));
+    body = `<div class="days">${dias.map((d) => { const dd = new Date(d + "T12:00"); return `<button class="day ${d === PF ? "on" : ""}" data-pf="${d}"><small>${d === today() ? "Hoy" : DIAS[dd.getDay()]}</small><b>${dd.getDate()}</b><small>${MESES[dd.getMonth()].slice(0, 3)}</small></button>`; }).join("")}</div>
+    <div class="stack mt-s">${equipo.map((u) => { const l = fichDia(u.id, PF); const st = PF === today() ? estado(u.id) : null;
+      return `<div class="card"><div class="between"><div class="row"><div class="ava" style="width:38px;height:38px;border-radius:50%;background:var(--sand-soft);color:var(--sand);display:flex;align-items:center;justify-content:center;font-family:var(--serif);font-weight:700;font-size:18px">${ini(u.nombre)}</div><div><b>${esc(u.nombre)}</b><div class="tiny muted">${esc((S.horario[u.id] || [])[weekdayIdx(PF)] || "")}</div></div></div><div class="right">${st ? `<span class="badge ${st === "dentro" ? "ok" : st === "pausa" ? "warn" : ""}">${st === "dentro" ? "Dentro" : st === "pausa" ? "En pausa" : "Fuera"}</span>` : ""}<div class="num" style="font-weight:700;margin-top:4px">${l.length ? horas(trabajado(l, PF === today() ? Date.now() : new Date(PF + "T23:59").getTime())) : "—"}</div></div></div>
+      ${l.length ? `<div class="chips" style="margin-top:12px">${l.map((x) => `<button class="pill" data-fx="${x.id}" style="min-height:38px">${TIPO[x.tipo].split(" ")[0]} <b class="num">${hora(x.ts)}</b>${x.editado ? ' <span style="color:var(--red)">✎</span>' : ""}</button>`).join("")}</div>` : `<div class="tiny muted" style="margin-top:8px">Sin fichajes</div>`}</div>`; }).join("")}</div>
+    <button class="btn outline block mt" data-act="csv">${I("down")} Descargar registro del mes (Excel)</button>
+    <p class="tiny muted" style="text-align:center">Toca un fichaje para corregirlo. Se guarda la hora original, quién lo cambió y el motivo.</p>
+    ${S.auditoria.length ? `<div class="sec-title"><h2>Correcciones</h2></div><div class="list">${S.auditoria.slice(0, 8).map((a) => `<div class="li"><div class="grow"><div class="t">${esc(a.quien)}: ${a.antes} → ${a.despues}</div><div class="s">${esc(a.motivo)} · por ${esc(a.por)}, ${hace(a.at)}</div></div></div>`).join("")}</div>` : ""}`;
+  } else if (t === "horarios") {
+    body = `<p class="small muted" style="margin:0 0 12px">El horario de la semana que ve cada uno en su móvil. Toca una persona para cambiarlo.</p>
+    <div class="list">${equipo.map((u) => `<button class="li" data-h="${u.id}" style="align-items:flex-start"><div class="grow"><div class="t">${esc(u.nombre)} <span class="tiny muted" style="font-weight:500">· ${esc(u.puesto)}</span></div><div class="s" style="display:grid;grid-template-columns:40px 1fr;gap:2px 8px;margin-top:6px">${(S.horario[u.id] || []).map((x, i) => `<span class="eyebrow" style="font-size:12px">${DIAS[(i + 1) % 7]}</span><span class="${/libre/i.test(x) ? "" : ""}" style="color:${/libre/i.test(x) ? "#9AA0A1" : "var(--ink-2)"}">${esc(x)}</span>`).join("")}</div></div>${I("edit", "chev")}</button>`).join("")}</div>`;
+  } else {
+    const vac = S.ausencias.filter((a) => a.tipo === "vacaciones").sort((a, b) => (a.estado === "pendiente" ? -1 : 1) - (b.estado === "pendiente" ? -1 : 1) || b.creado - a.creado);
+    const med = S.ausencias.filter((a) => a.tipo === "medica").sort((a, b) => b.creado - a.creado);
+    body = `<div class="eyebrow" style="margin-bottom:8px">Vacaciones</div>
+    ${vac.length ? `<div class="stack">${vac.map((a) => `<div class="card"><div class="between"><div><b>${esc(userName(a.uid))}</b><div class="small muted">${fechaCorta(a.desde)} – ${fechaCorta(a.hasta)} · ${Math.round((new Date(a.hasta) - new Date(a.desde)) / 864e5) + 1} días${a.nota ? " · " + esc(a.nota) : ""}</div></div>${estadoBadge(a)}</div>${a.estado === "pendiente" ? `<div class="grid2 mt-s"><button class="btn small olive" data-ap="${a.id}">${I("check")} Aprobar</button><button class="btn small outline" data-re="${a.id}">Rechazar</button></div>` : ""}</div>`).join("")}</div>` : `<div class="empty">Sin solicitudes.</div>`}
+    <div class="between" style="margin:24px 0 8px"><div class="eyebrow">Justificantes médicos</div><span class="tiny muted">${I("info").replace("<svg", '<svg width="13" height="13" style="vertical-align:-2px"')} Solo los ves tú</span></div>
+    ${med.length ? `<div class="list">${med.map((a) => `<button class="li" data-jm="${a.id}">${a.foto ? `<img src="${a.foto}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover">` : `<span class="ava">${I("file")}</span>`}<div class="grow"><div class="t">${esc(userName(a.uid))}</div><div class="s">${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) : ""} · ${hace(a.creado)}</div></div>${estadoBadge(a)}</button>`).join("")}</div>` : `<div class="empty">No hay justificantes.</div>`}`;
+  }
+  page(`${demoBar()}${top("Personal", `${equipo.length} personas en el equipo`)}<div class="wrap">${seg}${body}</div>`, "dueno", "#/d/personal");
+  $$("[data-t]").forEach((b) => (b.onclick = () => go("#/d/personal?t=" + b.dataset.t)));
+  $$("[data-pf]").forEach((b) => (b.onclick = () => { PF = b.dataset.pf; render(); }));
+  const on = $(".day.on"); on && on.scrollIntoView({ inline: "center", block: "nearest" });
+  $$("[data-fx]").forEach((b) => (b.onclick = () => corregirSheet(S.fichajes.find((f) => f.id === b.dataset.fx))));
+  $$("[data-h]").forEach((b) => (b.onclick = () => horarioSheet(b.dataset.h)));
+  $$("[data-ap]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.ap).estado = "aprobada"; save(); toast("Vacaciones aprobadas"); render(); }));
+  $$("[data-re]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.re).estado = "rechazada"; save(); render(); }));
+  $$("[data-jm]").forEach((b) => (b.onclick = () => { const a = S.ausencias.find((x) => x.id === b.dataset.jm); sheet(`<h2>Justificante · ${esc(userName(a.uid))}</h2>${a.foto ? `<img src="${a.foto}" alt="Justificante" style="border-radius:14px;width:100%">` : ""}<p class="muted small">${fechaLarga(a.desde)}${a.hasta !== a.desde ? " al " + fechaLarga(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}</p><button class="btn block olive" id="jm-ok">${I("check")} Marcar como recibido</button>`, (sh) => { $("#jm-ok", sh).onclick = () => { a.estado = "recibido"; save(); closeSheet(); render(); }; }); }));
+}
+function corregirSheet(f) {
+  const d = new Date(f.ts);
+  sheet(`<h2>Corregir fichaje</h2><p class="muted small" style="margin-top:-6px">${esc(userName(f.uid))} · ${TIPO[f.tipo]} · ${fechaLarga(iso(d))}</p><div class="stack">
+    <label class="field"><span>Hora correcta</span><input class="input" type="time" id="cf-h" value="${hora(f.ts)}"></label>
+    <label class="field"><span>Motivo (obligatorio)</span><input class="input" id="cf-m" placeholder="Ej. se olvidó de fichar la salida"></label>
+    <div class="note warn">${I("info")}<div>La hora original (${hora(f.original || f.ts)}) no se borra: queda guardada junto con quién hizo el cambio y el motivo.</div></div>
+    <button class="btn block" id="cf-ok">${I("check")} Guardar corrección</button></div>`, (sh) => {
+    $("#cf-ok", sh).onclick = () => {
+      const m = $("#cf-m", sh).value.trim(); const [hh, mm] = $("#cf-h", sh).value.split(":"); if (!m) return toast("Escribe el motivo");
+      const nd = new Date(f.ts); nd.setHours(+hh, +mm, 0, 0);
+      S.auditoria.unshift({ fid: f.id, quien: userName(f.uid), antes: hora(f.ts), despues: hora(nd.getTime()), motivo: m, por: me().nombre, at: Date.now() });
+      if (!f.original) f.original = f.ts; f.ts = nd.getTime(); f.editado = true; save(); closeSheet(); toast("Corrección guardada"); render();
+    };
+  });
+}
+function horarioSheet(id) {
+  const h = S.horario[id] || Array(7).fill("Libre");
+  sheet(`<h2>Horario de ${esc(userName(id))}</h2><div class="stack">${h.map((x, i) => `<label class="field" style="flex-direction:row;align-items:center;gap:10px"><span style="width:40px" class="eyebrow">${DIAS[(i + 1) % 7]}</span><input class="input" data-hd="${i}" value="${esc(x)}" style="min-height:44px"></label>`).join("")}
+    <p class="tiny muted" style="margin:0">Ejemplos: «12:00-16:30 · 19:30-23:30» o «Libre».</p><button class="btn block" id="h-ok">${I("check")} Guardar horario</button></div>`, (sh) => {
+    $("#h-ok", sh).onclick = () => { S.horario[id] = $$("[data-hd]", sh).map((e) => e.value.trim() || "Libre"); save(); closeSheet(); toast("Horario actualizado"); render(); };
+  });
+}
+function descargarCSV() {
+  const mes = today().slice(0, 7);
+  const filas = [["Empleado", "Fecha", "Tipo", "Hora", "Corregido", "Hora original"]];
+  S.fichajes.filter((f) => iso(new Date(f.ts)).startsWith(mes)).sort((a, b) => a.ts - b.ts).forEach((f) => filas.push([userName(f.uid), iso(new Date(f.ts)), TIPO[f.tipo], hora(f.ts), f.editado ? "Sí" : "No", f.original ? hora(f.original) : ""]));
+  const csv = "﻿" + filas.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(";")).join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = `fichajes-sirocco-${mes}.csv`; a.click();
+}
+
+/* ----- Compras: albaranes, facturas y productos ----- */
+const totAlb = (a) => a.lineas.reduce((s, l) => s + l[1] * l[3], 0);
+function mesActivo() { const ms = S.albaranes.map((a) => a.fecha.slice(0, 7)).sort(); return ms.slice(-1)[0] || today().slice(0, 7); }
+function cuadre(mes) {
+  const provs = [...new Set(S.albaranes.filter((a) => a.fecha.startsWith(mes)).map((a) => a.proveedor).concat(S.facturas.filter((f) => f.mes === mes).map((f) => f.proveedor)))];
+  return provs.map((p) => {
+    const al = S.albaranes.filter((a) => a.proveedor === p && a.fecha.startsWith(mes)); const sum = al.reduce((s, a) => s + totAlb(a), 0);
+    const f = S.facturas.find((x) => x.proveedor === p && x.mes === mes);
+    const dif = f ? f.importe - sum : null;
+    return { p, al, sum, f, dif, estado: !f ? "falta" : Math.abs(dif) < 0.05 ? "ok" : "mal" };
+  }).sort((a, b) => ({ mal: 0, falta: 1, ok: 2 }[a.estado] - { mal: 0, falta: 1, ok: 2 }[b.estado]));
+}
+function productos() {
+  const m = {};
+  S.albaranes.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((a) => a.lineas.forEach(([n, q, u, p]) => { const k = n.toLowerCase(); const prev = m[k]; m[k] = { nombre: n, ud: u, precio: p, prov: a.proveedor, fecha: a.fecha, antes: prev ? prev.precio : null }; }));
+  return Object.values(m).sort((a, b) => a.nombre.localeCompare(b.nombre));
+}
+let CQ = "";
+function vCompras(q) {
+  const t = q.get("t") || "facturas"; const mes = mesActivo();
+  const [yy, mm] = mes.split("-");
+  const seg = `<div class="seg" style="margin-bottom:14px">${[["facturas", "Facturas"], ["albaranes", "Albaranes"], ["productos", "Precios"]].map(([k, n]) => `<button class="${t === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("")}</div>`;
+  let body = "";
+  if (t === "facturas") {
+    const cs = cuadre(mes); const total = cs.reduce((a, c) => a + c.sum, 0);
+    body = `<div class="card dark" style="margin-bottom:14px"><div class="eyebrow light">Gasto en albaranes · ${MESES[+mm - 1]} ${yy}</div><div class="price num" style="font-size:34px;margin-top:6px">${eur(total)}</div><div class="small" style="opacity:.8;margin-top:4px">${S.albaranes.filter((a) => a.fecha.startsWith(mes)).length} albaranes de ${cs.length} proveedores</div></div>
+    <p class="small muted" style="margin:0 0 10px">Al final de mes, mete el importe de la factura de cada proveedor. La app la compara con la suma de sus albaranes.</p>
+    <div class="stack">${cs.map((c) => `<button class="card" data-pv="${esc(c.p)}" style="text-align:left;width:100%">
+      <div class="between"><h3>${esc(c.p)}</h3>${c.estado === "ok" ? `<span class="badge ok">${I("check").replace("<svg", '<svg width="13" height="13"')} Cuadra</span>` : c.estado === "mal" ? `<span class="badge bad">No cuadra</span>` : `<span class="badge warn">Falta factura</span>`}</div>
+      <div class="grid3" style="margin-top:12px"><div><div class="tiny muted">Albaranes (${c.al.length})</div><b class="num">${eur(c.sum)}</b></div><div><div class="tiny muted">Factura</div><b class="num">${c.f ? eur(c.f.importe) : "—"}</b></div><div><div class="tiny muted">Diferencia</div><b class="num" style="color:${c.estado === "mal" ? "var(--red)" : c.estado === "ok" ? "var(--olive)" : "inherit"}">${c.dif === null ? "—" : (c.dif > 0 ? "+" : "") + eur(c.dif)}</b></div></div>
+      ${c.estado === "mal" ? `<div class="tiny" style="color:var(--red);margin-top:10px">${c.dif > 0 ? "La factura cobra más que los albaranes: puede faltar un albarán por subir o haber un precio distinto." : "La factura es menor que los albaranes: revisa si hay un abono o un albarán repetido."}</div>` : ""}
+    </button>`).join("")}</div>`;
+  } else if (t === "albaranes") {
+    const al = S.albaranes.slice().sort((a, b) => b.fecha.localeCompare(a.fecha));
+    body = `<div class="list">${al.map((a) => `<button class="li" data-al="${a.id}">${a.foto ? `<img src="${a.foto}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover">` : `<span class="ava" style="font-family:var(--sans);font-size:13px">${fechaCorta(a.fecha).split(" ")[0]}</span>`}<div class="grow"><div class="t">${esc(a.proveedor)}</div><div class="s">${fechaCorta(a.fecha)} · ${a.lineas.length} productos · subió ${esc(a.por)}</div></div><b class="num">${eur(totAlb(a))}</b></button>`).join("")}</div>
+    <button class="btn block mt" data-act="albaran">${I("camera")} Subir albarán</button>`;
+  } else {
+    const ps = productos().filter((p) => p.nombre.toLowerCase().includes(CQ.toLowerCase()));
+    body = `<label class="field"><span class="hidden">Buscar</span><div style="position:relative"><input class="input" id="pq" placeholder="Busca un producto: ¿cuánto sale el kilo?" value="${esc(CQ)}" style="padding-left:42px"><span style="position:absolute;left:14px;top:15px;color:var(--muted)">${I("search").replace("<svg", '<svg width="18" height="18"')}</span></div></label>
+    <div class="list mt-s">${ps.map((p) => { const d = p.antes ? (p.precio - p.antes) / p.antes * 100 : 0; return `<button class="li" data-pr="${esc(p.nombre)}"><div class="grow"><div class="t">${esc(p.nombre)}</div><div class="s">${esc(p.prov)} · ${fechaCorta(p.fecha)}</div></div><div class="right"><b class="num">${eur(p.precio)}/${p.ud}</b>${p.antes && Math.abs(d) >= 0.5 ? `<div class="tiny" style="color:${d > 0 ? "var(--red)" : "var(--olive)"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(1).replace(".", ",")} %</div>` : ""}</div></button>`; }).join("") || `<div class="empty">No encuentro ese producto en los albaranes.</div>`}</div>
+    <p class="tiny muted" style="text-align:center">Los precios salen solos de los albaranes que sube el equipo.</p>`;
+  }
+  page(`${demoBar()}${top("Compras", "Albaranes y facturas")}<div class="wrap">${seg}${body}</div>`, "dueno", "#/d/compras");
+  $$("[data-t]").forEach((b) => (b.onclick = () => go("#/d/compras?t=" + b.dataset.t)));
+  $$("[data-pv]").forEach((b) => (b.onclick = () => facturaSheet(b.dataset.pv, mes)));
+  $$("[data-al]").forEach((b) => (b.onclick = () => verAlbaran(S.albaranes.find((a) => a.id === b.dataset.al))));
+  const pq = $("#pq"); if (pq) { pq.oninput = () => { CQ = pq.value; const pos = pq.selectionStart; render(); const n = $("#pq"); n.focus(); n.setSelectionRange(pos, pos); }; }
+  $$("[data-pr]").forEach((b) => (b.onclick = () => racionSheet(productos().find((p) => p.nombre === b.dataset.pr))));
+}
+function verAlbaran(a) {
+  sheet(`<div class="between"><h2>${esc(a.proveedor)}</h2><b class="price num">${eur(totAlb(a))}</b></div><p class="muted small" style="margin-top:-6px">${fechaLarga(a.fecha)} · subió ${esc(a.por)}</p>
+  ${a.foto ? `<img src="${a.foto}" alt="Foto del albarán" style="border-radius:14px;width:100%;margin-bottom:12px">` : ""}
+  <table class="tbl"><thead><tr><th>Producto</th><th class="r">Cant.</th><th class="r">Precio</th><th class="r">Total</th></tr></thead><tbody>${a.lineas.map((l) => `<tr><td>${esc(l[0])}</td><td class="r num">${String(l[1]).replace(".", ",")} ${l[2]}</td><td class="r num">${eur(l[3])}</td><td class="r num">${eur(l[1] * l[3])}</td></tr>`).join("")}</tbody></table>
+  <button class="btn outline block mt" data-close>Cerrar</button>`);
+}
+function facturaSheet(p, mes) {
+  const c = cuadre(mes).find((x) => x.p === p);
+  sheet(`<h2>${esc(p)}</h2><p class="muted small" style="margin-top:-6px">${MESES[+mes.split("-")[1] - 1]} · ${c.al.length} albaranes · ${eur(c.sum)}</p>
+  <div class="list" style="margin-bottom:14px">${c.al.map((a) => `<div class="li"><div class="grow"><div class="t">${fechaCorta(a.fecha)}</div><div class="s">${a.lineas.map((l) => esc(l[0])).join(", ")}</div></div><b class="num">${eur(totAlb(a))}</b></div>`).join("") || `<div class="empty">Sin albaranes este mes</div>`}</div>
+  <div class="stack"><label class="field"><span>Importe de la factura (€)</span><input class="input" id="fi" inputmode="decimal" value="${c.f ? String(c.f.importe).replace(".", ",") : ""}" placeholder="0,00"></label>
+  <button class="btn block" id="f-ok">${I("check")} Comprobar factura</button></div>`, (sh) => {
+    $("#f-ok", sh).onclick = () => { const v = parseFloat($("#fi", sh).value.replace(",", ".")); if (!v) return toast("Pon el importe"); if (c.f) c.f.importe = v; else S.facturas.push({ id: uid(), proveedor: p, mes, importe: v }); save(); closeSheet(); const d = v - c.sum; toast(Math.abs(d) < 0.05 ? "La factura cuadra con los albaranes" : `Diferencia de ${eur(d)}`); render(); };
+  });
+}
+function racionSheet(p) {
+  const porPeso = p.ud === "kg" || p.ud === "l";
+  sheet(`<h2>${esc(p.nombre)}</h2><p class="muted small" style="margin-top:-6px">Último precio: <b style="color:var(--ink)">${eur(p.precio)}/${p.ud}</b> · ${esc(p.prov)}, ${fechaCorta(p.fecha)}</p>
+  <div class="stack"><label class="field"><span>${porPeso ? `¿Cuántos ${p.ud === "l" ? "ml" : "gramos"} lleva la ración?` : "¿Cuántas unidades?"}</span><input class="input" id="rg" inputmode="decimal" value="${porPeso ? 200 : 1}"></label>
+  <label class="field"><span>Merma (%) · lo que se pierde al limpiar</span><input class="input" id="rm" inputmode="decimal" value="0"></label>
+  <div class="card dark between"><span>Coste de la ración</span><b class="price num" id="rc" style="font-size:28px"></b></div></div>`, (sh) => {
+    const calc = () => { const g = parseFloat($("#rg", sh).value.replace(",", ".")) || 0; const m = Math.min(95, parseFloat($("#rm", sh).value.replace(",", ".")) || 0); $("#rc", sh).textContent = eur((porPeso ? g / 1000 : g) * p.precio / (1 - m / 100)); };
+    $$("input", sh).forEach((i) => (i.oninput = calc)); calc();
+  });
+}
+
+/* ----- Costes / escandallos ----- */
+function costeReceta(r) {
+  const ps = productos(); let coste = 0; const filas = r.ingredientes.map(([n, q, merma]) => {
+    const p = ps.find((x) => x.nombre.toLowerCase() === n.toLowerCase());
+    const c = p ? ((p.ud === "kg" || p.ud === "l") ? q / 1000 : q) * p.precio / (1 - (merma || 0) / 100) : 0; coste += c;
+    return { n, q, merma, p, c };
+  });
+  return { coste, filas, fc: r.precio ? coste / (r.precio / 1.1) * 100 : 0 };
+}
+const fcBadge = (fc) => `<span class="badge ${fc <= 30 ? "ok" : fc <= 38 ? "warn" : "bad"}">${fc.toFixed(0)} % coste</span>`;
+function vCostes(q) {
+  const id = q.get("r");
+  if (id) return vReceta(S.recetas.find((r) => r.id === id));
+  page(`${demoBar()}${top("Costes de platos", "Escandallos")}
+  <div class="wrap">
+    <div class="note">${I("chef")}<div>El coste de cada plato se calcula con los precios de los albaranes. Si un proveedor sube un precio, el coste se actualiza solo.</div></div>
+    <div class="stack mt">${S.recetas.map((r) => { const c = costeReceta(r); return `<a class="card" href="#/d/costes?r=${r.id}" style="text-decoration:none;color:inherit;display:block">
+      <div class="between" style="align-items:flex-start"><h3>${esc(r.plato)}</h3>${fcBadge(c.fc)}</div>
+      <div class="grid3" style="margin-top:12px"><div><div class="tiny muted">Coste ración</div><b class="num">${eur(c.coste)}</b></div><div><div class="tiny muted">Precio carta</div><b class="num">${eur(r.precio)}</b></div><div><div class="tiny muted">Ganas</div><b class="num" style="color:var(--olive)">${eur(r.precio / 1.1 - c.coste)}</b></div></div>
+      <div class="bar" style="margin-top:12px"><i style="width:${Math.min(100, c.fc)}%;background:${c.fc <= 30 ? "var(--olive)" : c.fc <= 38 ? "var(--sand)" : "var(--red)"}"></i></div></a>`; }).join("")}</div>
+    <button class="btn block mt" data-act="receta-nueva">${I("plus")} Nuevo escandallo</button>
+    <p class="tiny muted" style="text-align:center">«Ganas» = precio sin IVA (10 %) menos el coste de los ingredientes.</p>
+  </div>`, "dueno", "#/d/costes");
+}
+function vReceta(r) {
+  if (!r) return go("#/d/costes");
+  const c = costeReceta(r);
+  page(`${demoBar()}${top(esc(r.plato), "Escandallo", { back: "#/d/costes" })}
+  <div class="wrap">
+    <div class="grid3"><div class="stat"><small>Coste</small><b class="num" style="font-size:22px">${eur(c.coste)}</b></div><div class="stat"><small>Carta</small><b class="num" style="font-size:22px">${eur(r.precio)}</b></div><div class="stat teal"><small>% coste</small><b class="num" style="font-size:22px">${c.fc.toFixed(1).replace(".", ",")} %</b></div></div>
+    <div class="sec-title"><h2>Ingredientes</h2><span class="tiny muted">1 ración</span></div>
+    <div class="card" style="padding:4px 8px"><table class="tbl"><thead><tr><th>Producto</th><th class="r">Cant.</th><th class="r">Merma</th><th class="r">Coste</th></tr></thead><tbody>
+      ${c.filas.map((f, i) => `<tr data-ing="${i}"><td><b style="font-weight:600">${esc(f.n)}</b>${f.p ? `<div class="tiny muted">${eur(f.p.precio)}/${f.p.ud}</div>` : `<div class="tiny" style="color:var(--red)">Sin precio en albaranes</div>`}</td><td class="r num">${String(f.q).replace(".", ",")} ${f.p && (f.p.ud === "kg") ? "g" : f.p && f.p.ud === "l" ? "ml" : "ud"}</td><td class="r num">${f.merma ? f.merma + " %" : "—"}</td><td class="r num"><b>${eur(f.c)}</b></td></tr>`).join("")}
+      <tr><td colspan="3"><b>Total</b></td><td class="r num"><b>${eur(c.coste)}</b></td></tr></tbody></table></div>
+    <p class="tiny muted">Toca un ingrediente para cambiarlo o quitarlo.</p>
+    <div class="grid2"><button class="btn" id="ing-add">${I("plus")} Ingrediente</button><button class="btn outline" id="pr-ed">${I("edit")} Precio carta</button></div>
+    <div class="note warn mt">${I("info")}<div>Para un restaurante se suele buscar que los ingredientes no pasen del 30–35 % del precio sin IVA. ${c.fc > 35 ? "Este plato está por encima: revisa el precio o la ración." : "Este plato está bien."}</div></div>
+  </div>`, "dueno", "#/d/costes");
+  $$("[data-ing]").forEach((tr) => (tr.onclick = () => ingSheet(r, +tr.dataset.ing)));
+  $("#ing-add").onclick = () => ingSheet(r, -1);
+  $("#pr-ed").onclick = () => sheet(`<h2>Precio en carta</h2><div class="stack"><input class="input" id="pp" inputmode="decimal" value="${String(r.precio).replace(".", ",")}"><button class="btn block" id="pp-ok">Guardar</button></div>`, (sh) => { $("#pp-ok", sh).onclick = () => { r.precio = parseFloat($("#pp", sh).value.replace(",", ".")) || r.precio; save(); closeSheet(); render(); }; });
+}
+function ingSheet(r, i) {
+  const f = i >= 0 ? r.ingredientes[i] : ["", 100, 0]; const ps = productos();
+  sheet(`<h2>${i >= 0 ? "Ingrediente" : "Añadir ingrediente"}</h2><div class="stack">
+    <label class="field"><span>Producto (de los albaranes)</span><select class="input" id="ip">${ps.map((p) => `<option ${p.nombre === f[0] ? "selected" : ""}>${esc(p.nombre)}</option>`).join("")}</select></label>
+    <div class="grid2"><label class="field"><span id="iu">Cantidad</span><input class="input" id="iq" inputmode="decimal" value="${String(f[1]).replace(".", ",")}"></label><label class="field"><span>Merma %</span><input class="input" id="im" inputmode="decimal" value="${f[2] || 0}"></label></div>
+    <button class="btn block" id="i-ok">${I("check")} Guardar</button>${i >= 0 ? `<button class="btn outline block" id="i-del" style="color:var(--red)">${I("trash")} Quitar</button>` : ""}</div>`, (sh) => {
+    const lab = () => { const p = ps.find((x) => x.nombre === $("#ip", sh).value); $("#iu", sh).textContent = p && p.ud === "kg" ? "Gramos" : p && p.ud === "l" ? "Mililitros" : "Unidades"; }; $("#ip", sh).onchange = lab; lab();
+    $("#i-ok", sh).onclick = () => { const v = [$("#ip", sh).value, parseFloat($("#iq", sh).value.replace(",", ".")) || 0, parseFloat($("#im", sh).value.replace(",", ".")) || 0]; if (i >= 0) r.ingredientes[i] = v; else r.ingredientes.push(v); save(); closeSheet(); render(); };
+    const d = $("#i-del", sh); if (d) d.onclick = () => { r.ingredientes.splice(i, 1); save(); closeSheet(); render(); };
+  });
+}
+function recetaNueva() {
+  const platos = CARTA.flatMap((c) => c.platos.map((p) => [p[0], p[2]])).filter(([n]) => !S.recetas.some((r) => r.plato === n));
+  sheet(`<h2>Nuevo escandallo</h2><div class="stack"><label class="field"><span>Plato de la carta</span><select class="input" id="rn">${platos.map(([n, p]) => `<option value="${esc(n)}" data-p="${p}">${esc(n)} · ${eur0(p)}</option>`).join("")}</select></label><button class="btn block" id="rn-ok">${I("plus")} Crear</button></div>`, (sh) => {
+    $("#rn-ok", sh).onclick = () => { const o = $("#rn", sh).selectedOptions[0]; const r = { id: uid(), plato: o.value, precio: +o.dataset.p, ingredientes: [] }; S.recetas.push(r); save(); closeSheet(); go("#/d/costes?r=" + r.id); };
+  });
+}
+
+/* ===========================================================
+   ACCIONES COMUNES, INSTALACIÓN Y ROUTER
+   =========================================================== */
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const a = b.dataset.act;
+  if (a === "reset") { if (b.dataset.sure) { const u = localStorage.getItem(UKEY); S = SEED(); save(); localStorage.setItem(UKEY, u); toast("Datos de ejemplo restaurados"); render(); } else { b.dataset.sure = 1; b.textContent = "¿Seguro? Pulsa otra vez"; } }
+  else if (a === "logout") { localStorage.removeItem(UKEY); go("#/"); }
+  else if (a === "nueva-reserva") reservaSheet(null);
+  else if (a === "compra-add") compraSheet();
+  else if (a === "albaran") albaranSheet();
+  else if (a === "menu-edit") menuSheet();
+  else if (a === "vacaciones") ausenciaSheet("vacaciones");
+  else if (a === "justificante") ausenciaSheet("medica");
+  else if (a === "csv") descargarCSV();
+  else if (a === "receta-nueva") recetaNueva();
+  else if (a === "leidos") { S.avisos.forEach((x) => (x.leido = true)); save(); render(); }
+  else if (a === "share-menu" || a === "share-grupo") {
+    const m = S.menuDia; const url = location.origin + location.pathname;
+    const t = a === "share-menu" ? `Menú del día en Sirocco (${eur(m.precio)}):\n${m.primeros.concat(m.segundos).map((x) => "• " + x).join("\n")}\n¿Vamos? ${url}#/menu` : `¿Qué os parece Sirocco para la comida o cena del grupo? Mirad la carta y reservad aquí: ${url}`;
+    if (navigator.share) navigator.share({ title: "Sirocco", text: t }).catch(() => {}); else window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
+  }
+});
+
+let deferredPrompt = null;
+const standalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); deferredPrompt = e; installCard(); });
+window.addEventListener("appinstalled", () => { deferredPrompt = null; toast("App instalada. Búscala en tu pantalla de inicio"); installCard(); });
+function installCard() {
+  const box = $("#install"); if (!box) return;
+  if (standalone()) return (box.innerHTML = "");
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  if (deferredPrompt) box.innerHTML = `<div class="card row mt" style="gap:14px"><img src="img/icon-192.png" alt="" style="width:48px;height:48px;border-radius:12px"><div class="grow" style="flex:1"><b>Instala la app de Sirocco</b><div class="tiny muted">Reserva y mira el menú en un toque</div></div><button class="btn small" id="inst">Instalar</button></div>`;
+  else if (ios) box.innerHTML = `<div class="note mt">${I("share")}<div><b>Tenla en tu iPhone:</b> pulsa <b>Compartir</b> en Safari y luego <b>«Añadir a pantalla de inicio»</b>.</div></div>`;
+  else box.innerHTML = "";
+  const b = $("#inst"); if (b) b.onclick = async () => { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; installCard(); };
+}
+
+function go(h) { if (location.hash === h) render(); else location.hash = h; }
+function render() {
+  closeSheet(); clearInterval(clockT);
+  const [path, qs] = (location.hash.slice(1) || "/").split("?"); const q = new URLSearchParams(qs || "");
+  const u = me();
+  if (path.startsWith("/e") || path.startsWith("/d")) {
+    if (!u) return go("#/acceso");
+    if (path.startsWith("/d") && u.rol !== "dueno") return go("#/e");
+  }
+  if (path === "/d" && u) { /* marcar como vistos al entrar en otra pantalla */ }
+  const routes = {
+    "/": vInicio, "/carta": vCarta, "/menu": vMenu, "/reservar": vReservar, "/info": vInfo, "/acceso": vAcceso,
+    "/e": () => (u.rol === "dueno" ? go("#/d") : vEquipoHoy()), "/e/reservas": vReservasEquipo, "/e/compra": vCompra, "/e/yo": () => (u.rol === "dueno" ? go("#/d") : vYo()),
+    "/d": vPanel, "/d/personal": () => vPersonal(q), "/d/compras": () => vCompras(q), "/d/costes": () => vCostes(q)
+  };
+  (routes[path] || vInicio)();
+  if (path.startsWith("/d/")) { const ruta = "#" + path + (qs ? "?" + qs : ""); let ch = false; S.avisos.forEach((a) => { if (!a.leido && a.ir && a.ir.split("?")[0] === "#" + path) { a.leido = true; ch = true; } }); if (ch) save(); void ruta; }
+}
+window.addEventListener("hashchange", render);
+window.addEventListener("scroll", () => { const t = $(".top"); if (t) t.classList.toggle("scrolled", window.scrollY > 8); }, { passive: true });
+
+load(); render();
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+})();
