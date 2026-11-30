@@ -7,7 +7,7 @@
     ],
     "headers": [
       {
-        "source": "sw.js",
+        "source": "/sw.js",
         "headers": [
           {
             "key": "Cache-Control",
@@ -16,7 +16,7 @@
         ]
       },
       {
-        "source": "index.html",
+        "source": "/",
         "headers": [
           {
             "key": "Cache-Control",
@@ -25,7 +25,25 @@
         ]
       },
       {
-        "source": "panel.html",
+        "source": "/panel",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "**/*.html",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      },
+      {
+        "source": "**/*.@(js|css)",
         "headers": [
           {
             "key": "Cache-Control",
