@@ -1,5 +1,17 @@
 {
   "projects": {
     "default": "sirocco-torrevieja"
+  },
+  "targets": {
+    "sirocco-torrevieja": {
+      "hosting": {
+        "sirocco": [
+          "sirocco-torrevieja"
+        ],
+        "demo": [
+          "demo-app-restaurante"
+        ]
+      }
+    }
   }
 }

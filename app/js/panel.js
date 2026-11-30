@@ -57,6 +57,7 @@ const P = {
   insta: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/>', truck: '<path d="M2.5 6h11v10h-11zM13.5 9h4.5l3 3.5V16h-7.5"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   mobile: '<rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/>'
 };
+const logoHTML = (k) => (k === "light" ? R.logoLight : R.logoDark) ? `<img src="${k === "light" ? R.logoLight : R.logoDark}" alt="${esc(R.nombre)}">` : `<div class="wordmark ${k}"><span>${esc(R.nombre)}</span><small>${esc(R.lema)}</small></div>`;
 const I = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ""}</svg>`;
 
 let toastT;
@@ -96,7 +97,7 @@ let PIN = "";
 function vLogin() {
   PIN = "";
   root.innerHTML = `<div class="login"><div class="ph"></div><div class="box">
-    <img src="img/logo-light.png" alt="Sirocco">
+    <div class="login-logo">${logoHTML("light")}</div>
     <div class="eyebrow" style="color:rgba(255,255,255,.6)">Panel del restaurante</div>
     <h1 style="font-size:40px;margin:8px 0 6px">Hola</h1>
     <p style="color:rgba(255,255,255,.65);margin:0 0 22px">Escribe el PIN del dueño con el teclado o pulsando los números.</p>
@@ -118,7 +119,7 @@ const NAV = [["resumen", "home", "Mi negocio"], ["reservas", "cal", "Reservas"],
 function shell(sec, title, body, actions = "") {
   const cnt = { reservas: pendientes().length, personal: solicitudes().length, compras: cuadre(mesActivo()).filter((c) => c.estado === "mal").length };
   root.innerHTML = `<div class="shell"><aside class="side">
-    <img class="logo" src="img/logo-light.png" alt="Sirocco">
+    <div class="logo">${logoHTML("light")}</div>
     <nav aria-label="Secciones">${NAV.map(([k, ic, t]) => `<a href="#${k}" class="${k === sec ? "on" : ""}">${I(ic)}${t}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</a>`).join("")}
       <div class="sec">Conexiones</div><a href="#conexiones" class="${sec === "conexiones" ? "on" : ""}">${I("plug")}Programas del restaurante</a>
       <a href="./" target="_blank" rel="noopener">${I("mobile")}Abrir app del móvil</a></nav>
@@ -174,20 +175,13 @@ function vResumen() {
 
 /* ---------- Marketing (ClickNoise) ---------- */
 // Datos de ejemplo: seguidores y publicaciones son los reales de Instagram (30/11/2026); el resto se llenará con ClickNoise (Metricool)
-const MKT = {
-  seguidores: 2795, publicaciones: 1276, crecimiento: 2.4,
-  alcance: [14200, 15800, 13900, 17400, 19100, 18300, 21600], alcanceMes: 21600, alcanceAntes: 18300,
-  interacciones: 1840, interAntes: 1530, visitasWeb: 3120, visitasAntes: 2870, clicsReservar: 214, clicsAntes: 176,
-  top: [["img/paella.jpg", "Paella de marisco", 9800, 412], ["img/pulpo.jpg", "Pulpo a la brasa", 7600, 355], ["img/burrata.jpg", "Burrata", 5400, 238]],
-  proximas: [["Mañana", "Reel · Menú de grupo Navidad"], ["Jueves", "Historia · Menú del día"], ["Sábado", "Post · Terraza al sol"]],
-  cita: "Sesión de fotos de platos de Navidad"
-};
+const MKT = R.marketing;
 const varPct = (a, b) => { const v = (a - b) / b * 100; return `<span style="color:${v >= 0 ? "var(--olive)" : "var(--red)"};font-weight:600">${v >= 0 ? "▲" : "▼"} ${Math.abs(v).toFixed(0)} %</span>`; };
 const miles = (n) => n.toLocaleString("es-ES");
 function marketing() {
   const m = MKT, mx = Math.max(...m.alcance);
   const mesesN = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setMonth(d.getMonth() - 6 + i); return MESES[d.getMonth()].slice(0, 3); });
-  return `<div class="between mt-l" style="margin-bottom:14px"><div class="row"><h2 style="font-size:30px">Marketing</h2><span class="badge grey">Con ClickNoise</span></div><span class="tiny muted">Datos de ejemplo hasta conectar las estadísticas de ClickNoise</span></div>
+  return `<div class="between mt-l" style="margin-bottom:14px"><div class="row"><h2 style="font-size:30px">Marketing</h2><span class="badge grey">Con ${esc(R.agencia)}</span></div><span class="tiny muted">Datos de ejemplo hasta conectar las estadísticas de ${esc(R.agencia)}</span></div>
   <div class="g g4">
     <div class="card kpi"><span class="ic">${I("insta")}</span><small>Seguidores en Instagram</small><b class="num">${miles(m.seguidores)}</b><div class="sub">${varPct(100 + m.crecimiento, 100)} este mes · ${miles(m.publicaciones)} publicaciones</div></div>
     <div class="card kpi"><span class="ic">${I("chart")}</span><small>Alcance este mes</small><b class="num">${miles(m.alcanceMes)}</b><div class="sub">${varPct(m.alcanceMes, m.alcanceAntes)} vs mes anterior</div></div>
@@ -198,7 +192,7 @@ function marketing() {
     <div class="card"><div class="card-h"><h2>Alcance · 7 meses</h2></div><div class="vbars">${m.alcance.map((v, i) => `<div class="vb ${i === 6 ? "today" : ""}"><b class="num" style="font-size:11px">${(v / 1000).toFixed(1).replace(".", ",")}k</b><i style="height:${(v / mx) * 120}px"></i><span>${mesesN[i]}</span></div>`).join("")}</div></div>
     <div class="card"><div class="card-h"><h2>Lo que mejor funciona</h2></div><div class="list">${m.top.map(([img, t, al, int]) => `<div class="it"><img src="${img}" alt="" style="width:48px;height:48px;border-radius:10px;object-fit:cover"><div style="flex:1"><b>${t}</b><div class="tiny muted">${miles(al)} de alcance · ${int} interacciones</div></div></div>`).join("")}</div></div>
     <div class="card"><div class="card-h"><h2>Próximamente</h2></div><div class="list">${m.proximas.map(([d, t]) => `<div class="it"><span class="badge">${d}</span><div style="flex:1">${t}</div></div>`).join("")}</div>
-      <div class="note mt">${I("cal")}<div><b>Próxima cita con ClickNoise</b><br>${m.cita} · <span class="muted">fecha por confirmar</span></div></div>
+      <div class="note mt">${I("cal")}<div><b>Próxima cita con ${esc(R.agencia)}</b><br>${m.cita} · <span class="muted">fecha por confirmar</span></div></div>
       <div class="between mt small"><span class="muted">Visitas a la web este mes</span><b class="num">${miles(m.visitasWeb)} ${varPct(m.visitasWeb, m.visitasAntes)}</b></div></div>
   </div>`;
 }
@@ -279,7 +273,7 @@ function vReservas() {
 function waCliente(r, txt) { const n = (r.tel || "").replace(/\D/g, ""); if (n.length >= 9) window.open(`https://wa.me/${n.length === 9 ? "34" + n : n}?text=${encodeURIComponent(txt)}`, "_blank"); }
 function confirmar(r, si) {
   r.estado = si ? "confirmada" : "rechazada"; r.confirmadaPor = "Dueño"; save();
-  waCliente(r, si ? `Hola ${r.nombre}, te confirmamos tu reserva en Sirocco para el ${fechaLarga(r.fecha)} a las ${r.hora}, ${r.pax} ${r.pax === 1 ? "persona" : "personas"} (${r.zona === "terraza" ? "terraza" : "salón"}). ¡Te esperamos! Si no puedes venir, avísanos por aquí.` : `Hola ${r.nombre}, lo sentimos: el ${fechaLarga(r.fecha)} a las ${r.hora} no tenemos mesa disponible. Si quieres, dinos otra hora u otro día y te buscamos sitio.`);
+  waCliente(r, si ? `Hola ${r.nombre}, te confirmamos tu reserva en ${R.nombre} para el ${fechaLarga(r.fecha)} a las ${r.hora}, ${r.pax} ${r.pax === 1 ? "persona" : "personas"} (${r.zona === "terraza" ? "terraza" : "salón"}). ¡Te esperamos! Si no puedes venir, avísanos por aquí.` : `Hola ${r.nombre}, lo sentimos: el ${fechaLarga(r.fecha)} a las ${r.hora} no tenemos mesa disponible. Si quieres, dinos otra hora u otro día y te buscamos sitio.`);
   toast(si ? "Reserva confirmada" : "Reserva marcada como no disponible"); closeModal(); render();
 }
 function resModal(r, fecha, horaIni) {
@@ -480,7 +474,7 @@ function vMenu() {
     <button class="btn olive mt" id="mok">${I("check")} Publicar menú de hoy</button>
     <p class="tiny muted">Se publica en la app de clientes. Cuando conectemos la app al servidor, también les llegará como notificación al móvil.</p></div>
     <div class="card" style="background:var(--teal) url(img/azulejo.jpg) center/cover;padding:40px"><div style="background:#F4EFE4;border-radius:16px;padding:28px;text-align:center;border:3px solid #0B4246">
-      <img src="img/logo-dark.png" alt="" style="width:140px;margin:0 auto 10px;display:block"><div class="eyebrow" style="color:var(--sand)">${fechaLarga(m.fecha)}</div>
+      <div style="width:140px;margin:0 auto 10px">${logoHTML("dark")}</div><div class="eyebrow" style="color:var(--sand)">${fechaLarga(m.fecha)}</div>
       ${[["Primeros", m.primeros], ["Segundos", m.segundos], ["Postres", m.postres]].map(([t, a]) => a.length ? `<div style="margin-top:12px"><div class="eyebrow" style="font-size:12px;color:var(--sand)">${t}</div>${a.map((x) => `<div style="font-family:var(--serif);font-size:19px">${esc(x)}</div>`).join("")}</div>` : "").join("")}
       <div style="font-family:var(--serif);font-size:30px;font-weight:600;color:var(--teal);margin-top:14px">${eur(m.precio)}</div><div class="tiny muted">${esc(m.incluye)}</div></div><p class="tiny" style="color:rgba(255,255,255,.8);text-align:center;margin:12px 0 0">Así lo ven los clientes en la app</p></div></div>`);
   const ls = (id) => $(id).value.split("\n").map((x) => x.trim()).filter(Boolean);
@@ -490,7 +484,7 @@ function vMenu() {
 /* ---------- Conexiones ---------- */
 function vConexiones() {
   const items = [["cash", "Caja / TPV", "Ventas del día, tickets y platos más vendidos dentro del panel."], ["file", "Facturación y contabilidad", "Que las facturas de proveedores y gastos lleguen solas (por ejemplo Holded o la gestoría)."], ["cal", "Reservas externas", "Juntar en una sola agenda las reservas de TheFork, Google o la web."], ["truck", "Pedidos a domicilio", "Pedidos de Glovo, Just Eat o Uber Eats en el panel."], ["users", "Nóminas y gestoría", "Enviar a la gestoría las horas del mes ya calculadas."], ["star", "Reseñas de Google", "Ver y contestar reseñas desde el panel."], ["insta", "Instagram", "Publicar el menú del día en historias a la vez que en la app."], ["bank", "Banco", "Ver los pagos a proveedores y cuadrarlos con las facturas."]];
-  shell("conexiones", "Programas del restaurante", `<div class="note" style="margin-bottom:18px">${I("plug")}<div>Aquí se conectarán los programas que ya usa el restaurante para tenerlo todo en un solo sitio. <b>Pendiente de saber qué programas usa Sirocco</b>: cada conexión se activa cuando lo confirmemos.</div></div>
+  shell("conexiones", "Programas del restaurante", `<div class="note" style="margin-bottom:18px">${I("plug")}<div>Aquí se conectarán los programas que ya usa el restaurante para tenerlo todo en un solo sitio. <b>Pendiente de saber qué programas usa ${esc(R.nombre)}</b>: cada conexión se activa cuando lo confirmemos.</div></div>
     <div class="g g4">${items.map(([ic, t, d]) => `<div class="card integ"><div class="logo-b">${I(ic)}</div><b style="font-size:15px">${t}</b><div class="small muted" style="flex:1">${d}</div><span class="badge grey" style="align-self:flex-start">Por conectar</span></div>`).join("")}</div>`);
 }
 

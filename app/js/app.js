@@ -80,6 +80,7 @@ const P = {
   sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
   chef: '<path d="M7 14.5V20h10v-5.5"/><path d="M7 14.5A4 4 0 0 1 6.5 6.6 5 5 0 0 1 16 5a4 4 0 0 1 1 9.5z"/><path d="M7 17h10"/>'
 };
+const logoHTML = (k) => (k === "light" ? R.logoLight : R.logoDark) ? `<img src="${k === "light" ? R.logoLight : R.logoDark}" alt="${esc(R.nombre)} · ${esc(R.lema)}">` : `<div class="wordmark ${k}"><span>${esc(R.nombre)}</span><small>${esc(R.lema)}</small></div>`;
 const I = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ""}</svg>`;
 
 /* ---------- Avisos en pantalla y hojas ---------- */
@@ -129,13 +130,13 @@ function page(html, kind, active) { app.innerHTML = `<div class="view">${html}</
    =========================================================== */
 function vInicio() {
   const m = S.menuDia;
-  const dest = [["Paella de marisco", "img/paella.jpg", 17.9, "Por persona · mínimo 2"], ["Pata de pulpo a la brasa", "img/pulpo.jpg", 18.9, "Con patata"], ["Burrata", "img/burrata.jpg", 12.9, "Cherry y pesto de albahaca"], ["Calamar de la bahía", "img/calamar.jpg", 17.9, "A la plancha"]];
+  const dest = R.destacados;
   page(`
-  <section class="hero" style="background-image:url(img/terraza.jpg)">
-    <div class="hero-top"><span class="pill">${I("pin").replace("<svg", '<svg width="14" height="14"')} Torrevieja</span><a class="icon-btn ghost" style="color:#fff" href="https://instagram.com/${R.instagram}" target="_blank" rel="noopener" aria-label="Instagram">${I("insta")}</a></div>
+  <section class="hero" style="background-image:url(${R.hero})">
+    <div class="hero-top"><span class="pill">${I("pin").replace("<svg", '<svg width="14" height="14"')} ${esc(R.localidad)}</span>${R.instagram ? `<a class="icon-btn ghost" style="color:#fff" href="https://instagram.com/${R.instagram}" target="_blank" rel="noopener" aria-label="Instagram">${I("insta")}</a>` : ""}</div>
     <div class="hero-body">
-      <img class="hero-logo" src="img/logo-light.png" alt="Sirocco · Gastronomía mediterránea">
-      <p>Av. de los Marineros 1 · Torrevieja</p>
+      <div class="hero-logo">${logoHTML("light")}</div>
+      <p>${esc(R.calle)} · ${esc(R.localidad)}</p>
       <div class="grid2"><a class="btn light" href="#/reservar">${I("cal")} Reservar</a><a class="btn outline on-dark" href="#/carta">${I("book")} La carta</a></div>
     </div>
   </section>
@@ -161,14 +162,14 @@ function vInicio() {
 
     <div class="sec-title"><h2>Menús de grupo</h2></div>
     <div class="card tight">
-      <div style="background:url(img/azulejo.jpg) center/cover;height:120px;display:flex;align-items:center;justify-content:center"><span style="background:#F4EFE4;border:3px solid #0B4246;border-radius:12px;padding:10px 18px;font-family:var(--label);letter-spacing:.18em;font-size:17px;color:var(--teal)">CENAS DE EMPRESA · NAVIDAD</span></div>
+      <div style="background:url(img/azulejo.jpg) center/cover;height:120px;display:flex;align-items:center;justify-content:center"><span style="background:#F4EFE4;border:3px solid #0B4246;border-radius:12px;padding:10px 18px;font-family:var(--label);letter-spacing:.18em;font-size:17px;color:var(--teal)">${esc(R.grupos)}</span></div>
       <div style="padding:16px">
         <p class="small muted" style="margin:0 0 12px">Comidas y cenas para grupos. Pregúntanos por los menús y las fechas libres.</p>
         <div class="grid2"><a class="btn small outline" href="tel:+34${R.telefonos[0].replace(/ /g, "")}">${I("phone")} Pedir info</a><button class="btn small" data-act="share-grupo">${I("share")} Compartir</button></div>
       </div>
     </div>
 
-    <div class="foot"><img src="img/logo-dark.png" alt=""><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a></div>
+    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a></div>
   </div>`, "cliente", "#/");
   installCard();
 }
@@ -193,7 +194,7 @@ function vMenu() {
   const block = (t, arr) => arr.length ? `<div class="course"><div class="eyebrow">${t}</div>${arr.map((x) => `<div>${esc(x)}</div>`).join("")}</div>` : "";
   page(`${top("Menú del día", fechaLarga(m.fecha), { back: "#/" })}
   <div class="wrap"><div class="menu-dia" style="padding:6px 0"><div class="plate" style="padding:26px 20px">
-    <img src="img/logo-dark.png" alt="Sirocco" style="width:130px;margin:0 auto 6px">
+    <div style="width:130px;margin:0 auto 6px">${logoHTML("dark")}</div>
     ${block("Primeros", m.primeros)}${block("Segundos", m.segundos)}${block("Postres", m.postres)}
     <div class="divider" style="margin:18px 30px"></div>
     <div class="price" style="font-size:32px;color:var(--teal)">${eur(m.precio)}</div>
@@ -230,7 +231,7 @@ function vReservar() {
   const hs = slots(RS.turno, RS.fecha);
   if (!hs.includes(RS.hora)) RS.hora = hs[Math.min(hs.length - 1, RS.turno === "comida" ? 4 : 6)] || "";
   const full = zonaCompleta(RS.fecha, RS.zona, RS.turno);
-  page(`${top("Reservar mesa", "Sirocco · Torrevieja")}
+  page(`${top("Reservar mesa", `${R.nombre} · ${R.localidad}`)}
   <div class="wrap stack">
     <div class="field"><span>Día</span><div class="days">${dias.map((d) => { const dd = new Date(d + "T12:00"); const f = zonaCompleta(d, "cualquiera", RS.turno); return `<button class="day ${d === RS.fecha ? "on" : ""} ${f ? "full" : ""}" data-fecha="${d}" ${f ? "disabled" : ""} aria-label="${fechaLarga(d)}"><small>${d === today() ? "Hoy" : DIAS[dd.getDay()]}</small><b>${dd.getDate()}</b><small>${MESES[dd.getMonth()].slice(0, 3)}</small></button>`; }).join("")}</div></div>
     <div class="seg" role="tablist"><button class="${RS.turno === "comida" ? "on" : ""}" data-turno="comida">${I("sun").replace("<svg", '<svg width="16" height="16" style="vertical-align:-3px;margin-right:4px"')}Comida</button><button class="${RS.turno === "cena" ? "on" : ""}" data-turno="cena">Cena</button></div>
@@ -283,13 +284,13 @@ function vReservar() {
 }
 
 function vInfo() {
-  page(`${top("Contacto", "Sirocco · Torrevieja")}
+  page(`${top("Contacto", `${R.nombre} · ${R.localidad}`)}
   <div class="wrap stack">
-    <div class="card tight"><div style="height:170px;background:url(img/terraza.jpg) center 40%/cover"></div>
-      <div style="padding:16px"><h3>Av. de los Marineros 1</h3><p class="muted small" style="margin:4px 0 14px">03182 Torrevieja · Alicante</p><a class="btn block" href="${R.mapa}" target="_blank" rel="noopener">${I("pin")} Cómo llegar</a></div></div>
+    <div class="card tight"><div style="height:170px;background:url(${R.hero}) center 40%/cover"></div>
+      <div style="padding:16px"><h3>${esc(R.calle)}</h3><p class="muted small" style="margin:4px 0 14px">${esc(R.cp)} ${esc(R.localidad)} · ${esc(R.provincia)}</p><a class="btn block" href="${R.mapa}" target="_blank" rel="noopener">${I("pin")} Cómo llegar</a></div></div>
     <div class="list">
       ${R.telefonos.map((t) => `<a class="li" href="tel:+34${t.replace(/ /g, "")}"><span class="ic" style="color:var(--teal)">${I("phone")}</span><div class="grow"><div class="t num">${t}</div><div class="s">Reservas y pedidos</div></div>${I("chev", "chev")}</a>`).join("")}
-      <a class="li" href="https://instagram.com/${R.instagram}" target="_blank" rel="noopener"><span style="color:var(--teal)">${I("insta")}</span><div class="grow"><div class="t">@${R.instagram}</div><div class="s">Síguenos en Instagram</div></div>${I("chev", "chev")}</a>
+      ${R.instagram ? `<a class="li" href="https://instagram.com/${R.instagram}" target="_blank" rel="noopener"><span style="color:var(--teal)">${I("insta")}</span><div class="grow"><div class="t">@${R.instagram}</div><div class="s">Síguenos en Instagram</div></div>${I("chev", "chev")}</a>` : ""}
     </div>
     <div class="card"><div class="eyebrow">Para llevar</div><h3 style="margin-top:4px">${R.paraLlevar}</h3><p class="small muted" style="margin:6px 0 0">Llama y pásalo a recoger. Toda la carta disponible.</p></div>
     <div class="card"><div class="eyebrow">Alérgenos</div><p class="small" style="margin:8px 0 10px">Trabajamos con estos 14 alérgenos. Pregunta a nuestro equipo por cualquier plato.</p><div class="chips">${ALERGENOS.map((a) => `<span class="pill">${a}</span>`).join("")}</div></div>
@@ -305,7 +306,7 @@ function vAcceso() {
   if (me()) return go(me().rol === "dueno" ? "#/d" : "#/e");
   app.innerHTML = `<div class="login">
     <a href="#/" class="icon-btn ghost" style="color:#fff" aria-label="Volver">${I("back")}</a>
-    <img class="logo" src="img/logo-light.png" alt="Sirocco">
+    <div class="logo">${logoHTML("light")}</div>
     <p style="text-align:center;font-family:var(--label);letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.6);margin:0 0 20px">Equipo</p>
     <div class="who" role="radiogroup">${S.usuarios.map((u) => `<button class="${LG.uid === u.id ? "on" : ""}" data-u="${u.id}"><i>${ini(u.nombre)}</i>${esc(u.nombre)}</button>`).join("")}</div>
     <div class="pin-dots" id="dots">${[0, 1, 2, 3].map((i) => `<i class="${LG.pin.length > i ? "on" : ""}"></i>`).join("")}</div>
@@ -440,7 +441,7 @@ function reservaSheet(r) {
       save(); closeSheet(); RF = o.fecha; toast("Reserva guardada"); render();
     };
     const waCliente = (txt) => { const n = (r.tel || "").replace(/\D/g, ""); if (n.length >= 9) window.open(`https://wa.me/${n.length === 9 ? "34" + n : n}?text=${encodeURIComponent(txt)}`, "_blank"); };
-    const conf = $("#s-conf", sh); if (conf) conf.onclick = () => { r.estado = "confirmada"; r.confirmadaPor = me().nombre; save(); closeSheet(); toast("Reserva confirmada"); waCliente(`Hola ${r.nombre}, te confirmamos tu reserva en Sirocco para el ${fechaLarga(r.fecha)} a las ${r.hora}, ${r.pax} ${r.pax === 1 ? "persona" : "personas"} (${r.zona === "terraza" ? "terraza" : "salón"}). ¡Te esperamos! Si no puedes venir, avísanos por aquí.`); render(); };
+    const conf = $("#s-conf", sh); if (conf) conf.onclick = () => { r.estado = "confirmada"; r.confirmadaPor = me().nombre; save(); closeSheet(); toast("Reserva confirmada"); waCliente(`Hola ${r.nombre}, te confirmamos tu reserva en ${R.nombre} para el ${fechaLarga(r.fecha)} a las ${r.hora}, ${r.pax} ${r.pax === 1 ? "persona" : "personas"} (${r.zona === "terraza" ? "terraza" : "salón"}). ¡Te esperamos! Si no puedes venir, avísanos por aquí.`); render(); };
     const rech = $("#s-rech", sh); if (rech) rech.onclick = () => { r.estado = "rechazada"; save(); closeSheet(); toast("Reserva marcada como no disponible"); waCliente(`Hola ${r.nombre}, lo sentimos: el ${fechaLarga(r.fecha)} a las ${r.hora} no tenemos mesa disponible. Si quieres, dinos otra hora u otro día y te buscamos sitio.`); render(); };
     const del = $("#s-del", sh); if (del) del.onclick = () => { if (del.dataset.sure) { S.reservas = S.reservas.filter((x) => x.id !== r.id); save(); closeSheet(); toast("Reserva anulada"); render(); } else { del.dataset.sure = 1; del.innerHTML = "Pulsa otra vez para anular"; } };
     const mic = $("#mic", sh); if (mic) mic.onclick = () => {
@@ -466,7 +467,7 @@ function vCompra() {
     <p class="tiny muted" style="text-align:center">${pend.length} productos por pedir</p>
   </div>`, me().rol === "dueno" ? "dueno" : "equipo", "#/e/compra");
   $$("[data-c]").forEach((b) => (b.onclick = () => { const c = S.compra.find((x) => x.id === b.dataset.c); c.hecho = !c.hecho; save(); vCompra(); }));
-  $$("[data-wa]").forEach((b) => (b.onclick = () => { const p = b.dataset.wa; const t = `Hola, pedido de Sirocco para ${p}:\n` + S.compra.filter((c) => c.proveedor === p && !c.hecho).map((c) => `• ${c.producto} — ${c.cantidad}`).join("\n") + "\nGracias."; window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank"); }));
+  $$("[data-wa]").forEach((b) => (b.onclick = () => { const p = b.dataset.wa; const t = `Hola, pedido de ${R.nombre} para ${p}:\n` + S.compra.filter((c) => c.proveedor === p && !c.hecho).map((c) => `• ${c.producto} — ${c.cantidad}`).join("\n") + "\nGracias."; window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank"); }));
   $("#clean").onclick = () => { S.compra = S.compra.filter((c) => !c.hecho); save(); vCompra(); };
 }
 function compraSheet() {
@@ -813,8 +814,8 @@ document.addEventListener("click", (e) => {
   else if (a === "leidos") { S.avisos.forEach((x) => (x.leido = true)); save(); render(); }
   else if (a === "share-menu" || a === "share-grupo") {
     const m = S.menuDia; const url = location.origin + location.pathname;
-    const t = a === "share-menu" ? `Menú del día en Sirocco (${eur(m.precio)}):\n${m.primeros.concat(m.segundos).map((x) => "• " + x).join("\n")}\n¿Vamos? ${url}#/menu` : `¿Qué os parece Sirocco para la comida o cena del grupo? Mirad la carta y reservad aquí: ${url}`;
-    if (navigator.share) navigator.share({ title: "Sirocco", text: t }).catch(() => {}); else window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
+    const t = a === "share-menu" ? `Menú del día en ${R.nombre} (${eur(m.precio)}):\n${m.primeros.concat(m.segundos).map((x) => "• " + x).join("\n")}\n¿Vamos? ${url}#/menu` : `¿Qué os parece ${R.nombre} para la comida o cena del grupo? Mirad la carta y reservad aquí: ${url}`;
+    if (navigator.share) navigator.share({ title: R.nombre, text: t }).catch(() => {}); else window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
   }
 });
 
@@ -826,7 +827,7 @@ function installCard() {
   const box = $("#install"); if (!box) return;
   if (standalone()) return (box.innerHTML = "");
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  if (deferredPrompt) box.innerHTML = `<div class="card row mt" style="gap:14px"><img src="img/icon-192.png" alt="" style="width:48px;height:48px;border-radius:12px"><div class="grow" style="flex:1"><b>Instala la app de Sirocco</b><div class="tiny muted">Reserva y mira el menú en un toque</div></div><button class="btn small" id="inst">Instalar</button></div>`;
+  if (deferredPrompt) box.innerHTML = `<div class="card row mt" style="gap:14px"><img src="img/icon-192.png" alt="" style="width:48px;height:48px;border-radius:12px"><div class="grow" style="flex:1"><b>Instala la app de ${esc(R.nombre)}</b><div class="tiny muted">Reserva y mira el menú en un toque</div></div><button class="btn small" id="inst">Instalar</button></div>`;
   else if (ios) box.innerHTML = `<div class="note mt">${I("share")}<div><b>Tenla en tu iPhone:</b> pulsa <b>Compartir</b> en Safari y luego <b>«Añadir a pantalla de inicio»</b>.</div></div>`;
   else box.innerHTML = "";
   const b = $("#inst"); if (b) b.onclick = async () => { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; installCard(); };
