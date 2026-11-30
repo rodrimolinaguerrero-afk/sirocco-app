@@ -94,10 +94,16 @@ function trabajado(list, hasta = Date.now()) { let t = 0, i = null; list.forEach
 const finDia = (f) => (f === today() ? Date.now() : new Date(f + "T23:59").getTime());
 const TIPO = { entrada: "Entrada", pausa: "Pausa", vuelta: "Vuelta", salida: "Salida" };
 const totAlb = (a) => a.lineas.reduce((s, l) => s + l[1] * l[3], 0);
-function mesActivo() { const ms = S.albaranes.map((a) => a.fecha.slice(0, 7)).sort(); return ms.slice(-1)[0] || today().slice(0, 7); }
+let FMES = null; // mes que se mira en Facturas
+function mesActivo() { if (FMES) return FMES; const ms = S.albaranes.map((a) => a.fecha.slice(0, 7)).sort(); return ms.slice(-1)[0] || today().slice(0, 7); }
+const facturasReales = () => S.facturas.filter((f) => f.tipo !== "gasto");
+const gastosMano = ([a, b]) => S.facturas.filter((f) => f.tipo === "gasto" && f.fecha >= a && f.fecha <= b);
+const normN = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^0+/, "");
+const leerArchivo = (f) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+const reducirImg = (d, max = 2000, q = 0.85) => new Promise((res) => { const im = new Image(); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement("canvas"); c.width = im.width * k; c.height = im.height * k; c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL("image/jpeg", q)); }; im.src = d; });
 function cuadre(mes) {
-  const provs = [...new Set(S.albaranes.filter((a) => a.fecha.startsWith(mes)).map((a) => a.proveedor).concat(S.facturas.filter((f) => f.mes === mes).map((f) => f.proveedor)))];
-  return provs.map((p) => { const al = S.albaranes.filter((a) => a.proveedor === p && a.fecha.startsWith(mes)); const sum = al.reduce((s, a) => s + totAlb(a), 0); const f = S.facturas.find((x) => x.proveedor === p && x.mes === mes); const dif = f ? f.importe - sum : null; return { p, al, sum, f, dif, estado: !f ? "falta" : Math.abs(dif) < 0.05 ? "ok" : "mal" }; })
+  const provs = [...new Set(S.albaranes.filter((a) => a.fecha.startsWith(mes)).map((a) => a.proveedor).concat(facturasReales().filter((f) => f.mes === mes).map((f) => f.proveedor)))];
+  return provs.map((p) => { const al = S.albaranes.filter((a) => a.proveedor === p && a.fecha.startsWith(mes)); const sum = al.reduce((s, a) => s + totAlb(a), 0); const fl = facturasReales().filter((x) => x.proveedor === p && x.mes === mes); const f = fl.length ? { importe: fl.reduce((s, x) => s + x.importe, 0), lista: fl } : null; const dif = f ? f.importe - sum : null; return { p, al, sum, f, dif, estado: !f ? "falta" : Math.abs(dif) < 0.05 ? "ok" : "mal" }; })
     .sort((a, b) => ({ mal: 0, falta: 1, ok: 2 }[a.estado] - { mal: 0, falta: 1, ok: 2 }[b.estado]) || b.sum - a.sum);
 }
 function productos() { const m = {}; S.albaranes.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((a) => a.lineas.forEach(([n, q, u, p]) => { const k = n.toLowerCase(); const prev = m[k]; m[k] = { nombre: n, ud: u, precio: p, prov: a.proveedor, fecha: a.fecha, antes: prev ? prev.precio : null, compras: (prev ? prev.compras : 0) + q * p }; })); return Object.values(m).sort((a, b) => a.nombre.localeCompare(b.nombre)); }
@@ -469,12 +475,14 @@ function vCompras(q) {
   if (t === "gastos") body = gastos();
   else if (t === "facturas") {
     const maxS = Math.max(...cs.map((c) => c.sum), 1);
-    body = `<div class="g g12 mt"><div class="card"><div class="eyebrow">Gasto · ${MESES[+mes.slice(5) - 1]} ${mes.slice(0, 4)}</div><div class="num" style="font-family:var(--serif);font-size:44px;font-weight:600;margin:6px 0 18px">${eur(total)}</div>
+    const mm = (n) => { const d = new Date(mes + "-15T12:00"); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 7); };
+    body = `<div class="between mt" style="flex-wrap:wrap"><div class="row"><button class="btn sm outline" data-fm="${mm(-1)}" aria-label="Mes anterior">${I("back")}</button><b style="font-size:16px;min-width:160px;text-align:center">${MESES[+mes.slice(5) - 1]} ${mes.slice(0, 4)}</b><button class="btn sm outline" data-fm="${mm(1)}" aria-label="Mes siguiente">${I("next")}</button></div><button class="btn" data-fnew="">${I("plus")} Subir factura</button></div>
+    <div class="g g12 mt"><div class="card"><div class="eyebrow">Albaranes · ${MESES[+mes.slice(5) - 1]} ${mes.slice(0, 4)}</div><div class="num" style="font-family:var(--serif);font-size:44px;font-weight:600;margin:6px 0 18px">${eur(total)}</div>
       <div class="bars">${cs.map((c) => `<div class="barrow"><span>${esc(c.p)}</span><div class="bar"><i style="width:${(c.sum / maxS) * 100}%"></i></div><b class="num" style="text-align:right">${eur(c.sum)}</b></div>`).join("")}</div></div>
       <div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>Facturas contra albaranes</h2></div>
-      <table class="tbl"><thead><tr><th>Proveedor</th><th class="r">Albaranes</th><th class="r">Suma albaranes</th><th class="r">Factura</th><th class="r">Diferencia</th><th>Estado</th></tr></thead><tbody>
+      <table class="tbl"><thead><tr><th>Proveedor</th><th class="r">Albaranes</th><th class="r">Suma albaranes</th><th class="r">Factura (sin IVA)</th><th class="r">Diferencia</th><th>Estado</th></tr></thead><tbody>
       ${cs.map((c) => `<tr class="click" data-pv="${esc(c.p)}"><td><b>${esc(c.p)}</b></td><td class="r">${c.al.length}</td><td class="r num">${eur(c.sum)}</td><td class="r num">${c.f ? eur(c.f.importe) : "—"}</td><td class="r num" style="color:${c.estado === "mal" ? "var(--red)" : c.estado === "ok" ? "var(--olive)" : "inherit"};font-weight:600">${c.dif === null ? "—" : (c.dif > 0 ? "+" : "") + eur(c.dif)}</td><td>${c.estado === "ok" ? '<span class="badge ok">Cuadra</span>' : c.estado === "mal" ? '<span class="badge bad">No cuadra</span>' : '<span class="badge warn">Falta factura</span>'}</td></tr>`).join("")}
-      </tbody></table><p class="tiny muted" style="padding:0 20px 16px">Pulsa un proveedor para meter el importe de su factura o ver sus albaranes.</p></div></div>`;
+      </tbody></table><p class="tiny muted" style="padding:0 20px 16px">Se compara la base de la factura (sin IVA) con la suma de los albaranes de ese mes. Pulsa un proveedor para ver albarán por albarán.</p></div></div>`;
   } else if (t === "albaranes") {
     const al = S.albaranes.slice().sort((a, b) => b.fecha.localeCompare(a.fecha));
     body = `<div class="card pad0 mt"><table class="tbl"><thead><tr><th>Fecha</th><th>Proveedor</th><th>Productos</th><th>Subido por</th><th class="r">Total</th></tr></thead><tbody>${al.map((a) => `<tr class="click" data-al="${a.id}"><td>${fechaCorta(a.fecha)}</td><td><b>${esc(a.proveedor)}</b></td><td class="small muted">${a.lineas.map((l) => esc(l[0])).join(", ") || (a.foto ? "Solo foto" : "—")}</td><td>${esc(a.por)}</td><td class="r num"><b>${eur(totAlb(a))}</b></td></tr>`).join("")}</tbody></table></div>`;
@@ -491,19 +499,82 @@ function vCompras(q) {
   $$("[data-gp]").forEach((b) => (b.onclick = () => { GP.ref = b.dataset.gp; render(); }));
   $$("[data-t]").forEach((b) => (b.onclick = () => (location.hash = "#compras?t=" + b.dataset.t)));
   $$("[data-pv]").forEach((tr) => (tr.onclick = () => facturaModal(tr.dataset.pv, mes)));
+  $$("[data-fm]").forEach((b) => (b.onclick = () => { FMES = b.dataset.fm; render(); }));
+  $$("[data-fnew]").forEach((b) => (b.onclick = () => subirFactura(b.dataset.fnew)));
+  $$("[data-gnew]").forEach((b) => (b.onclick = () => gastoModal(null)));
+  $$("[data-gma]").forEach((tr) => (tr.onclick = () => gastoModal(S.facturas.find((x) => x.id === tr.dataset.gma))));
   $$("[data-al]").forEach((tr) => (tr.onclick = () => { const a = S.albaranes.find((x) => x.id === tr.dataset.al); modal(`<div class="between"><h2>${esc(a.proveedor)}</h2><b class="num" style="font-family:var(--serif);font-size:26px">${eur(totAlb(a))}</b></div><p class="muted" style="margin-top:-6px">${fechaLarga(a.fecha)} · subido por ${esc(a.por)}</p>${(a.fotos && a.fotos.length ? a.fotos : a.foto ? [a.foto] : []).map((f, i, arr) => `<img ${fsrc(f)} alt="Foto ${i + 1} de ${arr.length}" style="width:100%;border-radius:12px;margin-bottom:12px">`).join("")}<table class="tbl"><thead><tr><th>Producto</th><th class="r">Cantidad</th><th class="r">Precio</th><th class="r">Total</th></tr></thead><tbody>${a.lineas.map((l) => `<tr><td>${esc(l[0])}</td><td class="r">${String(l[1]).replace(".", ",")} ${l[2]}</td><td class="r num">${eur(l[3])}</td><td class="r num">${eur(l[1] * l[3])}</td></tr>`).join("")}</tbody></table><div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cerrar</button></div>`); }));
   const pq = $("#pq"); if (pq) pq.oninput = () => { PQ = pq.value; const p = pq.selectionStart; render(); const n = $("#pq"); n.focus(); n.setSelectionRange(p, p); };
 }
 function facturaModal(p, mes) {
-  const c = cuadre(mes).find((x) => x.p === p);
-  modal(`<h2>${esc(p)}</h2><p class="muted" style="margin-top:-8px">${MESES[+mes.slice(5) - 1]} · ${c.al.length} albaranes · ${eur(c.sum)}</p>
-    <table class="tbl"><tbody>${c.al.map((a) => `<tr><td>${fechaCorta(a.fecha)}</td><td class="small muted">${a.lineas.map((l) => esc(l[0])).join(", ")}</td><td class="r num"><b>${eur(totAlb(a))}</b></td></tr>`).join("") || '<tr><td class="muted">Sin albaranes este mes</td></tr>'}</tbody></table>
-    <label class="field mt"><span>Importe total de la factura (€)</span><input class="input" id="fi" inputmode="decimal" value="${c.f ? String(c.f.importe).replace(".", ",") : ""}" placeholder="0,00"></label>
-    <div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cancelar</button><button class="btn" id="fok">Comprobar</button></div>`, (m) => {
-    $("#fok", m).onclick = () => { const v = num($("#fi", m).value); if (!v) return toast("Pon el importe"); if (c.f) c.f.importe = v; else S.facturas.push({ id: uid(), proveedor: p, mes, importe: v }); save(); closeModal(); const d = v - c.sum; toast(Math.abs(d) < 0.05 ? "La factura cuadra con los albaranes" : `Diferencia de ${eur(d)}`); render(); };
+  const c = cuadre(mes).find((x) => x.p === p); const fl = c.f ? c.f.lista : [];
+  const refs = fl.flatMap((f) => (f.albaranes || []).map((x) => ({ ...x, n: normN(x.numero) }))).filter((x) => x.n);
+  const enFactura = (a) => !refs.length ? null : refs.some((x) => x.n && normN(a.numero) === x.n);
+  const faltan = refs.filter((x) => !c.al.some((a) => normN(a.numero) === x.n));
+  modal(`<div class="between"><h2>${esc(p)}</h2><span>${c.estado === "ok" ? '<span class="badge ok">Cuadra</span>' : c.estado === "mal" ? '<span class="badge bad">No cuadra</span>' : '<span class="badge warn">Falta la factura</span>'}</span></div><p class="muted" style="margin-top:-8px">${MESES[+mes.slice(5) - 1]} ${mes.slice(0, 4)}</p>
+    <div class="g g3" style="margin:6px 0 14px"><div><div class="tiny muted">Suma de ${c.al.length} albaranes</div><b class="num" style="font-size:20px">${eur(c.sum)}</b></div><div><div class="tiny muted">Factura${fl.length > 1 ? "s" : ""} (sin IVA)</div><b class="num" style="font-size:20px">${c.f ? eur(c.f.importe) : "—"}</b></div><div><div class="tiny muted">Diferencia</div><b class="num" style="font-size:20px;color:${c.estado === "mal" ? "var(--red)" : c.estado === "ok" ? "var(--olive)" : "inherit"}">${c.dif === null ? "—" : (c.dif > 0 ? "+" : "") + eur(c.dif)}</b></div></div>
+    <table class="tbl"><thead><tr><th>Fecha</th><th>Albarán</th><th>Productos</th><th class="r">Importe</th>${refs.length ? "<th>En la factura</th>" : ""}</tr></thead><tbody>${c.al.map((a) => { const e = enFactura(a); return `<tr><td>${fechaCorta(a.fecha)}</td><td class="num">${esc(a.numero || "—")}</td><td class="small muted">${a.lineas.map((l) => esc(l[0])).join(", ")}</td><td class="r num"><b>${eur(totAlb(a))}</b></td>${refs.length ? `<td>${e ? '<span class="badge ok">Sí</span>' : '<span class="badge bad">No aparece</span>'}</td>` : ""}</tr>`; }).join("") || '<tr><td class="muted" colspan="4">Sin albaranes este mes</td></tr>'}</tbody></table>
+    ${faltan.length ? `<div class="note warn mt">${I("info")}<div><b>La factura incluye ${faltan.length === 1 ? "un albarán que no está subido" : faltan.length + " albaranes que no están subidos"}:</b> ${faltan.map((x) => `nº ${esc(x.numero)}${x.importe != null ? " (" + eur(x.importe) + ")" : ""}`).join(", ")}</div></div>` : ""}
+    ${fl.length ? `<div class="eyebrow mt">Factura${fl.length > 1 ? "s" : ""} de este mes</div><div class="list" style="margin-top:6px">${fl.map((f) => `<div class="it between"><span>${f.numero ? `Nº <b>${esc(f.numero)}</b>` : "Factura"}${f.fecha ? " · " + fechaCorta(f.fecha) : ""} · base <b class="num">${eur(f.importe)}</b>${f.total ? ` · total ${eur(f.total)}` : ""}</span><span class="row">${f.foto ? `<button class="link" data-ffoto="${f.id}">Ver</button>` : ""}<button class="link" data-fdel="${f.id}" style="color:var(--red)">Quitar</button></span></div>`).join("")}</div>` : ""}
+    <div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cerrar</button><button class="btn" id="fsub">${I("plus")} Subir factura de ${esc(p)}</button></div>`, (m) => {
+    $("#fsub", m).onclick = () => subirFactura(p, mes);
+    $$("[data-fdel]", m).forEach((b) => (b.onclick = () => { if (!b.dataset.s) { b.dataset.s = 1; b.textContent = "¿Seguro?"; return; } S.facturas = S.facturas.filter((x) => x.id !== b.dataset.fdel); save(); closeModal(); render(); }));
+    $$("[data-ffoto]", m).forEach((b) => (b.onclick = () => { const f = S.facturas.find((x) => x.id === b.dataset.ffoto); modal(`<h2>Factura ${esc(f.numero || "")}</h2>${String(f.foto).startsWith("data:application/pdf") ? `<a class="btn" href="${f.foto}" download="factura.pdf">Descargar PDF</a>` : `<img ${fsrc(f.foto)} alt="Factura" style="width:100%;border-radius:12px">`}<div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cerrar</button></div>`); }));
   });
 }
-
+function subirFactura(prov, mes) {
+  let archivos = [], foto = null, refs = [];
+  const provs = [...new Set([...S.proveedores, ...S.albaranes.map((a) => a.proveedor)])].sort();
+  modal(`<h2>Subir factura</h2><p class="muted" style="margin-top:-8px">Haz una foto o sube el PDF. La IA la lee y la compara con los albaranes de ese proveedor.</p>
+    <label class="btn outline block" style="cursor:pointer">${I("camera")} Elegir foto o PDF de la factura<input type="file" id="ff" accept="image/*,application/pdf" multiple hidden></label>
+    <div id="ffn" class="small muted" style="margin-top:6px"></div>
+    ${window.IA ? `<button class="btn olive block mt-s" id="fia" disabled>${I("file")} Leer la factura con IA</button>` : ""}<div id="fres"></div>
+    <div class="g g2 mt"><label class="field"><span>Proveedor</span><select class="input" id="fp">${provs.map((x) => `<option ${x === prov ? "selected" : ""}>${esc(x)}</option>`).join("")}<option value="__otro">Otro…</option></select></label><label class="field"><span>Nº de factura</span><input class="input" id="fn"></label>
+    <label class="field"><span>Fecha</span><input class="input" type="date" id="ffe" value="${mes ? mes + "-" + String(new Date(+mes.slice(0, 4), +mes.slice(5), 0).getDate()).padStart(2, "0") : today()}"></label><label class="field"><span>Base imponible (sin IVA) €</span><input class="input" id="fb" inputmode="decimal" placeholder="0,00"></label>
+    <label class="field"><span>Total con IVA € (opcional)</span><input class="input" id="ft" inputmode="decimal" placeholder="0,00"></label><label class="field"><span>Mes que factura</span><input class="input" type="month" id="fmes" value="${mes || today().slice(0, 7)}"></label></div>
+    <div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cancelar</button><button class="btn" id="fok">Guardar y comparar</button></div>`, (m) => {
+    const sel = $("#fp", m); sel.onchange = () => { if (sel.value === "__otro") { const n = prompt("Nombre del proveedor"); if (n) { sel.insertAdjacentHTML("afterbegin", `<option>${esc(n)}</option>`); sel.value = n; } else sel.value = provs[0]; } };
+    $("#ffe", m).onchange = () => ($("#fmes", m).value = $("#ffe", m).value.slice(0, 7));
+    $("#ff", m).onchange = async (e) => { archivos = []; for (const f of e.target.files) { if (f.size > 9e6) { toast("Archivo demasiado grande"); continue; } let d = await leerArchivo(f); if (f.type.startsWith("image/")) d = await reducirImg(d); archivos.push(d); } foto = archivos[0] || null; $("#ffn", m).textContent = archivos.length ? `${archivos.length} ${archivos.length === 1 ? "archivo listo" : "archivos listos"}` : ""; const b = $("#fia", m); if (b) b.disabled = !archivos.length; };
+    const ia = $("#fia", m); if (ia) ia.onclick = async () => {
+      ia.disabled = true; let s = 0; const t = setInterval(() => (ia.textContent = `Leyendo la factura… ${++s} s`), 1000); ia.textContent = "Leyendo la factura…";
+      try {
+        const d = await window.IA.leerFactura(archivos);
+        if (d.proveedor) { const pv = d.proveedor.toLowerCase(); const hit = provs.find((x) => x.toLowerCase() === pv || pv.includes(x.toLowerCase()) || x.toLowerCase().includes(pv)); const nombre = hit || d.proveedor; if (!hit) sel.insertAdjacentHTML("afterbegin", `<option>${esc(nombre)}</option>`); sel.value = nombre; }
+        if (d.numero) $("#fn", m).value = d.numero;
+        if (d.fecha && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha)) { $("#ffe", m).value = d.fecha; $("#fmes", m).value = d.fecha.slice(0, 7); }
+        const base = d.base ?? (d.total != null && d.iva != null ? d.total - d.iva : null);
+        if (base != null) $("#fb", m).value = String(Math.round(base * 100) / 100).replace(".", ",");
+        if (d.total != null) $("#ft", m).value = String(d.total).replace(".", ",");
+        refs = d.albaranes || [];
+        $("#fres", m).innerHTML = `<div class="note mt-s">${I("check")}<div><b>Factura leída en ${s} s.</b> ${refs.length ? `Incluye ${refs.length} ${refs.length === 1 ? "albarán" : "albaranes"}.` : "No detalla los albaranes."} Revisa los datos y guarda.${d.notas ? `<br><span class="tiny">${esc(d.notas)}</span>` : ""}</div></div>`;
+      } catch (e) { $("#fres", m).innerHTML = `<div class="note warn mt-s">${I("info")}<div>${esc(e.message)}. Rellénala a mano.</div></div>`; }
+      clearInterval(t); ia.disabled = false; ia.textContent = "Volver a leer con IA";
+    };
+    $("#fok", m).onclick = () => {
+      const p = sel.value, b = num($("#fb", m).value), mesF = $("#fmes", m).value; if (!p || p === "__otro") return toast("Elige el proveedor"); if (!b) return toast("Pon la base imponible (sin IVA)"); if (!mesF) return toast("Elige el mes");
+      const n = $("#fn", m).value.trim();
+      if (n && facturasReales().some((x) => x.proveedor === p && normN(x.numero) === normN(n))) return toast("Esa factura ya está subida");
+      S.facturas.push({ id: uid(), proveedor: p, mes: mesF, importe: b, total: num($("#ft", m).value) || null, numero: n, fecha: $("#ffe", m).value, foto: foto && foto.length < 900000 ? foto : null, albaranes: refs.map((x) => ({ numero: x.numero || "", importe: x.importe ?? null })) });
+      save(); closeModal(); FMES = mesF; const c = cuadre(mesF).find((x) => x.p === p); toast(c && c.estado === "ok" ? "La factura cuadra con los albaranes" : c && c.dif != null ? `Diferencia con los albaranes: ${eur(c.dif)}` : "Factura guardada");
+      location.hash = "#compras?t=facturas"; render(); setTimeout(() => facturaModal(p, mesF), 50);
+    };
+  });
+}
+const CAT_GASTO = ["Luz", "Agua", "Gas", "Alquiler", "Teléfono e internet", "Mantenimiento y arreglos", "Limpieza", "Súper sin albarán", "Seguros", "Gestoría", "Otros"];
+function gastoModal(g) {
+  const nuevo = !g; g = g || { fecha: today(), concepto: "", categoria: "Otros", importe: "", nota: "" };
+  modal(`<h2>${nuevo ? "Añadir gasto" : "Gasto"}</h2>
+    <div class="g g2"><label class="field"><span>Concepto</span><input class="input" id="gc" value="${esc(g.concepto)}" placeholder="Ej. Recibo de la luz"></label><label class="field"><span>Tipo</span><select class="input" id="gt">${CAT_GASTO.map((c) => `<option ${c === g.categoria ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+    <label class="field"><span>Fecha</span><input class="input" type="date" id="gf" value="${g.fecha}"></label><label class="field"><span>Importe €</span><input class="input" id="gi" inputmode="decimal" value="${g.importe === "" ? "" : String(g.importe).replace(".", ",")}" placeholder="0,00"></label></div>
+    <label class="field mt"><span>Nota (opcional)</span><input class="input" id="gn" value="${esc(g.nota || "")}"></label>
+    <div class="row mt" style="justify-content:flex-end">${nuevo ? "" : `<button class="btn outline" id="gdel" style="color:var(--red);margin-right:auto">Borrar</button>`}<button class="btn outline" data-close>Cancelar</button><button class="btn" id="gok">Guardar</button></div>`, (m) => {
+    $("#gc", m).focus();
+    $("#gok", m).onclick = () => { const o = { concepto: $("#gc", m).value.trim(), categoria: $("#gt", m).value, fecha: $("#gf", m).value, importe: num($("#gi", m).value), nota: $("#gn", m).value.trim() }; if (!o.concepto) return toast("Escribe el concepto"); if (!o.importe) return toast("Pon el importe"); if (!o.fecha) return toast("Pon la fecha");
+      if (nuevo) S.facturas.push({ id: uid(), tipo: "gasto", proveedor: o.categoria, mes: o.fecha.slice(0, 7), ...o }); else Object.assign(g, o, { proveedor: o.categoria, mes: o.fecha.slice(0, 7) }); save(); closeModal(); toast("Gasto guardado"); render(); };
+    const d = $("#gdel", m); if (d) d.onclick = () => { if (!d.dataset.s) { d.dataset.s = 1; d.textContent = "¿Seguro?"; return; } S.facturas = S.facturas.filter((x) => x.id !== g.id); save(); closeModal(); render(); };
+  });
+}
 
 /* ---------- Gastos por día, semana o mes ---------- */
 const GP = { modo: "semana", ref: today() };
@@ -514,7 +585,7 @@ function rango(ref, modo = GP.modo) {
 }
 function mover(ref, n, modo = GP.modo) { if (modo === "dia") return addDays(ref, n); if (modo === "semana") return addDays(ref, 7 * n); const d = new Date(ref + "T12:00"); return iso(new Date(d.getFullYear(), d.getMonth() + n, 1)); }
 const albEn = ([a, b]) => S.albaranes.filter((x) => x.fecha >= a && x.fecha <= b);
-const sumEn = (r) => albEn(r).reduce((s, x) => s + totAlb(x), 0);
+const sumEn = (r) => albEn(r).reduce((s, x) => s + totAlb(x), 0) + gastosMano(r).reduce((s, x) => s + x.importe, 0);
 function nombreRango([a, b], modo = GP.modo) {
   if (modo === "dia") return a === today() ? "Hoy" : fechaLarga(a);
   if (modo === "semana") return `Semana del ${fechaCorta(a)} al ${fechaCorta(b)}`;
@@ -525,8 +596,8 @@ function gastos() {
   const serie = Array.from({ length: 8 }, (_, i) => { const ref = mover(GP.ref, i - 7); const rr = rango(ref); return { ref, rr, v: sumEn(rr) }; });
   const mx = Math.max(1, ...serie.map((s) => s.v));
   const lbl = (s) => { const d = new Date(s.rr[0] + "T12:00"); return GP.modo === "dia" ? `${DIAS[d.getDay()]} ${d.getDate()}` : GP.modo === "semana" ? `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}` : MESES[d.getMonth()].slice(0, 3); };
-  const al = albEn(r).sort((a, b) => b.fecha.localeCompare(a.fecha));
-  const porProv = {}; al.forEach((a) => (porProv[a.proveedor] = (porProv[a.proveedor] || 0) + totAlb(a)));
+  const al = albEn(r).sort((a, b) => b.fecha.localeCompare(a.fecha)), gm = gastosMano(r).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const porProv = {}; al.forEach((a) => (porProv[a.proveedor] = (porProv[a.proveedor] || 0) + totAlb(a))); gm.forEach((g) => (porProv[g.categoria] = (porProv[g.categoria] || 0) + g.importe));
   const pp = Object.entries(porProv).sort((a, b) => b[1] - a[1]); const mp = Math.max(1, ...pp.map((x) => x[1]));
   const actual = rango(today());
   const dif = tPrev ? (tot - tPrev) / tPrev * 100 : null;
@@ -536,12 +607,13 @@ function gastos() {
   <div class="g g12 mt">
     <div class="card"><div class="eyebrow">Gasto ${GP.modo === "dia" ? "del día" : GP.modo === "semana" ? "de la semana" : "del mes"}</div>
       <div class="num" style="font-family:var(--serif);font-size:48px;font-weight:600;margin:6px 0 4px">${eur(tot)}</div>
-      <div class="small muted">${al.length} albaranes · ${dif === null ? "sin datos del periodo anterior" : `<span style="color:${dif > 0 ? "var(--red)" : "var(--olive)"};font-weight:600">${dif > 0 ? "▲" : "▼"} ${Math.abs(dif).toFixed(0)} %</span> que ${GP.modo === "dia" ? "el día anterior" : GP.modo === "semana" ? "la semana anterior" : "el mes anterior"} (${eur(tPrev)})`}</div>
-      <div class="bars mt-l">${pp.map(([p, v]) => `<div class="barrow"><span>${esc(p)}</span><div class="bar"><i style="width:${(v / mp) * 100}%"></i></div><b class="num" style="text-align:right">${eur(v)}</b></div>`).join("") || '<div class="empty small">No hay albaranes en este periodo.</div>'}</div></div>
+      <div class="small muted">${al.length} albaranes${gm.length ? ` + ${gm.length} ${gm.length === 1 ? "gasto" : "gastos"} a mano` : ""} · ${dif === null ? "sin datos del periodo anterior" : `<span style="color:${dif > 0 ? "var(--red)" : "var(--olive)"};font-weight:600">${dif > 0 ? "▲" : "▼"} ${Math.abs(dif).toFixed(0)} %</span> que ${GP.modo === "dia" ? "el día anterior" : GP.modo === "semana" ? "la semana anterior" : "el mes anterior"} (${eur(tPrev)})`}</div>
+      <div class="bars mt-l">${pp.map(([p, v]) => `<div class="barrow"><span>${esc(p)}</span><div class="bar"><i style="width:${(v / mp) * 100}%"></i></div><b class="num" style="text-align:right">${eur(v)}</b></div>`).join("") || '<div class="empty small">No hay gastos en este periodo.</div>'}</div></div>
     <div class="card"><div class="card-h"><h2>${GP.modo === "dia" ? "Últimos 8 días" : GP.modo === "semana" ? "Últimas 8 semanas" : "Últimos 8 meses"}</h2><span class="tiny muted">Pulsa una barra para verla</span></div>
       <div class="vbars" style="height:200px">${serie.map((s, i) => `<button class="vb ${i === 7 ? "today" : ""}" data-gp="${s.ref}" style="background:none;border:0;padding:0;cursor:pointer"><b class="num" style="font-size:11px">${s.v ? Math.round(s.v).toLocaleString("es-ES") + " €" : ""}</b><i style="height:${Math.max(3, (s.v / mx) * 140)}px"></i><span>${lbl(s)}</span></button>`).join("")}</div></div>
   </div>
-  <div class="card pad0 mt"><div class="card-h" style="padding:18px 20px 0"><h2>Albaranes del periodo</h2></div>${al.length ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Proveedor</th><th>Productos</th><th>Subido por</th><th class="r">Total</th></tr></thead><tbody>${al.map((a) => `<tr class="click" data-al="${a.id}"><td>${fechaCorta(a.fecha)}</td><td><b>${esc(a.proveedor)}</b></td><td class="small muted">${a.lineas.map((l) => esc(l[0])).join(", ")}</td><td>${esc(a.por)}</td><td class="r num"><b>${eur(totAlb(a))}</b></td></tr>`).join("")}</tbody><tfoot><tr><td colspan="4">Total</td><td class="r num">${eur(tot)}</td></tr></tfoot></table>` : '<div class="empty">Sin albaranes.</div>'}</div>`;
+  <div class="card pad0 mt"><div class="card-h" style="padding:18px 20px 0"><h2>Gastos a mano</h2><button class="btn sm" data-gnew="1">${I("plus")} Añadir gasto</button></div>${gm.length ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th class="r">Importe</th></tr></thead><tbody>${gm.map((g) => `<tr class="click" data-gma="${g.id}"><td>${fechaCorta(g.fecha)}</td><td><b>${esc(g.concepto)}</b>${g.nota ? ` <span class="small muted">· ${esc(g.nota)}</span>` : ""}</td><td>${esc(g.categoria)}</td><td class="r num"><b>${eur(g.importe)}</b></td></tr>`).join("")}</tbody></table>` : `<p class="muted small" style="padding:0 20px 18px">Luz, agua, alquiler, un arreglo, una compra en el súper sin albarán… Lo que no llegue con albarán, apúntalo aquí y se suma al gasto.</p>`}</div>
+  <div class="card pad0 mt"><div class="card-h" style="padding:18px 20px 0"><h2>Albaranes del periodo</h2></div>${al.length ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Proveedor</th><th>Productos</th><th>Subido por</th><th class="r">Total</th></tr></thead><tbody>${al.map((a) => `<tr class="click" data-al="${a.id}"><td>${fechaCorta(a.fecha)}</td><td><b>${esc(a.proveedor)}</b></td><td class="small muted">${a.lineas.map((l) => esc(l[0])).join(", ")}</td><td>${esc(a.por)}</td><td class="r num"><b>${eur(totAlb(a))}</b></td></tr>`).join("")}</tbody><tfoot><tr><td colspan="4">Total albaranes</td><td class="r num">${eur(al.reduce((s, x) => s + totAlb(x), 0))}</td></tr></tfoot></table>` : '<div class="empty">Sin albaranes.</div>'}</div>`;
 }
 
 /* ---------- Costes ---------- */

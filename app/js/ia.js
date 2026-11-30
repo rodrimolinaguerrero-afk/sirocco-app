@@ -66,7 +66,22 @@ Reglas:
 const MODELOS = [R.modeloIA, "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest"].filter((m, i, l) => m && l.indexOf(m) === i);
 const MODELO = MODELOS[0];
 const conf = { responseMimeType: "application/json", responseSchema: esquema };
-const modelo = (nombre, ahorro) => getGenerativeModel(ai, { model: nombre, generationConfig: ahorro ? { ...conf, thinkingConfig: { thinkingLevel: "low" } } : conf });
+const modelo = (nombre, ahorro, c = conf) => getGenerativeModel(ai, { model: nombre, generationConfig: ahorro ? { ...c, thinkingConfig: { thinkingLevel: "low" } } : c });
+
+// Factura de proveedor (para compararla con sus albaranes)
+const esquemaFactura = Schema.object({
+  properties: {
+    proveedor: n(Schema.string({ description: "Nombre comercial del proveedor que EMITE la factura" })),
+    numero: n(Schema.string({ description: "Número de factura" })),
+    fecha: n(Schema.string({ description: "Fecha de la factura AAAA-MM-DD" })),
+    base: n(Schema.number({ description: "Base imponible total, sin IVA" })),
+    iva: n(Schema.number({ description: "Cuota total de IVA" })),
+    total: n(Schema.number({ description: "Total a pagar con IVA" })),
+    albaranes: Schema.array({ items: Schema.object({ properties: { numero: n(Schema.string()), fecha: n(Schema.string({ description: "AAAA-MM-DD" })), importe: n(Schema.number({ description: "Importe sin IVA de ese albarán" })) } }) }),
+    notas: n(Schema.string())
+  }
+});
+const promptFactura = () => `Eres el administrativo de un restaurante en España (${R.nombre}). Lee esta factura de proveedor (puede tener varias páginas) y extrae: proveedor (quien la emite, nunca el restaurante), número, fecha (AAAA-MM-DD), base imponible sin IVA, IVA y total. Muchas facturas agrupan varios albaranes: si aparecen, pon en "albaranes" cada uno con su número tal cual, su fecha y su importe sin IVA. Números con punto decimal. Si algo no se lee, null. No inventes nada.`;
 const conLimite = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
 
 function textoError(e) {
@@ -82,7 +97,25 @@ function textoError(e) {
   return "No se pudo leer el albarán. Vuelve a intentarlo o apúntalo a mano";
 }
 
+async function leer(partes, c) {
+  let r, ultimo;
+  for (const nombre of MODELOS) {
+    try {
+      try { r = await conLimite(modelo(nombre, true, c).generateContent(partes), 90000); }
+      catch (e) { const m = String(e?.message || e).toLowerCase(); if (!m.includes("thinking") || m.includes("429")) throw e; r = await conLimite(modelo(nombre, false, c).generateContent(partes), 90000); }
+      break;
+    } catch (e) { ultimo = e; r = null; console.warn("[IA]", nombre, e?.message); if (!/429|quota|500|503|high demand|overloaded|timeout|404|not found|no longer/i.test(String(e?.message || e))) break; }
+  }
+  if (!r) throw ultimo;
+  return JSON.parse(r.response.text().replace(/^```(json)?|```$/g, "").trim());
+}
+const partesDe = (fotos) => fotos.map((d) => ({ inlineData: { mimeType: (d.match(/^data:([^;]+);/) || [])[1] || "image/jpeg", data: d.split(",")[1] } }));
+
 window.IA = {
+  async leerFactura(fotos) {
+    try { const d = await leer([{ text: promptFactura() }, ...partesDe(fotos)], { responseMimeType: "application/json", responseSchema: esquemaFactura }); return { ...d, albaranes: d.albaranes || [] }; }
+    catch (e) { console.error("[IA] Error leyendo la factura", e); throw new Error(textoError(e).replace("el albarán", "la factura")); }
+  },
   /** fotos: dataURLs (imágenes o PDF). catalogo: nombres de productos ya conocidos. */
   async leerAlbaran(fotos, catalogo = []) {
     const partes = [{ text: prompt(catalogo.slice(0, 600)) }, ...fotos.map((d) => ({ inlineData: { mimeType: (d.match(/^data:([^;]+);/) || [])[1] || "image/jpeg", data: d.split(",")[1] } }))];

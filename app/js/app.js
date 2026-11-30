@@ -932,10 +932,10 @@ function descargarCSV() {
 const totAlb = (a) => a.lineas.reduce((s, l) => s + l[1] * l[3], 0);
 function mesActivo() { const ms = S.albaranes.map((a) => a.fecha.slice(0, 7)).sort(); return ms.slice(-1)[0] || today().slice(0, 7); }
 function cuadre(mes) {
-  const provs = [...new Set(S.albaranes.filter((a) => a.fecha.startsWith(mes)).map((a) => a.proveedor).concat(S.facturas.filter((f) => f.mes === mes).map((f) => f.proveedor)))];
+  const provs = [...new Set(S.albaranes.filter((a) => a.fecha.startsWith(mes)).map((a) => a.proveedor).concat(S.facturas.filter((f) => f.mes === mes && f.tipo !== "gasto").map((f) => f.proveedor)))];
   return provs.map((p) => {
     const al = S.albaranes.filter((a) => a.proveedor === p && a.fecha.startsWith(mes)); const sum = al.reduce((s, a) => s + totAlb(a), 0);
-    const f = S.facturas.find((x) => x.proveedor === p && x.mes === mes);
+    const fl = S.facturas.filter((x) => x.tipo !== "gasto" && x.proveedor === p && x.mes === mes); const f = fl.length ? (fl.length === 1 ? fl[0] : { importe: fl.reduce((s, x) => s + x.importe, 0) }) : null;
     const dif = f ? f.importe - sum : null;
     return { p, al, sum, f, dif, estado: !f ? "falta" : Math.abs(dif) < 0.05 ? "ok" : "mal" };
   }).sort((a, b) => ({ mal: 0, falta: 1, ok: 2 }[a.estado] - { mal: 0, falta: 1, ok: 2 }[b.estado]));
