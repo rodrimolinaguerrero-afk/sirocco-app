@@ -24,7 +24,7 @@ function save() { if (NUBE) return NUBE.sync(); try { localStorage.setItem(KEY, 
 let repintarPend = false, repT;
 function alCambiarNube(tipo, err) {
   if (tipo === "error") { console.error(err); return toast("No se ha podido guardar en la nube. Revisa la conexión."); }
-  clearTimeout(repT); repT = setTimeout(() => { if ($(".sheet") || (document.activeElement && document.activeElement.matches("input,textarea,select"))) { repintarPend = true; return; } repintar(); }, 120);
+  clearTimeout(repT); repT = setTimeout(() => { if ($(".sheet") || (document.activeElement && document.activeElement.matches("input,textarea,select") && document.activeElement.id !== "pw")) { repintarPend = true; return; } repintar(); }, 120);
 }
 function repintar() { repintarPend = false; const y = window.scrollY; render(true); window.scrollTo(0, y); }
 const fsrc = (f) => (String(f || "").startsWith("foto:") ? `data-foto="${f}" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="` : `src="${f}"`);
@@ -391,7 +391,7 @@ function vConectar(msg) {
     <button class="btn block mt-s" id="pw-ok" style="background:#fff;color:var(--ink)">Conectar</button>
     <button class="link" id="pw-alt" style="color:rgba(255,255,255,.75);margin:18px auto 0;display:block">${CONECTAR === "dueno" ? "Soy del equipo" : "Soy el dueño"}</button>
   </div>`;
-  const ok = async () => { const b = $("#pw-ok"); b.disabled = true; b.textContent = "Conectando…"; try { await NUBE.entrar(CONECTAR, $("#pw").value); toast("Conectado"); setTimeout(render, 600); } catch (e) { b.disabled = false; b.textContent = "Conectar"; toast("Contraseña incorrecta"); } };
+  const ok = async () => { const b = $("#pw-ok"); b.disabled = true; b.textContent = "Conectando…"; try { await NUBE.entrar(CONECTAR, $("#pw").value); document.activeElement.blur(); toast("Conectado"); setTimeout(render, 300); } catch (e) { b.disabled = false; b.textContent = "Conectar"; toast("Contraseña incorrecta"); } };
   $("#pw-ok").onclick = ok; $("#pw").onkeydown = (e) => { if (e.key === "Enter") ok(); }; $("#pw-alt").onclick = () => { CONECTAR = CONECTAR === "dueno" ? "equipo" : "dueno"; vConectar(); };
 }
 function vAcceso() {

@@ -21,7 +21,7 @@ window.addEventListener("storage", (e) => { if (!NUBE && e.key === KEY) { S = nu
 let pend = false, repT;
 function alCambiarNube(tipo, err) {
   if (tipo === "error") { console.error(err); return toast("No se ha podido guardar en la nube. Revisa la conexión."); }
-  clearTimeout(repT); repT = setTimeout(() => { if (document.querySelector(".scrim") || (document.activeElement && document.activeElement.matches("input,textarea,select"))) { pend = true; return; } refrescar(); }, 150);
+  clearTimeout(repT); repT = setTimeout(() => { if (document.querySelector(".scrim") || (document.activeElement && document.activeElement.matches("input,textarea,select") && document.activeElement.id !== "pw")) { pend = true; return; } refrescar(); }, 150);
 }
 function refrescar() { pend = false; const y = window.scrollY; render(); window.scrollTo(0, y); }
 const fsrc = (f) => (String(f || "").startsWith("foto:") ? `data-foto="${f}" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="` : `src="${f}"`);
@@ -116,7 +116,7 @@ function vLoginNube() {
     <p style="color:rgba(255,255,255,.65);margin:0 0 22px">Escribe la contraseña del dueño. Este ordenador la recordará.</p>
     <input class="input" id="pw" type="password" autocomplete="current-password" aria-label="Contraseña del dueño" style="background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff;font-size:18px;min-height:52px">
     <button class="btn" id="go" style="margin-top:14px;min-height:50px;background:#fff;color:var(--ink)">Entrar</button></div></div>`;
-  const go = async () => { const b = $("#go"); b.disabled = true; b.textContent = "Entrando…"; try { await NUBE.entrar("dueno", $("#pw").value); } catch (e) { b.disabled = false; b.textContent = "Entrar"; toast("Contraseña incorrecta"); } };
+  const go = async () => { const b = $("#go"); b.disabled = true; b.textContent = "Entrando…"; try { await NUBE.entrar("dueno", $("#pw").value); document.activeElement.blur(); render(); } catch (e) { b.disabled = false; b.textContent = "Entrar"; toast("Contraseña incorrecta"); } };
   $("#go").onclick = go; $("#pw").onkeydown = (e) => { if (e.key === "Enter") go(); }; $("#pw").focus();
 }
 function vLogin() {
