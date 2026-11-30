@@ -331,8 +331,7 @@ function vReservas() {
   shell("reservas", "Reservas", penHtml + waClientesHTML() + body, `<button class="btn" data-act="nueva-res">${I("plus")} Nueva reserva</button>`);
   $$("[data-rv]").forEach((b) => (b.onclick = () => { RV = b.dataset.rv; render(); }));
   $$("[data-warec]").forEach((b) => b.addEventListener("click", () => { const r = S.reservas.find((x) => x.id === b.dataset.warec); r.recordado = Date.now(); save(); setTimeout(render, 300); }));
-  $$("[data-wares]").forEach((b) => b.addEventListener("click", (e) => { const r = S.reservas.find((x) => x.id === b.dataset.wares); if (!(S.ajustes || {}).resenas && !b.dataset.s) { e.preventDefault(); b.dataset.s = 1; return toast("Pega antes el enlace de reseñas de Google (abajo). Si quieres enviarlo sin enlace, pulsa otra vez"); } r.resena = Date.now(); save(); setTimeout(render, 300); }));
-  const lres = $("#lres"); if (lres) lres.onchange = () => { S.ajustes = { ...(S.ajustes || {}), resenas: lres.value.trim() }; save(); toast("Enlace guardado"); render(); };
+
   $$("[data-ag]").forEach((b) => (b.onclick = () => { const n = +b.dataset.ag; FLIP = n > 0 ? "flip-next" : n < 0 ? "flip-prev" : ""; AG = n ? addDays(AG, n) : today(); render(); }));
   const agd = $("#agd"); if (agd) agd.onchange = () => { if (agd.value) { AG = agd.value; render(); } };
   $$("[data-agd]").forEach((b) => (b.onclick = () => { FLIP = b.dataset.agd > AG ? "flip-next" : "flip-prev"; AG = b.dataset.agd; RV = "agenda"; render(); }));
@@ -357,11 +356,10 @@ function waClientesHTML() {
   const ahoraHM = new Date().toTimeString().slice(0, 5);
   const res = S.reservas.filter((r) => vivas(r) && r.estado !== "pendiente" && (r.fecha === addDays(today(), -1) || (r.fecha === today() && r.hora < ahoraHM))).sort((x, y) => (y.fecha + y.hora).localeCompare(x.fecha + x.hora));
   const fila = (r, tipo) => { const hecho = tipo === "rec" ? r.recordado : r.resena; return `<div class="it between" style="${hecho ? "opacity:.55" : ""}"><span><b>${esc(r.nombre)}</b> · ${r.pax}p · ${tipo === "rec" ? r.hora : (r.fecha === today() ? "hoy" : "ayer") + " " + r.hora}</span><a class="btn sm ${hecho ? "outline" : "olive"}" href="${waUrl(r, tipo === "rec" ? txtRecordatorio(r) : txtResena(r))}" target="_blank" rel="noopener" data-wa${tipo}="${r.id}">${hecho ? "Enviado ✓" : tipo === "rec" ? "Recordar" : "Pedir reseña"}</a></div>`; };
-  if (!man.length && !res.length) return "";
-  return `<div class="card" style="margin-bottom:18px"><div class="card-h"><h2>WhatsApp a clientes</h2><span class="tiny muted">Se abre WhatsApp con el mensaje ya escrito; solo tienes que darle a enviar</span></div>
-    <div class="g g2"><div><div class="eyebrow">Recordar las reservas de mañana · ${man.filter((r) => !r.recordado).length} pendientes</div><div class="list" style="margin-top:6px">${man.map((r) => fila(r, "rec")).join("") || '<div class="it muted">Mañana no hay reservas con teléfono.</div>'}</div></div>
-    <div><div class="eyebrow">Pedir reseña en Google · clientes de ayer y hoy</div><div class="list" style="margin-top:6px">${res.map((r) => fila(r, "res")).join("") || '<div class="it muted">Aún no hay clientes que hayan venido.</div>'}</div>
-      <label class="field mt-s"><span class="tiny">Enlace para dejar reseña en Google</span><input class="input" id="lres" value="${esc((S.ajustes || {}).resenas || "")}" placeholder="Pega aquí el enlace de tu ficha de Google (Compartir → enlace de reseñas)"></label></div></div></div>`;
+  if (!man.length) return "";
+  return `<div class="card" style="margin-bottom:18px"><div class="card-h"><h2>Recordar las reservas de mañana</h2><span class="tiny muted">Se abre WhatsApp con el mensaje ya escrito; solo tienes que darle a enviar</span></div>
+    <div><div class="eyebrow">${man.filter((r) => !r.recordado).length} sin recordar</div><div class="list" style="margin-top:6px">${man.map((r) => fila(r, "rec")).join("") || '<div class="it muted">Mañana no hay reservas con teléfono.</div>'}</div></div>
+</div></div>`;
 }
 function waCliente(r, txt) { const n = (r.tel || "").replace(/\D/g, ""); if (n.length >= 9) window.open(`https://wa.me/${n.length === 9 ? "34" + n : n}?text=${encodeURIComponent(txt)}`, "_blank"); }
 function confirmar(r, si) {
