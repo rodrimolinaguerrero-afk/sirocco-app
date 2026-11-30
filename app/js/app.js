@@ -585,7 +585,7 @@ function compraSheet() {
 
 /* ----- Albarán ----- */
 function albaranSheet() {
-  const fotos = []; const lineas = [["", "", "kg", ""]]; let numAlb = "";
+  const fotos = [], paraIA = []; const lineas = [["", "", "kg", ""]]; let numAlb = "", dupOk = false;
   const pintar = (sh) => {
     $("#lin", sh).innerHTML = lineas.map((l, i) => `<div style="display:grid;grid-template-columns:1fr 64px 70px 74px;gap:6px;margin-bottom:6px">
       <input class="input" style="min-height:44px;padding:8px 10px;font-size:15px" data-i="${i}" data-k="0" list="prods" placeholder="Producto" value="${esc(l[0])}">
@@ -597,7 +597,7 @@ function albaranSheet() {
   const num = (v) => parseFloat(String(v).replace(",", ".")) || 0;
   const tot = (sh) => ($("#tot", sh).textContent = eur(lineas.reduce((a, l) => a + num(l[1]) * num(l[3]), 0)));
   sheet(`<h2>Subir albarán</h2><div class="stack">
-    <div class="field"><span>Fotos del albarán</span><div class="grid2"><label class="btn outline" style="cursor:pointer">${I("camera")} Hacer foto<input type="file" accept="image/*" capture="environment" id="f-cam" hidden></label><label class="btn outline" style="cursor:pointer">${I("image")} De la galería<input type="file" accept="image/*" multiple id="f-gal" hidden></label></div>
+    <div class="field"><span>Fotos del albarán</span><div class="grid2"><label class="btn outline" style="cursor:pointer">${I("camera")} Hacer foto<input type="file" accept="image/*" capture="environment" id="f-cam" hidden></label><label class="btn outline" style="cursor:pointer">${I("image")} De la galería<input type="file" accept="${window.IA || NUBE ? "image/*,application/pdf" : "image/*"}" multiple id="f-gal" hidden></label></div>
     <div class="thumbs" id="thumbs"></div><div class="tiny muted">Puedes elegir varias fotos a la vez (por ejemplo, un albarán de varias hojas).</div>
     ${window.IA || NUBE ? `<button class="btn olive block mt-s" id="a-ia" disabled>${I("sparkle")} Leer el albarán con IA</button><div id="ia-res"></div>` : ""}</div>
     <div class="grid2"><label class="field"><span>Proveedor</span><select class="input" id="a-p">${S.proveedores.map((p) => `<option>${esc(p)}</option>`).join("")}</select></label><label class="field"><span>Fecha</span><input class="input" type="date" id="a-f" value="${today()}"></label></div>
@@ -606,33 +606,53 @@ function albaranSheet() {
     <div class="between card flat" style="padding:12px 16px"><span class="muted">Total albarán</span><b class="price num" id="tot">0,00 €</b></div>
     <button class="btn block" id="a-ok">${I("check")} Guardar albarán</button></div>`, (sh) => {
     pintar(sh);
-    const pintarFotos = () => { $("#thumbs", sh).innerHTML = fotos.map((f, i) => `<div class="thumb-f"><img src="${f}" alt="Foto ${i + 1}"><button data-qf="${i}" aria-label="Quitar foto ${i + 1}">${I("x")}</button></div>`).join(""); $$("[data-qf]", sh).forEach((b) => (b.onclick = () => { fotos.splice(+b.dataset.qf, 1); pintarFotos(); })); };
+    const pintarFotos = () => { $("#thumbs", sh).innerHTML = paraIA.map((f, i) => `<div class="thumb-f">${f.startsWith("data:application/pdf") ? `<div style="width:100%;height:100%;display:grid;place-items:center;background:var(--paper-2);font-weight:700;font-size:13px">PDF</div>` : `<img src="${fotos[i] || f}" alt="Foto ${i + 1}">`}<button data-qf="${i}" aria-label="Quitar foto ${i + 1}">${I("x")}</button></div>`).join(""); $$("[data-qf]", sh).forEach((b) => (b.onclick = () => { fotos.splice(+b.dataset.qf, 1); paraIA.splice(+b.dataset.qf, 1); pintarFotos(); if (iaBtn) iaBtn.disabled = !paraIA.length; })); };
     const iaBtn = $("#a-ia", sh);
-    const subir = async (inp) => { const fs = [...inp.files]; if (!fs.length) return; toast(fs.length > 1 ? `Preparando ${fs.length} fotos…` : "Preparando foto…"); for (const f of fs) fotos.push(await compressImg(f, 1600, 0.74)); inp.value = ""; pintarFotos(); if (iaBtn) iaBtn.disabled = !fotos.length; };
+    // Como en Belle Époque: a la IA se le manda la foto grande (2000 px) y se guarda una más ligera
+    const leerArchivo = (f) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+    const subir = async (inp) => { const fs = [...inp.files]; if (!fs.length) return; inp.value = ""; toast(fs.length > 1 ? `Preparando ${fs.length} archivos…` : "Preparando foto…");
+      for (const f of fs) {
+        if (f.type === "application/pdf") { if (f.size > 8e6) { toast("Ese PDF es demasiado grande"); continue; } const d = await leerArchivo(f); paraIA.push(d); fotos.push(""); continue; }
+        fotos.push(await compressImg(f, 1600, 0.74)); paraIA.push(window.IA || NUBE ? await compressImg(f, 2000, 0.85) : "");
+      }
+      pintarFotos(); if (iaBtn) iaBtn.disabled = !paraIA.length; };
     if (iaBtn) iaBtn.onclick = async () => {
       if (!window.IA) return toast("La IA aún se está cargando, prueba en unos segundos");
-      iaBtn.disabled = true; iaBtn.innerHTML = `${I("sparkle")} Leyendo el albarán… (puede tardar hasta 1 min)`;
+      iaBtn.disabled = true; let seg = 0; const pinta = () => (iaBtn.innerHTML = `${I("sparkle")} Leyendo el albarán… ${seg} s`); pinta(); const reloj = setInterval(() => { seg++; pinta(); }, 1000);
       try {
-        const d = await window.IA.leerAlbaran(fotos);
-        const uds = { kg: "kg", kilo: "kg", kilos: "kg", g: "kg", l: "l", litro: "l", litros: "l", ud: "ud", u: "ud", unidad: "ud", unidades: "ud", pieza: "ud", caja: "caja", cajas: "caja", bulto: "caja", manojo: "manojo" };
-        const ls = (d.lineas || []).filter((l) => l.producto && l.cantidad).map((l) => [l.producto, String(l.cantidad).replace(".", ","), uds[String(l.unidad || "").toLowerCase()] || "ud", String(Math.round((l.precio || (l.importe || 0) / l.cantidad) * 10000) / 10000).replace(".", ",")]);
+        const d = await window.IA.leerAlbaran(paraIA, productos().map((p) => p.nombre));
+        const uds = { kg: "kg", kilo: "kg", kilos: "kg", kgs: "kg", g: "kg", gr: "kg", l: "l", lt: "l", litro: "l", litros: "l", cl: "l", ml: "l", ud: "ud", u: "ud", uds: "ud", unidad: "ud", unidades: "ud", pieza: "ud", piezas: "ud", docena: "ud", bandeja: "ud", paquete: "ud", botella: "ud", lata: "ud", saco: "ud", caja: "caja", cajas: "caja", bulto: "caja", bultos: "caja", manojo: "manojo", manojos: "manojo" };
+        const r4 = (x) => String(Math.round(x * 10000) / 10000).replace(".", ",");
+        const ls = (d.lineas || []).filter((l) => (l.nombreGenerico || l.descripcion) && (l.cantidad || l.cantidadBase)).map((l) => {
+          const nombre = l.nombreGenerico || l.descripcion;
+          const importe = l.importe ?? (l.precio != null && l.cantidad ? l.precio * l.cantidad * (1 - (l.descuento || 0) / 100) : null);
+          // Si se sabe el peso o los litros totales, se guarda en kg/l: así el escandallo tiene el precio por kilo
+          if ((l.unidadBase === "kg" || l.unidadBase === "l") && l.cantidadBase > 0 && importe != null) return [nombre, r4(l.cantidadBase), l.unidadBase, r4(importe / l.cantidadBase)];
+          let u = String(l.unidad || "").toLowerCase().replace(/\.$/, ""), q = l.cantidad || l.cantidadBase;
+          if (u === "g" || u === "gr") q = q / 1000; if (u === "ml") q = q / 1000; if (u === "cl") q = q / 100;
+          return [nombre, r4(q), uds[u] || "ud", r4(importe != null ? importe / q : l.precio || 0)];
+        });
         if (ls.length) { lineas.splice(0, lineas.length, ...ls); pintar(sh); tot(sh); }
-        if (d.proveedor) { const sel = $("#a-p", sh); const p = S.proveedores.find((x) => x.toLowerCase() === d.proveedor.toLowerCase() || d.proveedor.toLowerCase().includes(x.toLowerCase())); const nombre = p || d.proveedor; if (!p) { S.proveedores.push(nombre); sel.insertAdjacentHTML("beforeend", `<option>${esc(nombre)}</option>`); } sel.value = nombre; }
+        if (d.proveedor) { const sel = $("#a-p", sh); const pv = d.proveedor.toLowerCase(); const p = S.proveedores.find((x) => x.toLowerCase() === pv || pv.includes(x.toLowerCase()) || x.toLowerCase().includes(pv)); const nombre = p || d.proveedor; if (!p) { S.proveedores.push(nombre); sel.insertAdjacentHTML("beforeend", `<option>${esc(nombre)}</option>`); } sel.value = nombre; }
         if (d.fecha && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha)) $("#a-f", sh).value = d.fecha;
-        numAlb = d.numero || "";
-        const suma = ls.reduce((s, l) => s + num(l[1]) * num(l[3]), 0); const ref = d.base || (d.total && d.iva ? d.total - d.iva : null);
+        numAlb = d.numero || ""; dupOk = false;
+        const suma = ls.reduce((s, l) => s + num(l[1]) * num(l[3]), 0); const ref = d.base ?? (d.total != null && d.iva != null ? d.total - d.iva : null);
         const cuadra = ref == null || Math.abs(ref - suma) < 0.06;
-        $("#ia-res", sh).innerHTML = `<div class="note ${cuadra ? "" : "warn"} mt-s">${I(cuadra ? "check" : "alert")}<div><b>Leído${d.numero ? " · albarán nº " + esc(d.numero) : ""}.</b> ${ls.length} productos · suma ${eur(suma)}${ref != null ? ` · base del albarán ${eur(ref)}` : ""}${d.total ? ` · total con IVA ${eur(d.total)}` : ""}.<br>${cuadra ? "Cuadra. Revisa las líneas y guarda." : "<b>No cuadra:</b> revisa las líneas comparando con la foto antes de guardar."}</div></div>`;
+        $("#ia-res", sh).innerHTML = `<div class="note ${cuadra ? "" : "warn"} mt-s">${I(cuadra ? "check" : "alert")}<div><b>Leído en ${seg} s${d.numero ? " · albarán nº " + esc(d.numero) : ""}.</b> ${ls.length} productos · suma ${eur(suma)}${ref != null ? ` · base del albarán ${eur(ref)}` : ""}${d.total != null ? ` · total con IVA ${eur(d.total)}` : ""}.<br>${cuadra ? "Cuadra. Revisa las líneas con la foto y guarda." : "<b>No cuadra:</b> revisa las líneas comparando con la foto antes de guardar."}${d.notas ? `<br><span class="tiny">Nota de la IA: ${esc(d.notas)}</span>` : ""}</div></div>`;
         toast("Albarán leído. Revísalo y guarda");
-      } catch (e) { console.error(e); $("#ia-res", sh).innerHTML = `<div class="note warn mt-s">${I("alert")}<div>No se ha podido leer: ${esc(e.message || e)}. Puedes apuntarlo a mano.</div></div>`; }
+      } catch (e) { console.error(e); $("#ia-res", sh).innerHTML = `<div class="note warn mt-s">${I("alert")}<div>${esc(e.message || e)}. Puedes apuntarlo a mano.</div></div>`; }
+      clearInterval(reloj);
       iaBtn.disabled = false; iaBtn.innerHTML = `${I("sparkle")} Volver a leer con IA`;
     };
     $("#f-cam", sh).onchange = (e) => subir(e.target); $("#f-gal", sh).onchange = (e) => subir(e.target);
     $("#a-add", sh).onclick = () => { lineas.push(["", "", "kg", ""]); pintar(sh); };
     $("#a-ok", sh).onclick = () => {
       const ls = lineas.filter((l) => l[0].trim() && num(l[1]) && num(l[3])).map((l) => [l[0].trim(), num(l[1]), l[2], num(l[3])]);
-      if (!ls.length && !fotos.length) return toast("Haz la foto o apunta algún producto");
-      const a = { id: uid(), proveedor: $("#a-p", sh).value, fecha: $("#a-f", sh).value, por: me().nombre, lineas: ls, fotos, foto: fotos[0] || null, numero: numAlb || "" };
+      if (!ls.length && !paraIA.length) return toast("Haz la foto o apunta algún producto");
+      const prov = $("#a-p", sh).value, fs = fotos.filter(Boolean);
+      // Igual que en Belle Époque: avisa si ya hay un albarán de ese proveedor con el mismo número
+      if (numAlb && !dupOk && S.albaranes.some((x) => x.numero && x.proveedor === prov && x.numero.replace(/\s/g, "").toLowerCase() === numAlb.replace(/\s/g, "").toLowerCase())) { dupOk = true; return toast("Ya hay un albarán de este proveedor con ese número. Si no es repetido, pulsa Guardar otra vez"); }
+      const a = { id: uid(), proveedor: prov, fecha: $("#a-f", sh).value, por: me().nombre, lineas: ls, fotos: fs, foto: fs[0] || null, numero: numAlb || "" };
       S.albaranes.push(a); aviso(`${me().nombre} subió un albarán de ${a.proveedor}`, "dueno", "#/d/compras"); save(); closeSheet(); toast("Albarán guardado"); render();
     };
   });

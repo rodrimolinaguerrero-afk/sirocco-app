@@ -1,68 +1,102 @@
 /* ===========================================================
    IA · Lee albaranes a partir de sus fotos (Gemini con Firebase AI Logic)
+   Mismo sistema que la app de Belle Époque: App Check (Fraud Defense),
+   esquema de respuesta fijo, modo «pensar poco» y lista de productos conocidos.
    Se carga solo si el negocio tiene "firebase" en sus datos.
    =========================================================== */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
-import { getAI, getGenerativeModel, GoogleAIBackend, Schema } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-ai.js";
+import { getAI, getGenerativeModel, GoogleAIBackend, VertexAIBackend, Schema } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-ai.js";
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app-check.js";
 
 const R = window.SIROCCO;
 const app = initializeApp(R.firebase, "ia");
 // Google exige App Check para usar la IA: demuestra que la petición sale de nuestra web
 if (R.recaptcha) initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(R.recaptcha), isTokenAutoRefreshEnabled: true });
-const ai = getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true });
+// "vertex" = Vertex AI (plan Blaze, como Belle Époque: más estable). Si no, Gemini Developer API (gratis).
+const ai = getAI(app, { backend: R.iaBackend === "vertex" ? new VertexAIBackend("global") : new GoogleAIBackend(), useLimitedUseAppCheckTokens: true });
 
-const linea = Schema.object({
-  properties: {
-    producto: Schema.string({ description: "Nombre del producto tal como aparece, limpio y en mayúscula inicial" }),
-    cantidad: Schema.number({ description: "Cantidad comprada en la unidad indicada" }),
-    unidad: Schema.string({ description: "Una de: kg, l, ud, caja, manojo" }),
-    precio: Schema.number({ description: "Precio por unidad SIN IVA, ya aplicado el descuento" }),
-    importe: Schema.number({ description: "Importe de la línea sin IVA" })
-  },
-  optionalProperties: ["importe"]
-});
+const n = (s) => Object.assign(s, { nullable: true });
 const esquema = Schema.object({
   properties: {
-    proveedor: Schema.string({ description: "Nombre comercial del proveedor (quien emite el albarán)" }),
-    numero: Schema.string({ description: "Número del albarán" }),
-    fecha: Schema.string({ description: "Fecha del albarán en formato AAAA-MM-DD" }),
-    lineas: Schema.array({ items: linea }),
-    base: Schema.number({ description: "Base imponible total sin IVA" }),
-    iva: Schema.number({ description: "Importe total de IVA" }),
-    total: Schema.number({ description: "Total del albarán con IVA" })
-  },
-  optionalProperties: ["numero", "fecha", "base", "iva", "total"]
+    proveedor: n(Schema.string({ description: "Nombre comercial del proveedor que EMITE el albarán (no el cliente)" })),
+    cif: n(Schema.string({ description: "CIF/NIF del proveedor" })),
+    numero: n(Schema.string({ description: "Número de albarán" })),
+    fecha: n(Schema.string({ description: "Fecha del albarán en formato AAAA-MM-DD" })),
+    lineas: Schema.array({
+      items: Schema.object({
+        properties: {
+          descripcion: Schema.string({ description: "Texto del producto tal cual aparece" }),
+          nombreGenerico: n(Schema.string({ description: "Nombre limpio y genérico del producto en español" })),
+          cantidad: n(Schema.number()),
+          unidad: n(Schema.string({ description: "kg, g, l, cl, ml, ud, caja, docena, manojo, bandeja, paquete, botella, lata, saco…" })),
+          precio: n(Schema.number({ description: "Precio unitario sin IVA" })),
+          descuento: n(Schema.number({ description: "Descuento en % si lo hay" })),
+          importe: n(Schema.number({ description: "Importe de la línea sin IVA" })),
+          cantidadBase: n(Schema.number({ description: "Cantidad total en kg (sólidos) o litros (líquidos)" })),
+          unidadBase: n(Schema.enumString({ enum: ["kg", "l", "ud"] }))
+        }
+      })
+    }),
+    base: n(Schema.number({ description: "Base imponible total (sin IVA)" })),
+    iva: n(Schema.number({ description: "Cuota total de IVA" })),
+    total: n(Schema.number({ description: "Total a pagar (con IVA)" })),
+    notas: n(Schema.string())
+  }
 });
 
-// Si un modelo está saturado o ya no existe, se prueba el siguiente
-const MODELOS = [R.modeloIA, "gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-latest"].filter((m, i, l) => m && l.indexOf(m) === i);
-const conf = { responseMimeType: "application/json", responseSchema: esquema, temperature: 0 };
+const hoy = () => new Date().toISOString().slice(0, 10);
+const prompt = (catalogo) => `Eres el administrativo de un restaurante en España (${R.nombre}, ${R.localidad}). Lee este albarán de proveedor (puede tener varias páginas o fotos, son el mismo documento) y extrae los datos. Hoy es ${hoy()}.
 
-const INSTRUCCIONES = `Eres un asistente que pasa a datos los albaranes de proveedores de un restaurante en España.
-Te doy las fotos de un albarán (puede tener varias hojas; trátalas como un único albarán).
-Devuelve el proveedor, el número, la fecha y TODAS las líneas de producto.
 Reglas:
-- "precio" es el precio por unidad SIN IVA y con el descuento ya aplicado. Si solo aparece el importe de la línea, calcula precio = importe / cantidad.
-- "unidad": kg para kilos o gramos (convierte gramos a kg), l para litros, ud para unidades/piezas, caja para cajas o bultos, manojo para manojos.
-- Usa punto decimal en los números. No inventes líneas: si algo no se lee, omítelo.
-- No incluyas como líneas los portes, envases retornables ni subtotales.`;
+- El proveedor es quien EMITE el albarán. El cliente es el restaurante${R.cif ? ` (NIF ${R.cif})` : ""}: nunca pongas al restaurante como proveedor${R.cif ? " ni su NIF como cif" : ""}.
+- Los datos del proveedor pueden estar arriba, abajo (pie de página) o solo en un logotipo. "proveedor": el nombre comercial con el que se le conoce; si solo hay razón social, esa.
+- "numero": el número de albarán tal cual, con su serie si la tiene. Palabras como "Duplicado" o "Copia" NO son parte del número.
+- Fechas españolas día/mes/año → AAAA-MM-DD. Si el año se lee mal, usa el más probable (los albaranes son de estos días) y avísalo en "notas".
+- Números con punto decimal (1.234,56 → 1234.56; 22,7500 → 22.75).
+- Una entrada en "lineas" por cada artículo. Copia "descripcion" tal cual. Las filas de debajo de un artículo con LOTE, ORIGEN, FAO, caducidad, etc. son datos de ESE artículo: no son líneas nuevas.
+- "cantidad" y "unidad": si hay columnas de CAJAS/BULTOS y de KILOS, usa los KILOS (unidad "kg"). Si no hay columna de unidad: fruta, verdura, pescado, marisco y carne se venden casi siempre por kg (una cantidad con decimales como 4,50 o 0,74 es kg); si parece por piezas o manojos usa "ud" y explícalo en "notas".
+- "precio" es el precio por unidad e "importe" el total de la línea, ambos SIN IVA salvo que el albarán solo muestre precios con IVA (indícalo en notas). Si hay descuento (DTO, %Dto), ponlo en "descuento".
+- "base": base imponible total; "iva": suma de cuotas de IVA; "total": total a pagar.
+- "cantidadBase" y "unidadBase": cantidad total en kg (sólidos) o litros (líquidos), deducida de la unidad o de la descripción (2 × "ACEITE 5L" → 10 l; 3 × "BOLSA 2,5KG" → 7.5 kg). Si se vende por piezas y no se sabe el peso, unidadBase "ud" y cantidadBase = número de piezas.
+- "nombreGenerico": nombre corto y claro, sin marca ni formato ("PECHUGA POLLO FIL." → "Pechuga de pollo").${catalogo.length ? ` Si el producto es uno de esta lista de productos ya conocidos, usa EXACTAMENTE ese nombre:\n${catalogo.join(" | ")}` : ""}
+- Portes, envases o recargos del pie: añádelos como líneas aparte.
+- Si un dato no aparece o no se lee, pon null. No inventes nada.`;
+
+const MODELO = R.modeloIA || "gemini-3.8-flash";
+const conf = { responseMimeType: "application/json", responseSchema: esquema };
+const modelo = (ahorro) => getGenerativeModel(ai, { model: MODELO, generationConfig: ahorro ? { ...conf, thinkingConfig: { thinkingLevel: "low" } } : conf });
+const conLimite = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+
+function textoError(e) {
+  const m = String(e?.message || e).toLowerCase();
+  if (m === "timeout") return "La IA está tardando demasiado. Vuelve a intentarlo en un momento o apúntalo a mano";
+  if (m.includes("app check") || m.includes("appcheck") || m.includes("401")) return "Google no ha aceptado el permiso de App Check (la clave de Fraud Defense)";
+  if (m.includes("high demand") || m.includes("overloaded") || m.includes("503") || m.includes("500")) return "Google tiene la IA saturada ahora mismo. Prueba otra vez en unos minutos";
+  if (m.includes("429") || m.includes("quota") || m.includes("resource_exhausted")) return "Se ha superado el límite de uso de la IA. Espera un minuto y vuelve a probar";
+  if (m.includes("404") || m.includes("not found") || m.includes("no longer available")) return `El modelo «${MODELO}» ya no está disponible`;
+  if (m.includes("json")) return "La IA devolvió una respuesta que no se pudo entender. Vuelve a intentarlo";
+  if (m.includes("fetch") || m.includes("network")) return "Sin conexión con la IA. Comprueba internet y vuelve a intentarlo";
+  return "No se pudo leer el albarán. Vuelve a intentarlo o apúntalo a mano";
+}
 
 window.IA = {
-  async leerAlbaran(fotos) {
-    const partes = fotos.map((d) => ({ inlineData: { mimeType: (d.match(/^data:([^;]+);/) || [])[1] || "image/jpeg", data: d.split(",")[1] } }));
-    let ultimo;
-    for (const m of MODELOS) {
-      try {
-        const r = await Promise.race([getGenerativeModel(ai, { model: m, generationConfig: conf }, { timeout: 70000 }).generateContent([INSTRUCCIONES, ...partes]), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 75000))]);
-        return JSON.parse(r.response.text());
-      } catch (e) {
-        ultimo = e; console.warn("IA", m, e.message);
-        if (!/\[(404|429|500|503)|high demand|no longer available|timeout|abort/i.test(e.message || "")) break;
+  /** fotos: dataURLs (imágenes o PDF). catalogo: nombres de productos ya conocidos. */
+  async leerAlbaran(fotos, catalogo = []) {
+    const partes = [{ text: prompt(catalogo.slice(0, 600)) }, ...fotos.map((d) => ({ inlineData: { mimeType: (d.match(/^data:([^;]+);/) || [])[1] || "image/jpeg", data: d.split(",")[1] } }))];
+    try {
+      let r;
+      try { r = await conLimite(modelo(true).generateContent(partes), 100000); }
+      catch (e) {
+        const m = String(e?.message || e).toLowerCase();
+        if (!m.includes("thinking") && !m.includes("400")) throw e;
+        r = await conLimite(modelo(false).generateContent(partes), 100000); // el modelo no admite el modo ahorro
       }
+      const d = JSON.parse(r.response.text().replace(/^```(json)?|```$/g, "").trim());
+      return { ...d, lineas: d.lineas || [] };
+    } catch (e) {
+      console.error("[IA] Error leyendo el albarán", e);
+      throw new Error(textoError(e));
     }
-    if (/high demand|timeout|\[(429|500|503)/i.test(ultimo?.message || "")) throw new Error("Google tiene la IA saturada ahora mismo. Prueba otra vez en unos minutos");
-    throw ultimo;
   }
 };
 window.dispatchEvent(new Event("ia-lista"));
