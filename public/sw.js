@@ -1,9 +1,9 @@
 /* Sirocco · funciona sin conexión y se actualiza sola */
-const CACHE = "sirocco-v11";
+const CACHE = "sirocco-v12";
 const FILES = ["./", "./index.html", "./manifest.json", "./css/app.css?v=2", "./js/data.js?v=7", "./js/app.js?v=5",
   "./img/logo-light.png", "./img/logo-dark.png", "./img/terraza.jpg", "./img/azulejo.jpg", "./img/paella.jpg", "./img/pulpo.jpg",
   "./img/burrata.jpg", "./img/calamar.jpg", "./img/ilu-entrantes.png", "./img/ilu-pasta.png", "./img/ilu-pescado.png", "./img/ilu-postre.png",
-  "./img/icon-192.png", "./img/icon-512.png", "./panel.html", "./css/panel.css?v=7", "./js/panel.js?v=9"];
+  "./img/icon-192.png", "./img/icon-512.png", "./panel.html", "./css/panel.css?v=8", "./js/panel.js?v=10"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== CACHE).map((x) => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener("fetch", (e) => {

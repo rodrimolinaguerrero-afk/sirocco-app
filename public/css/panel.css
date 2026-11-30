@@ -230,3 +230,9 @@ textarea.cell-in{resize:none;min-height:0;line-height:1.35;font-family:var(--san
 .tb-n{font-family:var(--serif);font-weight:700;font-size:44px;line-height:1.05;font-feature-settings:"lnum" 1}
 .tb-n span{font-family:var(--sans);font-size:14px;font-weight:500;color:var(--muted)}.tb.total .tb-n span{color:rgba(255,255,255,.65)}
 .tb-s{font-size:12.5px;color:var(--muted)}.tb.total .tb-s{color:rgba(255,255,255,.65)}
+.tb-rows{margin-top:10px;border-top:1px solid var(--line-2)}
+.tb-rows div{display:grid;grid-template-columns:80px 1fr auto;gap:8px;padding:7px 0;border-bottom:1px solid var(--line-2);font-size:13.5px;align-items:baseline}
+.tb-rows div:last-child{border-bottom:0}
+.tb-rows span{color:var(--muted)}.tb-rows em{font-style:normal;color:var(--muted);font-size:12.5px}
+.tb.total .tb-rows{border-top-color:rgba(255,255,255,.15)}.tb.total .tb-rows div{border-bottom-color:rgba(255,255,255,.15)}
+.tb.total .tb-rows span,.tb.total .tb-rows em{color:rgba(255,255,255,.65)}
