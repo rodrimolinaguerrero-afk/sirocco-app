@@ -820,6 +820,12 @@ function vacUsadas(uidx, est) {
   const y = today().slice(0, 4), ini = y + "-01-01", fin = y + "-12-31";
   return S.ausencias.filter((a) => a.uid === uidx && a.tipo === "vacaciones" && a.estado === est).reduce((n, a) => { const d = a.desde < ini ? ini : a.desde, h = a.hasta > fin ? fin : a.hasta; return h < d ? n : n + Math.round((new Date(h + "T12:00") - new Date(d + "T12:00")) / 864e5) + 1; }, 0);
 }
+// Días pedidos este año (médico, asunto personal…): total y por motivo. Solo cuentan los aprobados
+function diasPedidos(uidx) {
+  const y = today().slice(0, 4), ini = y + "-01-01", fin = y + "-12-31", por = {}; let tot = 0;
+  S.ausencias.filter((a) => a.uid === uidx && (a.tipo === "dia" || a.tipo === "medica") && a.estado !== "rechazada" && a.estado !== "pendiente").forEach((a) => { const d = a.desde < ini ? ini : a.desde, h = (a.hasta || a.desde) > fin ? fin : a.hasta || a.desde; if (h < d) return; const n = Math.round((new Date(h + "T12:00") - new Date(d + "T12:00")) / 864e5) + 1; const k = a.tipo === "medica" ? "Médico" : a.motivo || "Otro"; por[k] = (por[k] || 0) + n; tot += n; });
+  return { tot, txt: Object.entries(por).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(" · ") };
+}
 const saldoVac = (u) => { const tot = diasVacAno(u), us = vacUsadas(u.id, "aprobada"), pe = vacUsadas(u.id, "pendiente"); return { tot, us, pe, quedan: tot - us }; };
 const cubreAus = (a, d) => a.estado !== "rechazada" && a.desde <= d && (a.hasta || a.desde) >= d;
 function calAusHTML() {
@@ -831,7 +837,7 @@ function calAusHTML() {
     <div class="aus-cal-w"><table class="aus-cal"><thead><tr><th></th>${dias.map((d) => { const w = new Date(d + "T12:00").getDay(); return `<th class="${w === 0 || w === 6 ? "fin" : ""} ${d === today() ? "hoy" : ""}"><small>${+d.slice(8) === 1 ? ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"][+d.slice(5, 7) - 1] : "DLMXJVS"[w]}</small>${+d.slice(8)}</th>`; }).join("")}</tr></thead>
     <tbody>${gente.map((u) => `<tr><th>${esc(u.nombre)}</th>${dias.map((d) => { const w = new Date(d + "T12:00").getDay(); const x = S.ausencias.find((a) => a.uid === u.id && cubreAus(a, d)); return `<td class="${w === 0 || w === 6 ? "fin" : ""} ${d === today() ? "hoy" : ""}">${x ? `<span class="aus-c ${x.estado === "pendiente" ? "pend" : ""}" style="--c:${COL_AUS[x.tipo] || COL_AUS.medica}" title="${esc(u.nombre)}: ${esc(tipoAus(x))}${x.nota ? " · " + esc(x.nota) : ""}${x.estado === "pendiente" ? " (pendiente)" : ""}"></span>` : ""}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>
     <div class="aus-ley" style="padding:10px 14px 0"><span><i style="background:${COL_AUS.vacaciones}"></i>Vacaciones</span><span><i style="background:${COL_AUS.dia}"></i>Día pedido</span><span><i class="pend"></i>Pendiente</span></div>
-    <div class="vac-saldos">${gente.map((u) => { const s = saldoVac(u); return `<div class="vs ${s.quedan < 0 ? "mal" : ""}"><b>${esc(u.nombre)}</b><span class="vs-n num">${s.quedan}</span><small>días le quedan de ${s.tot}${s.pe ? ` · <em>${s.pe} pend.</em>` : ""}</small></div>`; }).join("")}</div></div>`;
+    <div class="vac-saldos">${gente.map((u) => { const s = saldoVac(u); return `<div class="vs ${s.quedan < 0 ? "mal" : ""}"><b>${esc(u.nombre)}</b><span class="vs-n num">${s.quedan}</span><small>días le quedan de ${s.tot}${s.pe ? ` · <em>${s.pe} pend.</em>` : ""}</small>${(() => { const p = diasPedidos(u.id); return `<div class="vs-p">${p.tot ? `<b>${p.tot} ${p.tot === 1 ? "día pedido" : "días pedidos"}</b><span>${esc(p.txt)}</span>` : `<span>Ningún día pedido</span>`}</div>`; })()}</div>`; }).join("")}</div></div>`;
 }
 function corregirSheet(f) {
   const d = new Date(f.ts);

@@ -266,3 +266,5 @@ textarea.cell-in{resize:none;min-height:0;line-height:1.35;font-family:var(--san
 .vs{border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;background:#fff}
 .vs b{font-size:14px}.vs-n{font-size:28px;font-weight:700;color:#2E9E6A;line-height:1.1}.vs small{font-size:12px;color:#7A7F80}.vs em{color:#9A6B1F;font-style:normal;font-weight:600}
 .vs.mal .vs-n{color:var(--red)}
+
+.vs-p{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:1px;font-size:12px;color:#7A7F80}.vs-p b{font-size:13px;color:#2C6E91}
