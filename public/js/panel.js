@@ -113,9 +113,9 @@ function vLogin() {
 }
 
 /* ---------- Estructura ---------- */
-const NAV = [["resumen", "home", "Resumen"], ["reservas", "cal", "Reservas"], ["personal", "users", "Personal"], ["compras", "receipt", "Compras y facturas"], ["costes", "chart", "Costes de platos"], ["menu", "coffee", "Menú del día"]];
+const NAV = [["resumen", "home", "Mi negocio"], ["reservas", "cal", "Reservas"], ["personal", "users", "Personal"], ["compras", "receipt", "Gastos y facturas"], ["costes", "chart", "Costes de platos"], ["menu", "coffee", "Menú del día"]];
 function shell(sec, title, body, actions = "") {
-  const cnt = { reservas: pendientes().length, personal: solicitudes().length, compras: cuadre(mesActivo()).filter((c) => c.estado !== "ok").length };
+  const cnt = { reservas: pendientes().length, personal: solicitudes().length, compras: cuadre(mesActivo()).filter((c) => c.estado === "mal").length };
   root.innerHTML = `<div class="shell"><aside class="side">
     <img class="logo" src="img/logo-light.png" alt="Sirocco">
     <nav aria-label="Secciones">${NAV.map(([k, ic, t]) => `<a href="#${k}" class="${k === sec ? "on" : ""}">${I(ic)}${t}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</a>`).join("")}
@@ -139,11 +139,11 @@ function vResumen() {
   const maxP = Math.max(8, ...paxDia);
   const recs = S.recetas.map((r) => ({ r, c: costeReceta(r) })).sort((a, b) => b.c.fc - a.c.fc);
   const avisos = S.avisos.slice(0, 6);
-  shell("resumen", "Resumen", `
+  shell("resumen", "Mi negocio", `
   <div class="g g4">
     <a class="card kpi teal" href="#reservas" style="text-decoration:none"><span class="ic">${I("cal")}</span><small>Reservas hoy</small><b class="num">${rs.length}</b><div class="sub">${pax} comensales${pendientes().length ? ` · ${pendientes().length} por confirmar` : ""}</div></a>
     <a class="card kpi" href="#personal" style="text-decoration:none;color:inherit"><span class="ic">${I("clock")}</span><small>Trabajando ahora</small><b class="num">${dentro.length}<span style="font-size:22px;color:var(--muted)"> / ${equipo().length}</span></b><div class="sub">${dentro.map((u) => esc(u.nombre)).join(", ") || "Nadie ha fichado aún"}</div></a>
-    <a class="card kpi" href="#compras" style="text-decoration:none;color:inherit"><span class="ic">${I("receipt")}</span><small>Gasto en proveedores · ${MESES[+mes.slice(5) - 1]}</small><b class="num" style="font-size:34px">${eur(gasto)}</b><div class="sub">${cs.filter((c) => c.estado !== "ok").length} facturas por revisar</div></a>
+    <a class="card kpi" href="#compras" style="text-decoration:none;color:inherit"><span class="ic">${I("receipt")}</span><small>Gasto esta semana</small><b class="num" style="font-size:34px">${eur(sumEn(rango(today(), "semana")))}</b><div class="sub">Este mes ${eur(sumEn(rango(today(), "mes")))} · ${(() => { const n = cs.filter((c) => c.estado === "mal").length; return n ? `<b style="color:var(--red)">${n} ${n === 1 ? "factura no cuadra" : "facturas no cuadran"}</b>` : "Facturas al día"; })()}</div></a>
     <a class="card kpi" href="#personal?t=ausencias" style="text-decoration:none;color:inherit"><span class="ic">${I("bell")}</span><small>Solicitudes del equipo</small><b class="num">${solicitudes().length}</b><div class="sub">${solicitudes().length ? "Vacaciones o justificantes" : "Todo al día"}</div></a>
   </div>
   <div class="g g21 mt">
@@ -158,11 +158,44 @@ function vResumen() {
     <div class="card"><div class="card-h"><h2>Comensales · 7 días</h2></div>
       <div class="vbars">${semana.map((d, i) => `<div class="vb ${i === 0 ? "today" : ""}"><b class="num">${paxDia[i] || ""}</b><i style="height:${Math.max(3, (paxDia[i] / maxP) * 120)}px"></i><span>${i === 0 ? "Hoy" : DIAS[new Date(d + "T12:00").getDay()]}</span></div>`).join("")}</div></div>
     <div class="card"><div class="card-h"><h2>Personal ahora</h2><a class="link" href="#personal">Fichajes →</a></div>
-      <div class="list">${equipo().map((u) => { const st = estado(u.id); const l = fichDia(u.id, today()); return `<div class="it"><div class="ava">${ini(u.nombre)}</div><div style="flex:1"><b>${esc(u.nombre)}</b><div class="tiny muted">${esc(u.puesto)} · ${esc((S.horario[u.id] || [])[wd(today())] || "")}</div></div><div style="text-align:right"><span class="badge ${st === "dentro" ? "ok" : st === "pausa" ? "warn" : "grey"}">${st === "dentro" ? "Dentro" : st === "pausa" ? "En pausa" : "Fuera"}</span><div class="tiny muted num" style="margin-top:3px">${l.length ? horas(trabajado(l)) : ""}</div></div></div>`; }).join("")}</div></div>
+      <div class="list">${equipo().map((u) => { const st = estado(u.id); const l = fichDia(u.id, today()); return `<div class="it"><div class="ava">${ini(u.nombre)}</div><div style="flex:1"><b>${esc(u.nombre)}</b><div class="tiny muted">${esc(u.puesto)} · ${esc((S.horario[u.id] || [])[wd(today())] || "")}</div></div><div style="text-align:right"><span class="badge ${st === "dentro" ? "ok" : st === "pausa" ? "warn" : "grey"}">${st === "dentro" ? "Trabajando" : st === "pausa" ? "En pausa" : "Descansando"}</span><div class="tiny muted num" style="margin-top:3px">${l.length ? horas(trabajado(l)) : ""}</div></div></div>`; }).join("")}</div></div>
     <div class="card"><div class="card-h"><h2>Platos que menos dejan</h2><a class="link" href="#costes">Costes →</a></div>
       <div class="list">${recs.slice(0, 5).map(({ r, c }) => `<a class="it" href="#costes?r=${r.id}" style="text-decoration:none;color:inherit"><div style="flex:1"><b>${esc(r.plato)}</b><div class="tiny muted">Coste ${eur(c.coste)} · Carta ${eur(r.precio)}</div></div>${fcBadge(c.fc)}</a>`).join("")}</div></div>
-  </div>`, `<button class="btn" data-act="nueva-res">${I("plus")} Nueva reserva</button>`);
+  </div>
+  ${marketing()}`, `<button class="btn" data-act="nueva-res">${I("plus")} Nueva reserva</button>`);
   $$("[data-res]").forEach((tr) => (tr.onclick = () => resModal(S.reservas.find((r) => r.id === tr.dataset.res))));
+}
+
+
+/* ---------- Marketing (ClickNoise) ---------- */
+// Datos de ejemplo: seguidores y publicaciones son los reales de Instagram (30/11/2026); el resto se llenará con ClickNoise (Metricool)
+const MKT = {
+  seguidores: 2795, publicaciones: 1276, crecimiento: 2.4,
+  alcance: [14200, 15800, 13900, 17400, 19100, 18300, 21600], alcanceMes: 21600, alcanceAntes: 18300,
+  interacciones: 1840, interAntes: 1530, visitasWeb: 3120, visitasAntes: 2870, clicsReservar: 214, clicsAntes: 176,
+  top: [["img/paella.jpg", "Paella de marisco", 9800, 412], ["img/pulpo.jpg", "Pulpo a la brasa", 7600, 355], ["img/burrata.jpg", "Burrata", 5400, 238]],
+  proximas: [["Mañana", "Reel · Menú de grupo Navidad"], ["Jueves", "Historia · Menú del día"], ["Sábado", "Post · Terraza al sol"]],
+  cita: "Sesión de fotos de platos de Navidad"
+};
+const varPct = (a, b) => { const v = (a - b) / b * 100; return `<span style="color:${v >= 0 ? "var(--olive)" : "var(--red)"};font-weight:600">${v >= 0 ? "▲" : "▼"} ${Math.abs(v).toFixed(0)} %</span>`; };
+const miles = (n) => n.toLocaleString("es-ES");
+function marketing() {
+  const m = MKT, mx = Math.max(...m.alcance);
+  const mesesN = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setMonth(d.getMonth() - 6 + i); return MESES[d.getMonth()].slice(0, 3); });
+  return `<div class="between mt-l" style="margin-bottom:14px"><div class="row"><h2 style="font-size:30px">Marketing</h2><span class="badge grey">Con ClickNoise</span></div><span class="tiny muted">Datos de ejemplo hasta conectar las estadísticas de ClickNoise</span></div>
+  <div class="g g4">
+    <div class="card kpi"><span class="ic">${I("insta")}</span><small>Seguidores en Instagram</small><b class="num">${miles(m.seguidores)}</b><div class="sub">${varPct(100 + m.crecimiento, 100)} este mes · ${miles(m.publicaciones)} publicaciones</div></div>
+    <div class="card kpi"><span class="ic">${I("chart")}</span><small>Alcance este mes</small><b class="num">${miles(m.alcanceMes)}</b><div class="sub">${varPct(m.alcanceMes, m.alcanceAntes)} vs mes anterior</div></div>
+    <div class="card kpi"><span class="ic">${I("star")}</span><small>Interacciones</small><b class="num">${miles(m.interacciones)}</b><div class="sub">${varPct(m.interacciones, m.interAntes)} · me gusta, comentarios y guardados</div></div>
+    <div class="card kpi teal"><span class="ic">${I("cal")}</span><small>Clics en «Reservar»</small><b class="num">${miles(m.clicsReservar)}</b><div class="sub">${varPct(m.clicsReservar, m.clicsAntes).replace(/var\(--olive\)/, "#BFE3B5")} · desde redes y web</div></div>
+  </div>
+  <div class="g g3 mt">
+    <div class="card"><div class="card-h"><h2>Alcance · 7 meses</h2></div><div class="vbars">${m.alcance.map((v, i) => `<div class="vb ${i === 6 ? "today" : ""}"><b class="num" style="font-size:11px">${(v / 1000).toFixed(1).replace(".", ",")}k</b><i style="height:${(v / mx) * 120}px"></i><span>${mesesN[i]}</span></div>`).join("")}</div></div>
+    <div class="card"><div class="card-h"><h2>Lo que mejor funciona</h2></div><div class="list">${m.top.map(([img, t, al, int]) => `<div class="it"><img src="${img}" alt="" style="width:48px;height:48px;border-radius:10px;object-fit:cover"><div style="flex:1"><b>${t}</b><div class="tiny muted">${miles(al)} de alcance · ${int} interacciones</div></div></div>`).join("")}</div></div>
+    <div class="card"><div class="card-h"><h2>Próximamente</h2></div><div class="list">${m.proximas.map(([d, t]) => `<div class="it"><span class="badge">${d}</span><div style="flex:1">${t}</div></div>`).join("")}</div>
+      <div class="note mt">${I("cal")}<div><b>Próxima cita con ClickNoise</b><br>${m.cita} · <span class="muted">fecha por confirmar</span></div></div>
+      <div class="between mt small"><span class="muted">Visitas a la web este mes</span><b class="num">${miles(m.visitasWeb)} ${varPct(m.visitasWeb, m.visitasAntes)}</b></div></div>
+  </div>`;
 }
 
 /* ---------- Reservas ---------- */
@@ -276,10 +309,11 @@ function descargarCSV() {
 /* ---------- Compras ---------- */
 let PQ = "";
 function vCompras(q) {
-  const t = q.get("t") || "facturas"; const mes = mesActivo(); const cs = cuadre(mes); const total = cs.reduce((a, c) => a + c.sum, 0);
-  const seg = `<div class="seg">${[["facturas", "Facturas del mes"], ["albaranes", "Albaranes"], ["precios", "Precios de productos"]].map(([k, n]) => `<button class="${t === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("")}</div>`;
+  const t = q.get("t") || "gastos"; const mes = mesActivo(); const cs = cuadre(mes); const total = cs.reduce((a, c) => a + c.sum, 0);
+  const seg = `<div class="seg">${[["gastos", "Gastos"], ["facturas", "Facturas del mes"], ["albaranes", "Albaranes"], ["precios", "Precios de productos"]].map(([k, n]) => `<button class="${t === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("")}</div>`;
   let body = "";
-  if (t === "facturas") {
+  if (t === "gastos") body = gastos();
+  else if (t === "facturas") {
     const maxS = Math.max(...cs.map((c) => c.sum), 1);
     body = `<div class="g g12 mt"><div class="card"><div class="eyebrow">Gasto · ${MESES[+mes.slice(5) - 1]} ${mes.slice(0, 4)}</div><div class="num" style="font-family:var(--serif);font-size:44px;font-weight:600;margin:6px 0 18px">${eur(total)}</div>
       <div class="bars">${cs.map((c) => `<div class="barrow"><span>${esc(c.p)}</span><div class="bar"><i style="width:${(c.sum / maxS) * 100}%"></i></div><b class="num" style="text-align:right">${eur(c.sum)}</b></div>`).join("")}</div></div>
@@ -297,7 +331,10 @@ function vCompras(q) {
     ${ps.map((p) => { const d = p.antes ? (p.precio - p.antes) / p.antes * 100 : 0; return `<tr><td><b>${esc(p.nombre)}</b></td><td>${esc(p.prov)}</td><td>${fechaCorta(p.fecha)}</td><td class="r num"><b>${eur(p.precio)}</b>/${p.ud}</td><td class="r num muted">${p.antes ? eur(p.antes) : "—"}</td><td class="r num" style="color:${d > 0.5 ? "var(--red)" : d < -0.5 ? "var(--olive)" : "inherit"};font-weight:600">${p.antes && Math.abs(d) >= 0.5 ? (d > 0 ? "▲ " : "▼ ") + Math.abs(d).toFixed(1).replace(".", ",") + " %" : "="}</td><td class="r num">${p.ud === "kg" || p.ud === "l" ? eur(p.precio * 0.2) : "—"}</td></tr>`; }).join("")}
     </tbody></table></div><p class="tiny muted">Los precios salen solos de los albaranes que sube el equipo desde el móvil.</p>`;
   }
-  shell("compras", "Compras y facturas", seg + body);
+  shell("compras", "Gastos y facturas", seg + body);
+  $$("[data-gm]").forEach((b) => (b.onclick = () => { GP.modo = b.dataset.gm; GP.ref = today(); render(); }));
+  $$("[data-gs]").forEach((b) => (b.onclick = () => { GP.ref = +b.dataset.gs ? mover(GP.ref, +b.dataset.gs) : today(); render(); }));
+  $$("[data-gp]").forEach((b) => (b.onclick = () => { GP.ref = b.dataset.gp; render(); }));
   $$("[data-t]").forEach((b) => (b.onclick = () => (location.hash = "#compras?t=" + b.dataset.t)));
   $$("[data-pv]").forEach((tr) => (tr.onclick = () => facturaModal(tr.dataset.pv, mes)));
   $$("[data-al]").forEach((tr) => (tr.onclick = () => { const a = S.albaranes.find((x) => x.id === tr.dataset.al); modal(`<div class="between"><h2>${esc(a.proveedor)}</h2><b class="num" style="font-family:var(--serif);font-size:26px">${eur(totAlb(a))}</b></div><p class="muted" style="margin-top:-6px">${fechaLarga(a.fecha)} · subido por ${esc(a.por)}</p>${a.foto ? `<img src="${a.foto}" alt="Albarán" style="width:100%;border-radius:12px;margin-bottom:12px">` : ""}<table class="tbl"><thead><tr><th>Producto</th><th class="r">Cantidad</th><th class="r">Precio</th><th class="r">Total</th></tr></thead><tbody>${a.lineas.map((l) => `<tr><td>${esc(l[0])}</td><td class="r">${String(l[1]).replace(".", ",")} ${l[2]}</td><td class="r num">${eur(l[3])}</td><td class="r num">${eur(l[1] * l[3])}</td></tr>`).join("")}</tbody></table><div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cerrar</button></div>`); }));
@@ -311,6 +348,46 @@ function facturaModal(p, mes) {
     <div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cancelar</button><button class="btn" id="fok">Comprobar</button></div>`, (m) => {
     $("#fok", m).onclick = () => { const v = num($("#fi", m).value); if (!v) return toast("Pon el importe"); if (c.f) c.f.importe = v; else S.facturas.push({ id: uid(), proveedor: p, mes, importe: v }); save(); closeModal(); const d = v - c.sum; toast(Math.abs(d) < 0.05 ? "La factura cuadra con los albaranes" : `Diferencia de ${eur(d)}`); render(); };
   });
+}
+
+
+/* ---------- Gastos por día, semana o mes ---------- */
+const GP = { modo: "semana", ref: today() };
+function rango(ref, modo = GP.modo) {
+  if (modo === "dia") return [ref, ref];
+  if (modo === "semana") { const l = lunesDe(ref); return [l, addDays(l, 6)]; }
+  const d = new Date(ref + "T12:00"); const a = iso(new Date(d.getFullYear(), d.getMonth(), 1)); const b = iso(new Date(d.getFullYear(), d.getMonth() + 1, 0)); return [a, b];
+}
+function mover(ref, n, modo = GP.modo) { if (modo === "dia") return addDays(ref, n); if (modo === "semana") return addDays(ref, 7 * n); const d = new Date(ref + "T12:00"); return iso(new Date(d.getFullYear(), d.getMonth() + n, 1)); }
+const albEn = ([a, b]) => S.albaranes.filter((x) => x.fecha >= a && x.fecha <= b);
+const sumEn = (r) => albEn(r).reduce((s, x) => s + totAlb(x), 0);
+function nombreRango([a, b], modo = GP.modo) {
+  if (modo === "dia") return a === today() ? "Hoy" : fechaLarga(a);
+  if (modo === "semana") return `Semana del ${fechaCorta(a)} al ${fechaCorta(b)}`;
+  const d = new Date(a + "T12:00"); return `${MESES[d.getMonth()].charAt(0).toUpperCase() + MESES[d.getMonth()].slice(1)} ${d.getFullYear()}`;
+}
+function gastos() {
+  const r = rango(GP.ref), prev = rango(mover(GP.ref, -1)), tot = sumEn(r), tPrev = sumEn(prev);
+  const serie = Array.from({ length: 8 }, (_, i) => { const ref = mover(GP.ref, i - 7); const rr = rango(ref); return { ref, rr, v: sumEn(rr) }; });
+  const mx = Math.max(1, ...serie.map((s) => s.v));
+  const lbl = (s) => { const d = new Date(s.rr[0] + "T12:00"); return GP.modo === "dia" ? `${DIAS[d.getDay()]} ${d.getDate()}` : GP.modo === "semana" ? `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}` : MESES[d.getMonth()].slice(0, 3); };
+  const al = albEn(r).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const porProv = {}; al.forEach((a) => (porProv[a.proveedor] = (porProv[a.proveedor] || 0) + totAlb(a)));
+  const pp = Object.entries(porProv).sort((a, b) => b[1] - a[1]); const mp = Math.max(1, ...pp.map((x) => x[1]));
+  const actual = rango(today());
+  const dif = tPrev ? (tot - tPrev) / tPrev * 100 : null;
+  return `<div class="between mt" style="flex-wrap:wrap">
+    <div class="seg">${[["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"]].map(([k, n]) => `<button class="${GP.modo === k ? "on" : ""}" data-gm="${k}">${n}</button>`).join("")}</div>
+    <div class="row"><button class="btn sm outline" data-gs="-1" aria-label="Anterior">${I("back")}</button><b style="font-size:15px;min-width:220px;text-align:center">${nombreRango(r)}</b><button class="btn sm outline" data-gs="1" aria-label="Siguiente">${I("next")}</button>${r[0] !== actual[0] ? `<button class="link" data-gs="0">Ir a hoy</button>` : ""}</div></div>
+  <div class="g g12 mt">
+    <div class="card"><div class="eyebrow">Gasto ${GP.modo === "dia" ? "del día" : GP.modo === "semana" ? "de la semana" : "del mes"}</div>
+      <div class="num" style="font-family:var(--serif);font-size:48px;font-weight:600;margin:6px 0 4px">${eur(tot)}</div>
+      <div class="small muted">${al.length} albaranes · ${dif === null ? "sin datos del periodo anterior" : `<span style="color:${dif > 0 ? "var(--red)" : "var(--olive)"};font-weight:600">${dif > 0 ? "▲" : "▼"} ${Math.abs(dif).toFixed(0)} %</span> que ${GP.modo === "dia" ? "el día anterior" : GP.modo === "semana" ? "la semana anterior" : "el mes anterior"} (${eur(tPrev)})`}</div>
+      <div class="bars mt-l">${pp.map(([p, v]) => `<div class="barrow"><span>${esc(p)}</span><div class="bar"><i style="width:${(v / mp) * 100}%"></i></div><b class="num" style="text-align:right">${eur(v)}</b></div>`).join("") || '<div class="empty small">No hay albaranes en este periodo.</div>'}</div></div>
+    <div class="card"><div class="card-h"><h2>${GP.modo === "dia" ? "Últimos 8 días" : GP.modo === "semana" ? "Últimas 8 semanas" : "Últimos 8 meses"}</h2><span class="tiny muted">Pulsa una barra para verla</span></div>
+      <div class="vbars" style="height:200px">${serie.map((s, i) => `<button class="vb ${i === 7 ? "today" : ""}" data-gp="${s.ref}" style="background:none;border:0;padding:0;cursor:pointer"><b class="num" style="font-size:11px">${s.v ? Math.round(s.v).toLocaleString("es-ES") + " €" : ""}</b><i style="height:${Math.max(3, (s.v / mx) * 140)}px"></i><span>${lbl(s)}</span></button>`).join("")}</div></div>
+  </div>
+  <div class="card pad0 mt"><div class="card-h" style="padding:18px 20px 0"><h2>Albaranes del periodo</h2></div>${al.length ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Proveedor</th><th>Productos</th><th>Subido por</th><th class="r">Total</th></tr></thead><tbody>${al.map((a) => `<tr class="click" data-al="${a.id}"><td>${fechaCorta(a.fecha)}</td><td><b>${esc(a.proveedor)}</b></td><td class="small muted">${a.lineas.map((l) => esc(l[0])).join(", ")}</td><td>${esc(a.por)}</td><td class="r num"><b>${eur(totAlb(a))}</b></td></tr>`).join("")}</tbody><tfoot><tr><td colspan="4">Total</td><td class="r num">${eur(tot)}</td></tr></tfoot></table>` : '<div class="empty">Sin albaranes.</div>'}</div>`;
 }
 
 /* ---------- Costes ---------- */

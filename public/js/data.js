@@ -120,8 +120,8 @@ window.SEED = function () {
   const ref = new Date(hoy); ref.setDate(ref.getDate() - 2); const mesRef = ref.toISOString().slice(0, 7);
   const da = (n) => { const v = d(n); return v.slice(0, 7) < mesRef ? mesRef + "-01" : v; };
   const ts = (n, h, m) => { const x = new Date(hoy); x.setDate(x.getDate() + n); x.setHours(h, m, 0, 0); return x.getTime(); };
-  return {
-    version: 5,
+  const o = {
+    version: 7,
     usuarios: [
       { id: "u0", nombre: "Dueño", rol: "dueno", puesto: "Dirección", pin: "0000" },
       { id: "u1", nombre: "Laura", rol: "equipo", puesto: "Encargada de sala", pin: "1111" },
@@ -179,4 +179,23 @@ window.SEED = function () {
     avisos: [],
     auditoria: []
   };
+  // Más albaranes de ejemplo de las últimas semanas, para ver el gasto por día, semana y mes
+  const cat = {
+    "Pescadería": [["Gamba roja", 3, "kg", 23.8], ["Calamar", 5, "kg", 13.2], ["Lubina", 6, "kg", 11.5], ["Salmón", 5, "kg", 12.9], ["Mejillón", 5, "kg", 3]],
+    "Frutería": [["Tomate cherry", 4, "kg", 3.3], ["Lechuga", 12, "ud", 0.8], ["Patata", 25, "kg", 0.85], ["Limón", 4, "kg", 1.5], ["Cebolla", 10, "kg", 1.1]],
+    "Carnicería": [["Secreto ibérico", 4, "kg", 16.5], ["Solomillo de ternera", 3, "kg", 32], ["Entrecot de vaca", 4, "kg", 27.5], ["Pollo campero", 6, "kg", 6.2], ["Carne picada", 5, "kg", 8.9]],
+    "Italiano": [["Mozzarella", 8, "kg", 7.2], ["Burrata", 12, "ud", 2.5], ["Parmesano", 2, "kg", 18], ["Harina de pizza", 25, "kg", 1.1]],
+    "Bebidas": [["Agua mineral", 4, "caja", 6.5], ["Cerveza barril", 2, "barril", 89], ["Refrescos", 3, "caja", 14.5], ["Vino blanco", 12, "ud", 5.9]]
+  };
+  const provs = Object.keys(cat); let k = 0;
+  for (let n = 75; n >= 1; n--) {
+    const f = d(-n); if (n % 2 && n % 3) continue;
+    const p = provs[(k++) % provs.length];
+    if (f >= mesRef + "-01" && !["Carnicería", "Bebidas"].includes(p)) continue; // el mes actual de facturas queda como está
+    const ls = cat[p].filter((_, i) => (i + n) % 3 !== 0).map(([nm, q, u, pr]) => [nm, q, u, Math.round(pr * (0.96 + ((n * 7 + nm.length) % 9) / 100) * 100) / 100]);
+    o.albaranes.push({ id: "g" + n, proveedor: p, fecha: f, por: p === "Bebidas" ? "Laura" : "Iván", lineas: ls });
+  }
+  o.albaranes.push({ id: "g0a", proveedor: "Bebidas", fecha: d(0), por: "Laura", lineas: [["Agua mineral", 3, "caja", 6.5], ["Refrescos", 2, "caja", 14.5]] });
+  o.albaranes.push({ id: "g0b", proveedor: "Carnicería", fecha: d(0), por: "Iván", lineas: [["Secreto ibérico", 3, "kg", 16.9], ["Pollo campero", 5, "kg", 6.3]] });
+  return o;
 };
