@@ -77,6 +77,7 @@ const P = {
   play: '<path d="M8 5v14l11-7z"/>', pause: '<path d="M8 5v14M16 5v14"/>',
   stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
   wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-1.9-1-1 .8a4 4 0 0 1-2.2-2.2l.8-1-1-1.9z"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 19 5.5-5.5 4 4 3-3L21 19"/>',
   sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
   chef: '<path d="M7 14.5V20h10v-5.5"/><path d="M7 14.5A4 4 0 0 1 6.5 6.6 5 5 0 0 1 16 5a4 4 0 0 1 1 9.5z"/><path d="M7 17h10"/>'
 };
@@ -549,7 +550,7 @@ function compraSheet() {
 
 /* ----- Albarán ----- */
 function albaranSheet() {
-  let foto = null; const lineas = [["", "", "kg", ""]];
+  const fotos = []; const lineas = [["", "", "kg", ""]];
   const pintar = (sh) => {
     $("#lin", sh).innerHTML = lineas.map((l, i) => `<div style="display:grid;grid-template-columns:1fr 64px 70px 74px;gap:6px;margin-bottom:6px">
       <input class="input" style="min-height:44px;padding:8px 10px;font-size:15px" data-i="${i}" data-k="0" list="prods" placeholder="Producto" value="${esc(l[0])}">
@@ -561,18 +562,22 @@ function albaranSheet() {
   const num = (v) => parseFloat(String(v).replace(",", ".")) || 0;
   const tot = (sh) => ($("#tot", sh).textContent = eur(lineas.reduce((a, l) => a + num(l[1]) * num(l[3]), 0)));
   sheet(`<h2>Subir albarán</h2><div class="stack">
-    <label class="photo-in">${I("camera")} Hacer foto del albarán<input type="file" accept="image/*" capture="environment"></label>
+    <div class="field"><span>Fotos del albarán</span><div class="grid2"><label class="btn outline" style="cursor:pointer">${I("camera")} Hacer foto<input type="file" accept="image/*" capture="environment" id="f-cam" hidden></label><label class="btn outline" style="cursor:pointer">${I("image")} De la galería<input type="file" accept="image/*" multiple id="f-gal" hidden></label></div>
+    <div class="thumbs" id="thumbs"></div><div class="tiny muted">Puedes elegir varias fotos a la vez (por ejemplo, un albarán de varias hojas).</div></div>
     <div class="grid2"><label class="field"><span>Proveedor</span><select class="input" id="a-p">${S.proveedores.map((p) => `<option>${esc(p)}</option>`).join("")}</select></label><label class="field"><span>Fecha</span><input class="input" type="date" id="a-f" value="${today()}"></label></div>
     <div class="field"><span>Productos (cantidad · unidad · precio por unidad)</span><div id="lin"></div><button class="link" id="a-add" style="text-align:left">+ Añadir línea</button></div>
     <datalist id="prods">${productos().map((p) => `<option value="${esc(p.nombre)}">`).join("")}</datalist>
     <div class="between card flat" style="padding:12px 16px"><span class="muted">Total albarán</span><b class="price num" id="tot">0,00 €</b></div>
     <button class="btn block" id="a-ok">${I("check")} Guardar albarán</button></div>`, (sh) => {
-    pintar(sh); bindPhoto(sh, (d) => (foto = d));
+    pintar(sh);
+    const pintarFotos = () => { $("#thumbs", sh).innerHTML = fotos.map((f, i) => `<div class="thumb-f"><img src="${f}" alt="Foto ${i + 1}"><button data-qf="${i}" aria-label="Quitar foto ${i + 1}">${I("x")}</button></div>`).join(""); $$("[data-qf]", sh).forEach((b) => (b.onclick = () => { fotos.splice(+b.dataset.qf, 1); pintarFotos(); })); };
+    const subir = async (inp) => { const fs = [...inp.files]; if (!fs.length) return; toast(fs.length > 1 ? `Preparando ${fs.length} fotos…` : "Preparando foto…"); for (const f of fs) fotos.push(await compressImg(f, 1000, 0.66)); inp.value = ""; pintarFotos(); };
+    $("#f-cam", sh).onchange = (e) => subir(e.target); $("#f-gal", sh).onchange = (e) => subir(e.target);
     $("#a-add", sh).onclick = () => { lineas.push(["", "", "kg", ""]); pintar(sh); };
     $("#a-ok", sh).onclick = () => {
       const ls = lineas.filter((l) => l[0].trim() && num(l[1]) && num(l[3])).map((l) => [l[0].trim(), num(l[1]), l[2], num(l[3])]);
-      if (!ls.length && !foto) return toast("Haz la foto o apunta algún producto");
-      const a = { id: uid(), proveedor: $("#a-p", sh).value, fecha: $("#a-f", sh).value, por: me().nombre, lineas: ls, foto };
+      if (!ls.length && !fotos.length) return toast("Haz la foto o apunta algún producto");
+      const a = { id: uid(), proveedor: $("#a-p", sh).value, fecha: $("#a-f", sh).value, por: me().nombre, lineas: ls, fotos, foto: fotos[0] || null };
       S.albaranes.push(a); aviso(`${me().nombre} subió un albarán de ${a.proveedor}`, "dueno", "#/d/compras"); save(); closeSheet(); toast("Albarán guardado"); render();
     };
   });
@@ -614,7 +619,7 @@ const estadoBadge = (a) => a.tipo === "medica" ? `<span class="badge ${a.estado 
 function ausenciaSheet(tipo) {
   let foto = null; const med = tipo === "medica";
   sheet(`<h2>${med ? "Justificante médico" : "Pedir vacaciones"}</h2><div class="stack">
-    ${med ? `<label class="photo-in">${I("camera")} Foto del justificante<input type="file" accept="image/*" capture="environment"></label><div class="note">${I("info")}<div>Solo lo ve el dueño. Nadie más del equipo tiene acceso.</div></div>` : ""}
+    ${med ? `<label class="photo-in">${I("camera")} Foto del justificante (cámara o galería)<input type="file" accept="image/*"></label><div class="note">${I("info")}<div>Solo lo ve el dueño. Nadie más del equipo tiene acceso.</div></div>` : ""}
     <div class="grid2"><label class="field"><span>Desde</span><input class="input" type="date" id="v-d" value="${med ? today() : addDays(today(), 14)}"></label><label class="field"><span>Hasta</span><input class="input" type="date" id="v-h" value="${med ? today() : addDays(today(), 20)}"></label></div>
     <label class="field"><span>Comentario (opcional)</span><input class="input" id="v-n"></label>
     <button class="btn block" id="v-ok">${I("check")} Enviar</button></div>`, (sh) => {
@@ -777,7 +782,7 @@ function vCompras(q) {
 }
 function verAlbaran(a) {
   sheet(`<div class="between"><h2>${esc(a.proveedor)}</h2><b class="price num">${eur(totAlb(a))}</b></div><p class="muted small" style="margin-top:-6px">${fechaLarga(a.fecha)} · subió ${esc(a.por)}</p>
-  ${a.foto ? `<img src="${a.foto}" alt="Foto del albarán" style="border-radius:14px;width:100%;margin-bottom:12px">` : ""}
+  ${(a.fotos && a.fotos.length ? a.fotos : a.foto ? [a.foto] : []).map((f, i, arr) => `<img src="${f}" alt="Foto ${i + 1} de ${arr.length} del albarán" style="border-radius:14px;width:100%;margin-bottom:12px">`).join("")}
   <table class="tbl"><thead><tr><th>Producto</th><th class="r">Cant.</th><th class="r">Precio</th><th class="r">Total</th></tr></thead><tbody>${a.lineas.map((l) => `<tr><td>${esc(l[0])}</td><td class="r num">${String(l[1]).replace(".", ",")} ${l[2]}</td><td class="r num">${eur(l[3])}</td><td class="r num">${eur(l[1] * l[3])}</td></tr>`).join("")}</tbody></table>
   <button class="btn outline block mt" data-close>Cerrar</button>`);
 }

@@ -283,3 +283,9 @@ textarea.input{min-height:84px;resize:vertical}
 .cartbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + var(--safe-b));width:100%;max-width:480px;padding:0 18px;z-index:29}
 .qty-badge{min-width:38px;height:30px;border-radius:9px;background:var(--teal-soft);color:var(--teal);font-weight:700;display:flex;align-items:center;justify-content:center}
 .mi-res .eyebrow{white-space:nowrap;letter-spacing:.1em;font-size:13px}
+
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumb-f{position:relative;width:78px;height:78px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.thumb-f img{width:100%;height:100%;object-fit:cover}
+.thumb-f button{position:absolute;top:3px;right:3px;width:26px;height:26px;border-radius:50%;border:0;background:rgba(14,15,15,.7);color:#fff;display:flex;align-items:center;justify-content:center}
+.thumb-f button svg{width:14px;height:14px}
