@@ -36,7 +36,7 @@ const esquema = Schema.object({
 });
 
 const modelo = getGenerativeModel(ai, {
-  model: R.modeloIA || "gemini-2.5-flash",
+  model: R.modeloIA || "gemini-3.8-flash",
   generationConfig: { responseMimeType: "application/json", responseSchema: esquema, temperature: 0 }
 });
 
