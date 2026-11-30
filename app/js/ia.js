@@ -111,7 +111,15 @@ async function leer(partes, c) {
 }
 const partesDe = (fotos) => fotos.map((d) => ({ inlineData: { mimeType: (d.match(/^data:([^;]+);/) || [])[1] || "image/jpeg", data: d.split(",")[1] } }));
 
+const esquemaPrecio = Schema.object({ properties: { precio: Schema.number({ description: "Precio estimado en euros, sin IVA, por la unidad pedida" }), nota: n(Schema.string({ description: "Explicación muy corta de la estimación" })) } });
 window.IA = {
+  /** Estima el precio de un ingrediente que no está en los albaranes. ud: "kg", "l" o "ud" */
+  async estimarPrecio(nombre, ud) {
+    const por = ud === "l" ? "litro" : ud === "ud" ? "unidad (una pieza tal como se usa en cocina; p. ej. un diente de ajo, un huevo, un limón)" : "kilo";
+    const txt = `Eres el jefe de compras de un restaurante en España. Estima el precio medio de compra para hostelería (mayorista o cash, sin IVA, precios actuales) de «${nombre}» por ${por}. Devuelve solo el precio en euros y una nota muy corta (por ejemplo, "una cabeza de ajo ≈ 10 dientes a 0,30 €").`;
+    try { return await leer([{ text: txt }], { responseMimeType: "application/json", responseSchema: esquemaPrecio }); }
+    catch (e) { console.error("[IA] Error estimando precio", e); throw new Error(textoError(e).replace("leer el albarán", "estimar el precio")); }
+  },
   async leerFactura(fotos) {
     try { const d = await leer([{ text: promptFactura() }, ...partesDe(fotos)], { responseMimeType: "application/json", responseSchema: esquemaFactura }); return { ...d, albaranes: d.albaranes || [] }; }
     catch (e) { console.error("[IA] Error leyendo la factura", e); throw new Error(textoError(e).replace("el albarán", "la factura")); }
