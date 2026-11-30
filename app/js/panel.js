@@ -9,9 +9,23 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const root = $("#panel");
 let S;
-function load() { try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || S.version !== SEED().version) { S = SEED(); save(); } }
-function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
-window.addEventListener("storage", (e) => { if (e.key === KEY) { load(); render(); } }); // si se cambia en otra pestaña
+const NUBE = window.Nube;
+function vacio() { const s = SEED(); ["usuarios", "fichajes", "ausencias", "reservas", "compra", "albaranes", "facturas", "recetas", "avisos", "auditoria"].forEach((k) => (s[k] = [])); return s; }
+function load() {
+  if (NUBE) { if (!S) { S = vacio(); NUBE.start(S, alCambiarNube); } return; }
+  if (S) return;
+  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; } if (!S || S.version !== SEED().version) { S = SEED(); save(); }
+}
+function save() { if (NUBE) return NUBE.sync(); localStorage.setItem(KEY, JSON.stringify(S)); }
+window.addEventListener("storage", (e) => { if (!NUBE && e.key === KEY) { S = null; load(); render(); } }); // si se cambia en otra pestaña
+let pend = false, repT;
+function alCambiarNube(tipo, err) {
+  if (tipo === "error") { console.error(err); return toast("No se ha podido guardar en la nube. Revisa la conexión."); }
+  clearTimeout(repT); repT = setTimeout(() => { if (document.querySelector(".scrim") || (document.activeElement && document.activeElement.matches("input,textarea,select"))) { pend = true; return; } refrescar(); }, 150);
+}
+function refrescar() { pend = false; const y = window.scrollY; render(); window.scrollTo(0, y); }
+const fsrc = (f) => (String(f || "").startsWith("foto:") ? `data-foto="${f}" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="` : `src="${f}"`);
+const conectado = () => (NUBE ? NUBE.rol() === "dueno" : !!localStorage.getItem(PKEY));
 
 /* ---------- Utilidades ---------- */
 const uid = () => Math.random().toString(36).slice(2, 9);
@@ -70,7 +84,7 @@ function modal(html, mount) {
   const f = $("input,select,textarea", s); f && f.focus();
   if (mount) mount(s); return s;
 }
-function closeModal() { $$(".scrim").forEach((e) => e.remove()); }
+function closeModal() { const habia = $(".scrim"); $$(".scrim").forEach((e) => e.remove()); if (habia && pend) setTimeout(refrescar, 50); }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
 /* ---------- Cálculos (los mismos que la app) ---------- */
@@ -94,7 +108,19 @@ const solicitudes = () => S.ausencias.filter((a) => (a.tipo === "vacaciones" && 
 
 /* ---------- Acceso ---------- */
 let PIN = "";
+function vLoginNube() {
+  root.innerHTML = `<div class="login"><div class="ph"></div><div class="box">
+    <div class="login-logo">${logoHTML("light")}</div>
+    <div class="eyebrow" style="color:rgba(255,255,255,.6)">Panel del restaurante</div>
+    <h1 style="font-size:40px;margin:8px 0 6px">Hola</h1>
+    <p style="color:rgba(255,255,255,.65);margin:0 0 22px">Escribe la contraseña del dueño. Este ordenador la recordará.</p>
+    <input class="input" id="pw" type="password" autocomplete="current-password" aria-label="Contraseña del dueño" style="background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff;font-size:18px;min-height:52px">
+    <button class="btn" id="go" style="margin-top:14px;min-height:50px;background:#fff;color:var(--ink)">Entrar</button></div></div>`;
+  const go = async () => { const b = $("#go"); b.disabled = true; b.textContent = "Entrando…"; try { await NUBE.entrar("dueno", $("#pw").value); } catch (e) { b.disabled = false; b.textContent = "Entrar"; toast("Contraseña incorrecta"); } };
+  $("#go").onclick = go; $("#pw").onkeydown = (e) => e.key === "Enter" && go(); $("#pw").focus();
+}
 function vLogin() {
+  if (NUBE) return vLoginNube();
   PIN = "";
   root.innerHTML = `<div class="login"><div class="ph"></div><div class="box">
     <div class="login-logo">${logoHTML("light")}</div>
@@ -125,7 +151,8 @@ function shell(sec, title, body, actions = "") {
       <a href="./" target="_blank" rel="noopener">${I("mobile")}Abrir app del móvil</a></nav>
     <div class="foot"><div>Sesión: Dueño</div><button data-act="logout">${I("logout")} Cerrar sesión</button></div>
   </aside><main class="main">
-    <div class="demo"><span>Demostración · datos de ejemplo, los mismos que la app del móvil en este navegador</span><button data-act="reset">Reiniciar datos</button></div>
+    <div class="demo"><span>${NUBE ? "BETA · conectada en tiempo real con los móviles del equipo" : "Demostración · datos de ejemplo, los mismos que la app del móvil en este navegador"}</span><button data-act="reset">${NUBE ? "Cargar datos de ejemplo" : "Reiniciar datos"}</button></div>
+    ${NUBE && !S.usuarios.length ? `<div class="note warn" style="margin:16px 34px 0">${I("info")}<div><b>La base de datos está vacía.</b> Pulsa «Cargar datos de ejemplo» (arriba a la derecha) para empezar con el equipo, reservas y albaranes de prueba.</div></div>` : ""}
     <header class="topbar"><h1>${title}</h1><span class="date">${fechaLarga(today())}</span>${actions}</header>
     <div class="content">${body}</div></main></div>`;
 }
@@ -318,7 +345,7 @@ function vPersonal(q) {
     const med = S.ausencias.filter((a) => a.tipo === "medica").sort((a, b) => b.creado - a.creado);
     const eb = (a) => a.estado === "aprobada" ? '<span class="badge ok">Aprobada</span>' : a.estado === "rechazada" ? '<span class="badge bad">Rechazada</span>' : a.estado === "recibido" ? '<span class="badge ok">Recibido</span>' : '<span class="badge warn">Pendiente</span>';
     body = `<div class="g g2 mt"><div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>Vacaciones</h2></div>${vac.length ? `<table class="tbl"><thead><tr><th>Empleado</th><th>Fechas</th><th class="r">Días</th><th>Estado</th><th></th></tr></thead><tbody>${vac.map((a) => `<tr><td><b>${esc(userName(a.uid))}</b>${a.nota ? `<div class="tiny muted">${esc(a.nota)}</div>` : ""}</td><td>${fechaCorta(a.desde)} – ${fechaCorta(a.hasta)}</td><td class="r">${Math.round((new Date(a.hasta) - new Date(a.desde)) / 864e5) + 1}</td><td>${eb(a)}</td><td class="r">${a.estado === "pendiente" ? `<button class="btn sm olive" data-ap="${a.id}">Aprobar</button> <button class="btn sm outline" data-re="${a.id}">Rechazar</button>` : ""}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">Sin solicitudes.</div>`}</div>
-      <div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>Justificantes médicos</h2><span class="tiny muted">${I("info").replace("<svg", '<svg width="13" height="13" style="vertical-align:-2px"')} Solo los ves tú</span></div>${med.length ? `<table class="tbl"><tbody>${med.map((a) => `<tr class="click" data-jm="${a.id}"><td style="width:60px">${a.foto ? `<img src="${a.foto}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover">` : I("file")}</td><td><b>${esc(userName(a.uid))}</b><div class="tiny muted">${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) : ""}</div></td><td>${eb(a)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No hay justificantes. Los empleados los suben con una foto desde su móvil.</div>`}</div></div>`;
+      <div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>Justificantes médicos</h2><span class="tiny muted">${I("info").replace("<svg", '<svg width="13" height="13" style="vertical-align:-2px"')} Solo los ves tú</span></div>${med.length ? `<table class="tbl"><tbody>${med.map((a) => `<tr class="click" data-jm="${a.id}"><td style="width:60px">${a.foto ? `<img ${fsrc(a.foto)} alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover">` : I("file")}</td><td><b>${esc(userName(a.uid))}</b><div class="tiny muted">${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) : ""}</div></td><td>${eb(a)}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No hay justificantes. Los empleados los suben con una foto desde su móvil.</div>`}</div></div>`;
   }
   shell("personal", "Personal", seg + body);
   $$("[data-t]").forEach((b) => (b.onclick = () => (location.hash = "#personal?t=" + b.dataset.t)));
@@ -327,7 +354,7 @@ function vPersonal(q) {
   $$("[data-dia]").forEach((b) => (b.onclick = () => { const [u, d] = b.dataset.dia.split("|"); diaModal(u, d); }));
   $$("[data-ap]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.ap).estado = "aprobada"; save(); toast("Vacaciones aprobadas"); render(); }));
   $$("[data-re]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.re).estado = "rechazada"; save(); render(); }));
-  $$("[data-jm]").forEach((tr) => (tr.onclick = () => { const a = S.ausencias.find((x) => x.id === tr.dataset.jm); modal(`<h2>Justificante · ${esc(userName(a.uid))}</h2>${a.foto ? `<img src="${a.foto}" alt="Justificante" style="width:100%;border-radius:14px">` : ""}<p class="muted">${fechaLarga(a.desde)}${a.hasta !== a.desde ? " al " + fechaLarga(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}</p><div class="row" style="justify-content:flex-end"><button class="btn outline" data-close>Cerrar</button><button class="btn olive" id="jok">Marcar como recibido</button></div>`, (m) => { $("#jok", m).onclick = () => { a.estado = "recibido"; save(); closeModal(); render(); }; }); }));
+  $$("[data-jm]").forEach((tr) => (tr.onclick = () => { const a = S.ausencias.find((x) => x.id === tr.dataset.jm); modal(`<h2>Justificante · ${esc(userName(a.uid))}</h2>${a.foto ? `<img ${fsrc(a.foto)} alt="Justificante" style="width:100%;border-radius:14px">` : ""}<p class="muted">${fechaLarga(a.desde)}${a.hasta !== a.desde ? " al " + fechaLarga(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}</p><div class="row" style="justify-content:flex-end"><button class="btn outline" data-close>Cerrar</button><button class="btn olive" id="jok">Marcar como recibido</button></div>`, (m) => { $("#jok", m).onclick = () => { a.estado = "recibido"; save(); closeModal(); render(); }; }); }));
 }
 function diaModal(u, d) {
   const l = fichDia(u, d);
@@ -381,7 +408,7 @@ function vCompras(q) {
   $$("[data-gp]").forEach((b) => (b.onclick = () => { GP.ref = b.dataset.gp; render(); }));
   $$("[data-t]").forEach((b) => (b.onclick = () => (location.hash = "#compras?t=" + b.dataset.t)));
   $$("[data-pv]").forEach((tr) => (tr.onclick = () => facturaModal(tr.dataset.pv, mes)));
-  $$("[data-al]").forEach((tr) => (tr.onclick = () => { const a = S.albaranes.find((x) => x.id === tr.dataset.al); modal(`<div class="between"><h2>${esc(a.proveedor)}</h2><b class="num" style="font-family:var(--serif);font-size:26px">${eur(totAlb(a))}</b></div><p class="muted" style="margin-top:-6px">${fechaLarga(a.fecha)} · subido por ${esc(a.por)}</p>${(a.fotos && a.fotos.length ? a.fotos : a.foto ? [a.foto] : []).map((f, i, arr) => `<img src="${f}" alt="Foto ${i + 1} de ${arr.length}" style="width:100%;border-radius:12px;margin-bottom:12px">`).join("")}<table class="tbl"><thead><tr><th>Producto</th><th class="r">Cantidad</th><th class="r">Precio</th><th class="r">Total</th></tr></thead><tbody>${a.lineas.map((l) => `<tr><td>${esc(l[0])}</td><td class="r">${String(l[1]).replace(".", ",")} ${l[2]}</td><td class="r num">${eur(l[3])}</td><td class="r num">${eur(l[1] * l[3])}</td></tr>`).join("")}</tbody></table><div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cerrar</button></div>`); }));
+  $$("[data-al]").forEach((tr) => (tr.onclick = () => { const a = S.albaranes.find((x) => x.id === tr.dataset.al); modal(`<div class="between"><h2>${esc(a.proveedor)}</h2><b class="num" style="font-family:var(--serif);font-size:26px">${eur(totAlb(a))}</b></div><p class="muted" style="margin-top:-6px">${fechaLarga(a.fecha)} · subido por ${esc(a.por)}</p>${(a.fotos && a.fotos.length ? a.fotos : a.foto ? [a.foto] : []).map((f, i, arr) => `<img ${fsrc(f)} alt="Foto ${i + 1} de ${arr.length}" style="width:100%;border-radius:12px;margin-bottom:12px">`).join("")}<table class="tbl"><thead><tr><th>Producto</th><th class="r">Cantidad</th><th class="r">Precio</th><th class="r">Total</th></tr></thead><tbody>${a.lineas.map((l) => `<tr><td>${esc(l[0])}</td><td class="r">${String(l[1]).replace(".", ",")} ${l[2]}</td><td class="r num">${eur(l[3])}</td><td class="r num">${eur(l[1] * l[3])}</td></tr>`).join("")}</tbody></table><div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cerrar</button></div>`); }));
   const pq = $("#pq"); if (pq) pq.oninput = () => { PQ = pq.value; const p = pq.selectionStart; render(); const n = $("#pq"); n.focus(); n.setSelectionRange(p, p); };
 }
 function facturaModal(p, mes) {
@@ -491,7 +518,8 @@ function vConexiones() {
 /* ---------- Acciones y router ---------- */
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act;
-  if (a === "logout") { localStorage.removeItem(PKEY); render(); }
+  if (a === "logout") { if (NUBE) NUBE.salir(); else localStorage.removeItem(PKEY); render(); }
+  else if (a === "reset" && NUBE) { if (b.dataset.s) { b.textContent = "Cargando datos de ejemplo…"; NUBE.cargarEjemplo(SEED()).then(() => toast("Datos de ejemplo cargados")).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borra todo lo que haya"; } }
   else if (a === "reset") { if (b.dataset.s) { S = SEED(); save(); toast("Datos de ejemplo restaurados"); render(); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Pulsa otra vez"; } }
   else if (a === "nueva-res") resModal(null);
   else if (a === "csv") descargarCSV();
@@ -500,12 +528,13 @@ document.addEventListener("click", (e) => {
 });
 function render() {
   closeModal(); load();
-  if (!localStorage.getItem(PKEY)) return vLogin();
+  if (!conectado()) return vLogin();
+  if (NUBE && !NUBE.listo()) { root.innerHTML = `<div class="login"><div class="ph"></div><div class="box"><div class="login-logo">${logoHTML("light")}</div><p style="color:rgba(255,255,255,.7)">Cargando los datos del restaurante…</p></div></div>`; return; }
   const [sec, qs] = (location.hash.slice(1) || "resumen").split("?"); const q = new URLSearchParams(qs || "");
   ({ resumen: vResumen, reservas: vReservas, personal: () => vPersonal(q), compras: () => vCompras(q), costes: () => vCostes(q), menu: vMenu, conexiones: vConexiones }[sec] || vResumen)();
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", render);
 load(); render();
-setInterval(() => { if (!$(".scrim") && !document.activeElement.matches("input,textarea,select")) { const y = window.scrollY; render(); window.scrollTo(0, y); } }, 60000); // refresca cada minuto
+setInterval(() => { if (!NUBE && !$(".scrim") && !document.activeElement.matches("input,textarea,select")) { const y = window.scrollY; render(); window.scrollTo(0, y); } }, 60000); // refresca cada minuto
 })();

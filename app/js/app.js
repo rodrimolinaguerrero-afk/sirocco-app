@@ -12,13 +12,24 @@ const app = $("#app");
 
 /* ---------- Datos ---------- */
 let S;
+const NUBE = window.Nube;
+function vacio() { const s = SEED(); ["usuarios", "fichajes", "ausencias", "reservas", "compra", "albaranes", "facturas", "recetas", "avisos", "auditoria"].forEach((k) => (s[k] = [])); return s; }
 function load() {
+  if (NUBE) { if (!S) { S = vacio(); NUBE.start(S, alCambiarNube); } return; }
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
   if (!S || S.version !== SEED().version) { S = SEED(); save(); }
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("No hay espacio para guardar más fotos"); } }
+function save() { if (NUBE) return NUBE.sync(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast("No hay espacio para guardar más fotos"); } }
+// Cuando llegan cambios de la nube, se repinta la pantalla sin perder lo que se está escribiendo
+let repintarPend = false, repT;
+function alCambiarNube(tipo, err) {
+  if (tipo === "error") { console.error(err); return toast("No se ha podido guardar en la nube. Revisa la conexión."); }
+  clearTimeout(repT); repT = setTimeout(() => { if ($(".sheet") || (document.activeElement && document.activeElement.matches("input,textarea,select"))) { repintarPend = true; return; } repintar(); }, 120);
+}
+function repintar() { repintarPend = false; const y = window.scrollY; render(true); window.scrollTo(0, y); }
+const fsrc = (f) => (String(f || "").startsWith("foto:") ? `data-foto="${f}" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="` : `src="${f}"`);
 const uid = () => Math.random().toString(36).slice(2, 9);
-const me = () => S.usuarios.find((u) => u.id === localStorage.getItem(UKEY));
+const me = () => { const u = S.usuarios.find((x) => x.id === localStorage.getItem(UKEY)); if (!u || !NUBE) return u; const r = NUBE.rol(); return r === "dueno" || (r === "equipo" && u.rol !== "dueno") ? u : null; };
 const userName = (id) => (S.usuarios.find((u) => u.id === id) || {}).nombre || "—";
 function aviso(texto, para = "dueno", ir = "") { S.avisos.unshift({ id: uid(), texto, para, ir, ts: Date.now(), leido: false }); S.avisos = S.avisos.slice(0, 40); }
 
@@ -97,7 +108,7 @@ function sheet(html, mount) {
   if (mount) mount(sh);
   return sh;
 }
-function closeSheet() { $$(".scrim,.sheet").forEach((e) => e.remove()); document.body.style.overflow = ""; }
+function closeSheet() { const habia = $(".sheet"); $$(".scrim,.sheet").forEach((e) => e.remove()); document.body.style.overflow = ""; if (habia && repintarPend) setTimeout(repintar, 50); }
 function compressImg(file, max = 1100, q = 0.72) {
   return new Promise((res) => {
     const r = new FileReader();
@@ -120,7 +131,7 @@ function tabbar(kind, active) {
   const pend = kind === "dueno" ? S.avisos.filter((a) => !a.leido && a.para === "dueno").length : 0;
   return `<nav class="tabbar" aria-label="Secciones">${TABS[kind].map(([h, ic, t]) => `<a href="${h}" class="${h === active ? "on" : ""}" ${h === active ? 'aria-current="page"' : ""}>${I(ic)}${h === "#/d" && pend ? '<span class="dot"></span>' : ""}<span>${t}</span></a>`).join("")}</nav>`;
 }
-const demoBar = () => `<div class="demo-bar"><span>${I("info", "").replace("<svg", '<svg width="14" height="14" style="vertical-align:-2px;margin-right:4px"')}Demostración · datos de ejemplo</span><button data-act="reset">Reiniciar</button></div>`;
+const demoBar = () => `<div class="demo-bar"><span>${I("info", "").replace("<svg", '<svg width="14" height="14" style="vertical-align:-2px;margin-right:4px"')}${NUBE ? "BETA · conectada en tiempo real" : "Demostración · datos de ejemplo"}</span>${!NUBE || NUBE.rol() === "dueno" ? `<button data-act="reset">Reiniciar</button>` : ""}</div>`;
 function top(title, sub = "", { back = "", right = "" } = {}) {
   return `<header class="top">${back ? `<a class="icon-btn ghost" href="${back}" aria-label="Volver">${I("back")}</a>` : ""}<div style="flex:1;min-width:0">${sub ? `<div class="sub">${esc(sub)}</div>` : ""}<h1>${title}</h1></div>${right}</header>`;
 }
@@ -369,8 +380,28 @@ function vPedido() {
    ACCESO EQUIPO
    =========================================================== */
 let LG = { uid: "", pin: "" };
+let CONECTAR = "equipo";
+function vConectar(msg) {
+  app.innerHTML = `<div class="login">
+    <a href="#/" class="icon-btn ghost" style="color:#fff" aria-label="Volver">${I("back")}</a>
+    <div class="logo">${logoHTML("light")}</div>
+    <p style="text-align:center;font-family:var(--label);letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.6);margin:0 0 10px">${CONECTAR === "dueno" ? "Acceso del dueño" : "Conectar este móvil"}</p>
+    <p style="text-align:center;color:rgba(255,255,255,.7);font-size:14px;margin:0 0 22px">${msg || (CONECTAR === "dueno" ? "Escribe la contraseña del dueño. Solo hace falta la primera vez en este móvil." : "Escribe la contraseña del equipo. Solo hace falta una vez en cada móvil; después cada uno entra con su PIN.")}</p>
+    <label class="field"><span style="color:rgba(255,255,255,.7)">Contraseña</span><input class="input" id="pw" type="password" autocomplete="current-password" style="background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff"></label>
+    <button class="btn block mt-s" id="pw-ok" style="background:#fff;color:var(--ink)">Conectar</button>
+    <button class="link" id="pw-alt" style="color:rgba(255,255,255,.75);margin:18px auto 0;display:block">${CONECTAR === "dueno" ? "Soy del equipo" : "Soy el dueño"}</button>
+  </div>`;
+  const ok = async () => { const b = $("#pw-ok"); b.disabled = true; b.textContent = "Conectando…"; try { await NUBE.entrar(CONECTAR, $("#pw").value); toast("Conectado"); setTimeout(render, 600); } catch (e) { b.disabled = false; b.textContent = "Conectar"; toast("Contraseña incorrecta"); } };
+  $("#pw-ok").onclick = ok; $("#pw").onkeydown = (e) => e.key === "Enter" && ok(); $("#pw-alt").onclick = () => { CONECTAR = CONECTAR === "dueno" ? "equipo" : "dueno"; vConectar(); };
+}
 function vAcceso() {
   if (me()) return go(me().rol === "dueno" ? "#/d" : "#/e");
+  if (NUBE) {
+    const r = NUBE.rol();
+    if (r !== "equipo" && r !== "dueno") return vConectar();
+    if (!NUBE.listo()) { app.innerHTML = `<div class="login"><div class="logo">${logoHTML("light")}</div><p style="text-align:center;color:rgba(255,255,255,.7)">Cargando el equipo…</p></div>`; return; }
+    if (!S.usuarios.length) return vConectar("Todavía no hay equipo en la base de datos. El dueño tiene que entrar en el panel del ordenador y cargar los datos.");
+  }
   app.innerHTML = `<div class="login">
     <a href="#/" class="icon-btn ghost" style="color:#fff" aria-label="Volver">${I("back")}</a>
     <div class="logo">${logoHTML("light")}</div>
@@ -378,9 +409,9 @@ function vAcceso() {
     <div class="who" role="radiogroup">${S.usuarios.map((u) => `<button class="${LG.uid === u.id ? "on" : ""}" data-u="${u.id}"><i>${ini(u.nombre)}</i>${esc(u.nombre)}</button>`).join("")}</div>
     <div class="pin-dots" id="dots">${[0, 1, 2, 3].map((i) => `<i class="${LG.pin.length > i ? "on" : ""}"></i>`).join("")}</div>
     <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "⌫"].map((k) => k === "" ? "<span></span>" : `<button data-k="${k}" aria-label="${k === "⌫" ? "Borrar" : k}">${k}</button>`).join("")}</div>
-    <p style="text-align:center;color:rgba(255,255,255,.55);font-size:12.5px;margin-top:auto;padding-top:24px">Demo · PIN: Dueño 0000 · Laura 1111 · Marcos 2222 · Iván 3333 · Sofía 4444</p>
+    <p style="text-align:center;color:rgba(255,255,255,.55);font-size:12.5px;margin-top:auto;padding-top:24px">Demo · PIN: ${S.usuarios.map((u) => `${esc(u.nombre)} ${esc(u.pin)}`).join(" · ")}</p>
   </div>`;
-  if (!LG.uid) LG.uid = S.usuarios[1].id;
+  if (!LG.uid) LG.uid = (S.usuarios.find((u) => u.rol !== "dueno") || S.usuarios[0]).id;
   $$("[data-u]").forEach((b) => (b.onclick = () => { LG = { uid: b.dataset.u, pin: "" }; vAcceso(); }));
   $$("[data-k]").forEach((b) => (b.onclick = () => {
     const k = b.dataset.k;
@@ -388,7 +419,7 @@ function vAcceso() {
     $$("#dots i").forEach((d, i) => d.classList.toggle("on", LG.pin.length > i));
     if (LG.pin.length === 4) {
       const u = S.usuarios.find((x) => x.id === LG.uid);
-      if (u && u.pin === LG.pin) { localStorage.setItem(UKEY, u.id); LG = { uid: "", pin: "" }; go(u.rol === "dueno" ? "#/d" : "#/e"); }
+      if (u && u.pin === LG.pin) { localStorage.setItem(UKEY, u.id); LG = { uid: "", pin: "" }; if (NUBE && u.rol === "dueno" && NUBE.rol() !== "dueno") { CONECTAR = "dueno"; return vConectar(); } go(u.rol === "dueno" ? "#/d" : "#/e"); }
       else { LG.pin = ""; const d = $("#dots"); d.classList.add("shake"); setTimeout(() => { d.classList.remove("shake"); $$("#dots i").forEach((x) => x.classList.remove("on")); }, 380); }
     }
   }));
@@ -613,6 +644,7 @@ function vYo() {
     <div class="sec-title"><h2>Mis solicitudes</h2></div>
     ${mias.length ? `<div class="list">${mias.map((a) => `<div class="li"><div class="grow"><div class="t">${a.tipo === "vacaciones" ? "Vacaciones" : "Ausencia médica"}</div><div class="s">${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}</div></div>${estadoBadge(a)}</div>`).join("")}</div>` : `<div class="empty">Aún no has pedido nada.</div>`}
     <button class="btn outline block mt" data-act="logout">${I("logout")} Cerrar sesión</button>
+    ${NUBE ? `<button class="link" data-act="desconectar" style="display:block;margin:14px auto 0">Desconectar este móvil</button>` : ""}
   </div>`, "equipo", "#/e/yo");
 }
 const estadoBadge = (a) => a.tipo === "medica" ? `<span class="badge ${a.estado === "recibido" ? "ok" : "warn"}">${a.estado === "recibido" ? "Recibido" : "Enviado"}</span>` : `<span class="badge ${a.estado === "aprobada" ? "ok" : a.estado === "rechazada" ? "bad" : "warn"}">${a.estado === "aprobada" ? "Aprobada" : a.estado === "rechazada" ? "Rechazada" : "Pendiente"}</span>`;
@@ -689,7 +721,7 @@ function vPersonal(q) {
     body = `<div class="eyebrow" style="margin-bottom:8px">Vacaciones</div>
     ${vac.length ? `<div class="stack">${vac.map((a) => `<div class="card"><div class="between"><div><b>${esc(userName(a.uid))}</b><div class="small muted">${fechaCorta(a.desde)} – ${fechaCorta(a.hasta)} · ${Math.round((new Date(a.hasta) - new Date(a.desde)) / 864e5) + 1} días${a.nota ? " · " + esc(a.nota) : ""}</div></div>${estadoBadge(a)}</div>${a.estado === "pendiente" ? `<div class="grid2 mt-s"><button class="btn small olive" data-ap="${a.id}">${I("check")} Aprobar</button><button class="btn small outline" data-re="${a.id}">Rechazar</button></div>` : ""}</div>`).join("")}</div>` : `<div class="empty">Sin solicitudes.</div>`}
     <div class="between" style="margin:24px 0 8px"><div class="eyebrow">Justificantes médicos</div><span class="tiny muted">${I("info").replace("<svg", '<svg width="13" height="13" style="vertical-align:-2px"')} Solo los ves tú</span></div>
-    ${med.length ? `<div class="list">${med.map((a) => `<button class="li" data-jm="${a.id}">${a.foto ? `<img src="${a.foto}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover">` : `<span class="ava">${I("file")}</span>`}<div class="grow"><div class="t">${esc(userName(a.uid))}</div><div class="s">${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) : ""} · ${hace(a.creado)}</div></div>${estadoBadge(a)}</button>`).join("")}</div>` : `<div class="empty">No hay justificantes.</div>`}`;
+    ${med.length ? `<div class="list">${med.map((a) => `<button class="li" data-jm="${a.id}">${a.foto ? `<img ${fsrc(a.foto)} alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover">` : `<span class="ava">${I("file")}</span>`}<div class="grow"><div class="t">${esc(userName(a.uid))}</div><div class="s">${fechaCorta(a.desde)}${a.hasta !== a.desde ? " – " + fechaCorta(a.hasta) : ""} · ${hace(a.creado)}</div></div>${estadoBadge(a)}</button>`).join("")}</div>` : `<div class="empty">No hay justificantes.</div>`}`;
   }
   page(`${demoBar()}${top("Personal", `${equipo.length} personas en el equipo`)}<div class="wrap">${seg}${body}</div>`, "dueno", "#/d/personal");
   $$("[data-t]").forEach((b) => (b.onclick = () => go("#/d/personal?t=" + b.dataset.t)));
@@ -699,7 +731,7 @@ function vPersonal(q) {
   $$("[data-h]").forEach((b) => (b.onclick = () => horarioSheet(b.dataset.h)));
   $$("[data-ap]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.ap).estado = "aprobada"; save(); toast("Vacaciones aprobadas"); render(); }));
   $$("[data-re]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.re).estado = "rechazada"; save(); render(); }));
-  $$("[data-jm]").forEach((b) => (b.onclick = () => { const a = S.ausencias.find((x) => x.id === b.dataset.jm); sheet(`<h2>Justificante · ${esc(userName(a.uid))}</h2>${a.foto ? `<img src="${a.foto}" alt="Justificante" style="border-radius:14px;width:100%">` : ""}<p class="muted small">${fechaLarga(a.desde)}${a.hasta !== a.desde ? " al " + fechaLarga(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}</p><button class="btn block olive" id="jm-ok">${I("check")} Marcar como recibido</button>`, (sh) => { $("#jm-ok", sh).onclick = () => { a.estado = "recibido"; save(); closeSheet(); render(); }; }); }));
+  $$("[data-jm]").forEach((b) => (b.onclick = () => { const a = S.ausencias.find((x) => x.id === b.dataset.jm); sheet(`<h2>Justificante · ${esc(userName(a.uid))}</h2>${a.foto ? `<img ${fsrc(a.foto)} alt="Justificante" style="border-radius:14px;width:100%">` : ""}<p class="muted small">${fechaLarga(a.desde)}${a.hasta !== a.desde ? " al " + fechaLarga(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}</p><button class="btn block olive" id="jm-ok">${I("check")} Marcar como recibido</button>`, (sh) => { $("#jm-ok", sh).onclick = () => { a.estado = "recibido"; save(); closeSheet(); render(); }; }); }));
 }
 function corregirSheet(f) {
   const d = new Date(f.ts);
@@ -765,7 +797,7 @@ function vCompras(q) {
     </button>`).join("")}</div>`;
   } else if (t === "albaranes") {
     const al = S.albaranes.slice().sort((a, b) => b.fecha.localeCompare(a.fecha));
-    body = `<div class="list">${al.map((a) => `<button class="li" data-al="${a.id}">${a.foto ? `<img src="${a.foto}" alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover">` : `<span class="ava" style="font-family:var(--sans);font-size:13px">${fechaCorta(a.fecha).split(" ")[0]}</span>`}<div class="grow"><div class="t">${esc(a.proveedor)}</div><div class="s">${fechaCorta(a.fecha)} · ${a.lineas.length} productos · subió ${esc(a.por)}</div></div><b class="num">${eur(totAlb(a))}</b></button>`).join("")}</div>
+    body = `<div class="list">${al.map((a) => `<button class="li" data-al="${a.id}">${a.foto ? `<img ${fsrc(a.foto)} alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover">` : `<span class="ava" style="font-family:var(--sans);font-size:13px">${fechaCorta(a.fecha).split(" ")[0]}</span>`}<div class="grow"><div class="t">${esc(a.proveedor)}</div><div class="s">${fechaCorta(a.fecha)} · ${a.lineas.length} productos · subió ${esc(a.por)}</div></div><b class="num">${eur(totAlb(a))}</b></button>`).join("")}</div>
     <button class="btn block mt" data-act="albaran">${I("camera")} Subir albarán</button>`;
   } else {
     const ps = productos().filter((p) => p.nombre.toLowerCase().includes(CQ.toLowerCase()));
@@ -782,7 +814,7 @@ function vCompras(q) {
 }
 function verAlbaran(a) {
   sheet(`<div class="between"><h2>${esc(a.proveedor)}</h2><b class="price num">${eur(totAlb(a))}</b></div><p class="muted small" style="margin-top:-6px">${fechaLarga(a.fecha)} · subió ${esc(a.por)}</p>
-  ${(a.fotos && a.fotos.length ? a.fotos : a.foto ? [a.foto] : []).map((f, i, arr) => `<img src="${f}" alt="Foto ${i + 1} de ${arr.length} del albarán" style="border-radius:14px;width:100%;margin-bottom:12px">`).join("")}
+  ${(a.fotos && a.fotos.length ? a.fotos : a.foto ? [a.foto] : []).map((f, i, arr) => `<img ${fsrc(f)} alt="Foto ${i + 1} de ${arr.length} del albarán" style="border-radius:14px;width:100%;margin-bottom:12px">`).join("")}
   <table class="tbl"><thead><tr><th>Producto</th><th class="r">Cant.</th><th class="r">Precio</th><th class="r">Total</th></tr></thead><tbody>${a.lineas.map((l) => `<tr><td>${esc(l[0])}</td><td class="r num">${String(l[1]).replace(".", ",")} ${l[2]}</td><td class="r num">${eur(l[3])}</td><td class="r num">${eur(l[1] * l[3])}</td></tr>`).join("")}</tbody></table>
   <button class="btn outline block mt" data-close>Cerrar</button>`);
 }
@@ -872,8 +904,10 @@ function recetaNueva() {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const a = b.dataset.act;
-  if (a === "reset") { if (b.dataset.sure) { const u = localStorage.getItem(UKEY); S = SEED(); save(); localStorage.setItem(UKEY, u); toast("Datos de ejemplo restaurados"); render(); } else { b.dataset.sure = 1; b.textContent = "¿Seguro? Pulsa otra vez"; } }
+  if (a === "reset" && NUBE) { if (b.dataset.sure) { b.textContent = "Restaurando…"; NUBE.cargarEjemplo(SEED()).then(() => toast("Datos de ejemplo restaurados")).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.sure = 1; b.textContent = "¿Seguro? Se borra todo"; } }
+  else if (a === "reset") { if (b.dataset.sure) { const u = localStorage.getItem(UKEY); S = SEED(); save(); localStorage.setItem(UKEY, u); toast("Datos de ejemplo restaurados"); render(); } else { b.dataset.sure = 1; b.textContent = "¿Seguro? Pulsa otra vez"; } }
   else if (a === "logout") { localStorage.removeItem(UKEY); go("#/"); }
+  else if (a === "desconectar") { localStorage.removeItem(UKEY); NUBE.salir().then(() => go("#/")); }
   else if (a === "nueva-reserva") reservaSheet(null);
   else if (a === "compra-add") compraSheet();
   else if (a === "albaran") albaranSheet();

@@ -1,0 +1,40 @@
+rules_version = '2';
+// Reglas de seguridad de la BETA genérica (proyecto tu-restaurante-beta-rm)
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function esDueno() { return request.auth != null && request.auth.token.email == 'dueno@demo.app'; }
+    function esEquipo() { return request.auth != null && (request.auth.token.email == 'equipo@demo.app' || esDueno()); }
+    function logueado() { return request.auth != null; }
+
+    // Menú del día, completos, horarios: los ve cualquiera, los cambia el equipo
+    match /config/{id} { allow read: if true; allow write: if esEquipo(); }
+
+    // Reservas: el cliente solo ve y anula las suyas; el equipo, todas
+    match /reservas/{id} {
+      allow read: if esEquipo() || (logueado() && resource.data.uid == request.auth.uid);
+      allow create: if esEquipo() || (logueado() && request.resource.data.uid == request.auth.uid
+                                      && request.resource.data.estado == 'pendiente' && request.resource.data.origen == 'app');
+      allow update: if esEquipo() || (logueado() && resource.data.uid == request.auth.uid
+                                      && request.resource.data.uid == request.auth.uid && request.resource.data.estado == 'anulada');
+      allow delete: if esEquipo();
+    }
+
+    match /avisos/{id} { allow read, update, delete: if esEquipo(); allow create: if logueado(); }
+
+    // Fichajes y ausencias: el equipo los crea; solo el dueño los corrige o aprueba
+    match /fichajes/{id} { allow read, create: if esEquipo(); allow update, delete: if esDueno(); }
+    match /ausencias/{id} { allow read, create: if esEquipo(); allow update, delete: if esDueno(); }
+    match /auditoria/{id} { allow read, write: if esDueno(); }
+
+    // Fotos: los justificantes médicos (privado) solo los ve el dueño
+    match /fotos/{id} {
+      allow create: if esEquipo();
+      allow read: if esDueno() || (esEquipo() && resource.data.privado != true);
+      allow delete: if esDueno();
+    }
+
+    match /{col}/{id} {
+      allow read, write: if esEquipo() && col in ['compra', 'albaranes', 'facturas', 'recetas', 'usuarios'];
+    }
+  }
+}

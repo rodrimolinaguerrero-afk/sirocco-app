@@ -13,6 +13,9 @@ window.SIROCCO = {
   logoLight: "", logoDark: "", hero: "img/terraza.jpg",
   grupos: "COMIDAS Y CENAS DE GRUPO",
   agencia: "tu agencia de marketing",
+  // Conexión a la nube (Firebase, proyecto tu-restaurante-beta-rm). Mientras sea null, la app funciona en modo local.
+  firebase: null,
+  cuentas: { dueno: "dueno@demo.app", equipo: "equipo@demo.app" },
   destacados: [["Paella de marisco", "img/paella.jpg", 18.5, "Por persona · mínimo 2"], ["Pescado del día a la sal", "img/pescado.jpg", 21.0, "Con verduras de temporada"], ["Burrata", "img/burrata.jpg", 13.5, "Tomate cherry y albahaca"]],
   marketing: {
     seguidores: 3480, publicaciones: 412, crecimiento: 3.1,

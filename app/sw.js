@@ -6,6 +6,7 @@ self.addEventListener("activate", (e) => { e.waitUntil(caches.keys().then((k) =>
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
   const url = new URL(e.request.url);
+  if (url.origin !== location.origin && !url.host.includes("fonts.g")) return; // la nube (Firebase) va siempre directa
   // La página: primero internet (para ver siempre la última versión), si no hay, la guardada
   if (e.request.mode === "navigate") {
     e.respondWith(fetch(e.request).then((r) => { const c = r.clone(); caches.open(CACHE).then((x) => x.put(e.request, c)); return r; }).catch(() => caches.match(e.request).then((r) => r || caches.match("./index.html"))));
