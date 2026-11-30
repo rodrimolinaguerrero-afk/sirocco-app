@@ -35,10 +35,9 @@ const esquema = Schema.object({
   optionalProperties: ["numero", "fecha", "base", "iva", "total"]
 });
 
-const modelo = getGenerativeModel(ai, {
-  model: R.modeloIA || "gemini-3.8-flash",
-  generationConfig: { responseMimeType: "application/json", responseSchema: esquema, temperature: 0 }
-});
+// Si un modelo está saturado o ya no existe, se prueba el siguiente
+const MODELOS = [R.modeloIA, "gemini-3.8-flash", "gemini-3.5-flash", "gemini-flash-latest"].filter((m, i, l) => m && l.indexOf(m) === i);
+const conf = { responseMimeType: "application/json", responseSchema: esquema, temperature: 0 };
 
 const INSTRUCCIONES = `Eres un asistente que pasa a datos los albaranes de proveedores de un restaurante en España.
 Te doy las fotos de un albarán (puede tener varias hojas; trátalas como un único albarán).
@@ -52,8 +51,18 @@ Reglas:
 window.IA = {
   async leerAlbaran(fotos) {
     const partes = fotos.map((d) => ({ inlineData: { mimeType: (d.match(/^data:([^;]+);/) || [])[1] || "image/jpeg", data: d.split(",")[1] } }));
-    const r = await modelo.generateContent([INSTRUCCIONES, ...partes]);
-    return JSON.parse(r.response.text());
+    let ultimo;
+    for (const m of MODELOS) {
+      try {
+        const r = await getGenerativeModel(ai, { model: m, generationConfig: conf }, { timeout: 90000 }).generateContent([INSTRUCCIONES, ...partes]);
+        return JSON.parse(r.response.text());
+      } catch (e) {
+        ultimo = e; console.warn("IA", m, e.message);
+        if (!/\[(404|429|500|503)|high demand|no longer available|timeout|abort/i.test(e.message || "")) break;
+      }
+    }
+    if (/high demand|\[(429|500|503)/i.test(ultimo?.message || "")) throw new Error("Google tiene la IA saturada ahora mismo. Prueba otra vez en unos minutos");
+    throw ultimo;
   }
 };
 window.dispatchEvent(new Event("ia-lista"));

@@ -607,7 +607,7 @@ function albaranSheet() {
     const subir = async (inp) => { const fs = [...inp.files]; if (!fs.length) return; toast(fs.length > 1 ? `Preparando ${fs.length} fotos…` : "Preparando foto…"); for (const f of fs) fotos.push(await compressImg(f, 1600, 0.74)); inp.value = ""; pintarFotos(); if (iaBtn) iaBtn.disabled = !fotos.length; };
     if (iaBtn) iaBtn.onclick = async () => {
       if (!window.IA) return toast("La IA aún se está cargando, prueba en unos segundos");
-      iaBtn.disabled = true; iaBtn.innerHTML = `${I("sparkle")} Leyendo el albarán… (10-40 s)`;
+      iaBtn.disabled = true; iaBtn.innerHTML = `${I("sparkle")} Leyendo el albarán… (puede tardar hasta 1 min)`;
       try {
         const d = await window.IA.leerAlbaran(fotos);
         const uds = { kg: "kg", kilo: "kg", kilos: "kg", g: "kg", l: "l", litro: "l", litros: "l", ud: "ud", u: "ud", unidad: "ud", unidades: "ud", pieza: "ud", caja: "caja", cajas: "caja", bulto: "caja", manojo: "manojo" };
