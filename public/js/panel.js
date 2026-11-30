@@ -129,6 +129,7 @@ function shell(sec, title, body, actions = "") {
 }
 
 /* ---------- Resumen ---------- */
+let KP = "semana";
 function vResumen() {
   const rs = S.reservas.filter((r) => r.fecha === today() && r.estado !== "rechazada").sort((a, b) => a.hora.localeCompare(b.hora));
   const pax = rs.reduce((a, r) => a + r.pax, 0);
@@ -143,7 +144,9 @@ function vResumen() {
   <div class="g g4">
     <a class="card kpi teal" href="#reservas" style="text-decoration:none"><span class="ic">${I("cal")}</span><small>Reservas hoy</small><b class="num">${rs.length}</b><div class="sub">${pax} comensales${pendientes().length ? ` · ${pendientes().length} por confirmar` : ""}</div></a>
     <a class="card kpi" href="#personal" style="text-decoration:none;color:inherit"><span class="ic">${I("clock")}</span><small>Trabajando ahora</small><b class="num">${dentro.length}<span style="font-size:22px;color:var(--muted)"> / ${equipo().length}</span></b><div class="sub">${dentro.map((u) => esc(u.nombre)).join(", ") || "Nadie ha fichado aún"}</div></a>
-    <a class="card kpi" href="#compras" style="text-decoration:none;color:inherit"><span class="ic">${I("receipt")}</span><small>Gasto esta semana</small><b class="num" style="font-size:34px">${eur(sumEn(rango(today(), "semana")))}</b><div class="sub">Este mes ${eur(sumEn(rango(today(), "mes")))} · ${(() => { const n = cs.filter((c) => c.estado === "mal").length; return n ? `<b style="color:var(--red)">${n} ${n === 1 ? "factura no cuadra" : "facturas no cuadran"}</b>` : "Facturas al día"; })()}</div></a>
+    <div class="card kpi"><span class="ic">${I("receipt")}</span><small>Gasto ${KP === "dia" ? "de hoy" : KP === "semana" ? "esta semana" : "este mes"}</small><b class="num" style="font-size:34px">${eur(sumEn(rango(today(), KP)))}</b>
+      <div class="seg mini" style="margin-top:10px">${[["dia", "Día"], ["semana", "Semana"], ["mes", "Mes"]].map(([k, n]) => `<button class="${KP === k ? "on" : ""}" data-kp="${k}">${n}</button>`).join("")}</div>
+      <div class="sub">${(() => { const n = cs.filter((c) => c.estado === "mal").length; return n ? `<a href="#compras?t=facturas" style="color:var(--red);font-weight:600">${n} ${n === 1 ? "factura no cuadra" : "facturas no cuadran"}</a>` : "Facturas al día"; })()} · <a href="#compras" style="font-weight:600">Ver gastos</a></div></div>
     <a class="card kpi" href="#personal?t=ausencias" style="text-decoration:none;color:inherit"><span class="ic">${I("bell")}</span><small>Solicitudes del equipo</small><b class="num">${solicitudes().length}</b><div class="sub">${solicitudes().length ? "Vacaciones o justificantes" : "Todo al día"}</div></a>
   </div>
   <div class="g g21 mt">
@@ -164,6 +167,7 @@ function vResumen() {
   </div>
   ${marketing()}`, `<button class="btn" data-act="nueva-res">${I("plus")} Nueva reserva</button>`);
   $$("[data-res]").forEach((tr) => (tr.onclick = () => resModal(S.reservas.find((r) => r.id === tr.dataset.res))));
+  $$("[data-kp]").forEach((b) => (b.onclick = () => { KP = b.dataset.kp; render(); }));
 }
 
 
@@ -199,28 +203,62 @@ function marketing() {
 }
 
 /* ---------- Reservas ---------- */
-let SEM = lunesDe(today());
+let SEM = lunesDe(today()), AG = today(), RV = "agenda", FLIP = "";
+const SLOTS = (a, b) => { const o = []; let [h, m] = a.split(":").map(Number); const [h2, m2] = b.split(":").map(Number); while (h * 60 + m <= h2 * 60 + m2) { o.push(`${pad(h)}:${pad(m)}`); m += 15; if (m >= 60) { m -= 60; h++; } } return o; };
+function pagina(d, turno) {
+  const rs = S.reservas.filter((r) => r.fecha === d && r.estado !== "rechazada" && (turno === "comida" ? r.hora < "17:00" : r.hora >= "17:00")).sort((a, b) => a.hora.localeCompare(b.hora) || a.creado - b.creado);
+  const slots = turno === "comida" ? SLOTS("13:00", "16:00") : SLOTS("19:30", "23:00");
+  const slotDe = (h) => { let s = slots[0]; slots.forEach((x) => { if (x <= h) s = x; }); return s; };
+  const lineas = []; slots.forEach((s) => { const aqui = rs.filter((r) => slotDe(r.hora) === s); if (!aqui.length) lineas.push({ s, r: null }); aqui.forEach((r, i) => lineas.push({ s: i ? "" : s, r, libre: s })); });
+  const pax = (z) => rs.filter((r) => r.zona === z).reduce((a, r) => a + r.pax, 0);
+  const c = S.completo[d] || {}; const dd = new Date(d + "T12:00");
+  return `<div class="page ${turno === "comida" ? "left" : "right"}">
+    <div class="ph-head"><div class="big-day">${dd.getDate()}</div><div><div class="wd">${DIAS_L[dd.getDay()]}</div><div class="my">${MESES[dd.getMonth()]} ${dd.getFullYear()}</div></div>
+      <div class="turno-tag">${turno === "comida" ? "Mediodía" : "Noche"}</div></div>
+    <div class="ph-sum">${rs.length} reservas · ${pax("salon") + pax("terraza")} pax <span>· Salón ${pax("salon")} · Terraza ${pax("terraza")}</span></div>
+    <div class="lines">${lineas.map((l) => l.r ? `<button class="ln ${l.r.estado === "pendiente" ? "pend" : ""}" data-res="${l.r.id}"><span class="t">${l.s}</span><span class="w">${esc(l.r.nombre)} ${l.r.pax}p ${l.r.zona === "terraza" ? "fuera" : "dentro"}${l.r.hora !== l.libre ? ` <small>(${l.r.hora})</small>` : ""}${l.r.nota ? ` <small>— ${esc(l.r.nota)}</small>` : ""}${l.r.estado === "pendiente" ? ' <em>¿confirmar?</em>' : ""}</span><span class="by">${esc((l.r.por || "").replace("App de clientes", "App").replace("Dueño (panel)", "Dueño"))}</span></button>` : `<button class="ln empty-ln" data-new="${d}|${l.s}"><span class="t">${l.s}</span><span class="w"></span></button>`).join("")}</div>
+    ${c.salon || c.terraza ? `<div class="stamp">${c.salon && c.terraza ? "Todo completo" : c.salon ? "Salón completo" : "Terraza completa"}</div>` : ""}
+    <div class="page-num">${(() => { const n = Math.round((dd - new Date(dd.getFullYear(), 0, 1)) / 864e5) + 1; return turno === "comida" ? n * 2 - 1 : n * 2; })()}</div></div>`;
+}
 function vReservas() {
-  const dias = Array.from({ length: 7 }, (_, i) => addDays(SEM, i));
   const pen = pendientes();
-  const col = (d) => {
-    const rs = S.reservas.filter((r) => r.fecha === d && r.estado !== "rechazada").sort((a, b) => a.hora.localeCompare(b.hora));
-    const c = S.completo[d] || {}; const dd = new Date(d + "T12:00");
-    const card = (r) => `<button class="res ${r.zona} ${r.estado === "pendiente" ? "pend" : ""}" data-res="${r.id}"><b>${r.hora} · ${esc(r.nombre)}</b>${r.pax}p · ${r.zona === "terraza" ? "Terraza" : "Salón"}${r.estado === "pendiente" ? " · <span style='color:#7A5A23;font-weight:600'>por confirmar</span>" : ""}</button>`;
-    const co = rs.filter((r) => r.hora < "17:00"), ce = rs.filter((r) => r.hora >= "17:00");
-    return `<div class="dcol ${d === today() ? "today" : ""}"><div class="dh"><div class="between"><span class="eyebrow" style="font-size:13px">${DIAS[dd.getDay()]}</span><span class="tiny muted">${MESES[dd.getMonth()].slice(0, 3)}</span></div><b>${dd.getDate()}</b><div class="tot">${rs.length} res. · ${rs.reduce((a, r) => a + r.pax, 0)} pax</div>
-      <div style="margin-top:6px">${c.salon ? '<span class="full-tag">Salón completo</span>' : ""}${c.terraza ? '<span class="full-tag">Terraza completa</span>' : ""}</div></div>
-      <div class="turno">Comida</div>${co.map(card).join("") || '<div class="tiny muted" style="padding:2px 12px">—</div>'}
-      <div class="turno">Cena</div>${ce.map(card).join("") || '<div class="tiny muted" style="padding:2px 12px">—</div>'}
-      <div style="margin-top:auto;padding:10px 8px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm outline" data-add="${d}" style="flex:1">${I("plus")}</button><button class="btn sm outline" data-full="${d}" title="Marcar completo">Completo</button></div></div>`;
-  };
-  shell("reservas", "Reservas", `
-  ${pen.length ? `<div class="card" style="border-color:var(--sand);margin-bottom:18px"><div class="card-h"><h2>Por confirmar desde la app</h2><span class="badge warn">${pen.length}</span></div>
+  const penHtml = pen.length ? `<div class="card" style="border-color:var(--sand);margin-bottom:18px"><div class="card-h"><h2>Por confirmar desde la app</h2><span class="badge warn">${pen.length}</span></div>
     <table class="tbl"><thead><tr><th>Día</th><th>Hora</th><th>Nombre</th><th class="r">Pax</th><th>Zona</th><th>Teléfono</th><th>Nota</th><th></th></tr></thead><tbody>${pen.map((r) => `<tr><td>${fechaCorta(r.fecha)}</td><td class="num"><b>${r.hora}</b></td><td>${esc(r.nombre)}</td><td class="r">${r.pax}</td><td>${r.zona === "terraza" ? "Terraza" : "Salón"}</td><td class="num">${esc(r.tel)}</td><td class="small muted">${esc(r.nota) || "—"}</td><td class="r"><button class="btn sm olive" data-conf="${r.id}">${I("check")} Confirmar</button> <button class="btn sm outline" data-rech="${r.id}">No hay sitio</button></td></tr>`).join("")}</tbody></table>
-    <p class="tiny muted" style="margin:10px 0 0">Al confirmar o rechazar se abre WhatsApp Web con el mensaje para el cliente ya escrito.</p></div>` : ""}
-  <div class="between" style="margin-bottom:14px"><div class="row"><button class="btn sm outline" data-sem="-7" aria-label="Semana anterior">${I("back")}</button><b style="font-size:16px">Semana del ${fechaCorta(dias[0])} al ${fechaCorta(dias[6])}</b><button class="btn sm outline" data-sem="7" aria-label="Semana siguiente">${I("next")}</button>${SEM !== lunesDe(today()) ? `<button class="link" data-sem="0">Hoy</button>` : ""}</div>
-    <div class="row small"><span><span class="dot" style="background:var(--teal)"></span>Salón</span><span><span class="dot" style="background:var(--sand)"></span>Terraza</span><span><span class="dot" style="border:1.5px dashed var(--sand)"></span>Por confirmar</span></div></div>
-  <div class="week">${dias.map(col).join("")}</div>`, `<button class="btn" data-act="nueva-res">${I("plus")} Nueva reserva</button>`);
+    <p class="tiny muted" style="margin:10px 0 0">Al confirmar o rechazar se abre WhatsApp Web con el mensaje para el cliente ya escrito.</p></div>` : "";
+  const segV = `<div class="seg">${[["agenda", "Agenda del día"], ["semana", "Semana"]].map(([k, n]) => `<button class="${RV === k ? "on" : ""}" data-rv="${k}">${n}</button>`).join("")}</div>`;
+  let body;
+  if (RV === "agenda") {
+    const tira = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 1));
+    body = `<div class="between" style="margin-bottom:16px;flex-wrap:wrap">${segV}
+      <div class="row"><button class="btn sm outline" data-ag="-1" aria-label="Día anterior">${I("back")}</button><input type="date" class="input" id="agd" value="${AG}" style="width:170px;min-height:34px"><button class="btn sm outline" data-ag="1" aria-label="Día siguiente">${I("next")}</button>${AG !== today() ? '<button class="link" data-ag="0">Hoy</button>' : ""}</div></div>
+      <div class="agenda ${FLIP}">${pagina(AG, "comida")}<div class="rings" aria-hidden="true">${Array.from({ length: 14 }, () => "<i></i>").join("")}</div>${pagina(AG, "cena")}</div>
+      <div class="strip">${tira.map((d) => { const dd = new Date(d + "T12:00"); const n = S.reservas.filter((r) => r.fecha === d && r.estado !== "rechazada"); return `<button class="${d === AG ? "on" : ""}" data-agd="${d}"><small>${d === today() ? "Hoy" : DIAS[dd.getDay()]}</small><b>${dd.getDate()}</b><small>${n.length ? n.reduce((a, r) => a + r.pax, 0) + " pax" : "·"}</small></button>`; }).join("")}</div>
+      <p class="tiny muted" style="text-align:center">Pulsa una línea vacía para apuntar una reserva a esa hora, o una reserva para cambiarla. «Dentro» = salón, «fuera» = terraza.</p>
+      <div class="row" style="justify-content:center"><button class="btn sm outline" data-full="${AG}">Marcar salón o terraza completos</button></div>`;
+    FLIP = "";
+  } else {
+    const dias = Array.from({ length: 7 }, (_, i) => addDays(SEM, i));
+    const col = (d) => {
+      const rs = S.reservas.filter((r) => r.fecha === d && r.estado !== "rechazada").sort((a, b) => a.hora.localeCompare(b.hora));
+      const c = S.completo[d] || {}; const dd = new Date(d + "T12:00");
+      const card = (r) => `<button class="res ${r.zona} ${r.estado === "pendiente" ? "pend" : ""}" data-res="${r.id}"><b>${r.hora} · ${esc(r.nombre)}</b>${r.pax}p · ${r.zona === "terraza" ? "Terraza" : "Salón"}${r.estado === "pendiente" ? " · <span style='color:#7A5A23;font-weight:600'>por confirmar</span>" : ""}</button>`;
+      const co = rs.filter((r) => r.hora < "17:00"), ce = rs.filter((r) => r.hora >= "17:00");
+      return `<div class="dcol ${d === today() ? "today" : ""}"><div class="dh"><div class="between"><span class="eyebrow" style="font-size:13px">${DIAS[dd.getDay()]}</span><span class="tiny muted">${MESES[dd.getMonth()].slice(0, 3)}</span></div><button class="link" data-agd="${d}" style="font-size:20px;font-weight:700;color:var(--ink)">${dd.getDate()}</button><div class="tot">${rs.length} res. · ${rs.reduce((a, r) => a + r.pax, 0)} pax</div>
+        <div style="margin-top:6px">${c.salon ? '<span class="full-tag">Salón completo</span>' : ""}${c.terraza ? '<span class="full-tag">Terraza completa</span>' : ""}</div></div>
+        <div class="turno">Comida</div>${co.map(card).join("") || '<div class="tiny muted" style="padding:2px 12px">—</div>'}
+        <div class="turno">Cena</div>${ce.map(card).join("") || '<div class="tiny muted" style="padding:2px 12px">—</div>'}
+        <div style="margin-top:auto;padding:10px 8px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm outline" data-add="${d}" style="flex:1">${I("plus")}</button><button class="btn sm outline" data-full="${d}" title="Marcar completo">Completo</button></div></div>`;
+    };
+    body = `<div class="between" style="margin-bottom:14px;flex-wrap:wrap">${segV}<div class="row"><button class="btn sm outline" data-sem="-7" aria-label="Semana anterior">${I("back")}</button><b style="font-size:16px">Semana del ${fechaCorta(dias[0])} al ${fechaCorta(dias[6])}</b><button class="btn sm outline" data-sem="7" aria-label="Semana siguiente">${I("next")}</button>${SEM !== lunesDe(today()) ? `<button class="link" data-sem="0">Hoy</button>` : ""}</div>
+      <div class="row small"><span><span class="dot" style="background:var(--teal)"></span>Salón</span><span><span class="dot" style="background:var(--sand)"></span>Terraza</span><span><span class="dot" style="border:1.5px dashed var(--sand)"></span>Por confirmar</span></div></div>
+      <div class="week">${dias.map(col).join("")}</div>`;
+  }
+  shell("reservas", "Reservas", penHtml + body, `<button class="btn" data-act="nueva-res">${I("plus")} Nueva reserva</button>`);
+  $$("[data-rv]").forEach((b) => (b.onclick = () => { RV = b.dataset.rv; render(); }));
+  $$("[data-ag]").forEach((b) => (b.onclick = () => { const n = +b.dataset.ag; FLIP = n > 0 ? "flip-next" : n < 0 ? "flip-prev" : ""; AG = n ? addDays(AG, n) : today(); render(); }));
+  const agd = $("#agd"); if (agd) agd.onchange = () => { if (agd.value) { AG = agd.value; render(); } };
+  $$("[data-agd]").forEach((b) => (b.onclick = () => { FLIP = b.dataset.agd > AG ? "flip-next" : "flip-prev"; AG = b.dataset.agd; RV = "agenda"; render(); }));
+  $$("[data-new]").forEach((b) => (b.onclick = () => { const [d, h] = b.dataset.new.split("|"); resModal(null, d, h); }));
   $$("[data-sem]").forEach((b) => (b.onclick = () => { SEM = +b.dataset.sem ? addDays(SEM, +b.dataset.sem) : lunesDe(today()); render(); }));
   $$("[data-res]").forEach((b) => (b.onclick = () => resModal(S.reservas.find((r) => r.id === b.dataset.res))));
   $$("[data-add]").forEach((b) => (b.onclick = () => resModal(null, b.dataset.add)));
@@ -234,8 +272,8 @@ function confirmar(r, si) {
   waCliente(r, si ? `Hola ${r.nombre}, te confirmamos tu reserva en Sirocco para el ${fechaLarga(r.fecha)} a las ${r.hora}, ${r.pax} ${r.pax === 1 ? "persona" : "personas"} (${r.zona === "terraza" ? "terraza" : "salón"}). ¡Te esperamos! Si no puedes venir, avísanos por aquí.` : `Hola ${r.nombre}, lo sentimos: el ${fechaLarga(r.fecha)} a las ${r.hora} no tenemos mesa disponible. Si quieres, dinos otra hora u otro día y te buscamos sitio.`);
   toast(si ? "Reserva confirmada" : "Reserva marcada como no disponible"); closeModal(); render();
 }
-function resModal(r, fecha) {
-  const nueva = !r; r = r || { fecha: fecha || today(), hora: "21:00", pax: 2, nombre: "", tel: "", zona: "salon", nota: "" };
+function resModal(r, fecha, horaIni) {
+  const nueva = !r; r = r || { fecha: fecha || today(), hora: horaIni || "21:00", pax: 2, nombre: "", tel: "", zona: "salon", nota: "" };
   modal(`<h2>${nueva ? "Nueva reserva" : esc(r.nombre)}</h2>
     ${!nueva && r.estado === "pendiente" ? `<div class="note warn" style="margin-bottom:12px">${I("bell")}<div><b>Pendiente de confirmar.</b> Llegó desde la app de clientes.</div></div>` : ""}
     <div class="g g2"><label class="field"><span>Nombre</span><input class="input" id="m-n" value="${esc(r.nombre)}"></label><label class="field"><span>Teléfono</span><input class="input" id="m-t" value="${esc(r.tel)}"></label>
