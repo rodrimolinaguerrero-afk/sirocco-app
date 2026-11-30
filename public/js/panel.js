@@ -91,16 +91,25 @@ const pendientes = () => S.reservas.filter((r) => r.estado === "pendiente" && r.
 const solicitudes = () => S.ausencias.filter((a) => (a.tipo === "vacaciones" && a.estado === "pendiente") || (a.tipo === "medica" && a.estado === "enviado"));
 
 /* ---------- Acceso ---------- */
+let PIN = "";
 function vLogin() {
+  PIN = "";
   root.innerHTML = `<div class="login"><div class="ph"></div><div class="box">
     <img src="img/logo-light.png" alt="Sirocco">
     <div class="eyebrow" style="color:rgba(255,255,255,.6)">Panel del restaurante</div>
-    <h1 style="font-size:40px;margin:8px 0 24px">Buenos días</h1>
-    <label class="field"><span style="color:rgba(255,255,255,.7)">PIN del dueño</span><input class="input" id="pin" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>
-    <button class="btn" id="go" style="margin-top:14px;min-height:50px;background:#fff;color:var(--ink)">Entrar</button>
+    <h1 style="font-size:40px;margin:8px 0 6px">Hola</h1>
+    <p style="color:rgba(255,255,255,.65);margin:0 0 22px">Escribe el PIN del dueño con el teclado o pulsando los números.</p>
+    <div class="pin-dots" id="dots" aria-live="polite">${[0, 1, 2, 3].map(() => "<i></i>").join("")}</div>
+    <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "⌫"].map((k) => k === "" ? "<span></span>" : `<button data-k="${k}" aria-label="${k === "⌫" ? "Borrar" : k}">${k}</button>`).join("")}</div>
     <p class="tiny" style="color:rgba(255,255,255,.45);margin-top:22px">Demo · PIN 0000</p></div></div>`;
-  const go = () => { const u = S.usuarios.find((x) => x.rol === "dueno" && x.pin === $("#pin").value); if (u) { sessionStorage.setItem(PKEY, u.id); localStorage.setItem(PKEY, u.id); render(); } else { $("#pin").value = ""; toast("PIN incorrecto"); } };
-  $("#go").onclick = go; $("#pin").onkeydown = (e) => e.key === "Enter" && go(); $("#pin").focus();
+  const pintar = () => $$("#dots i").forEach((d, i) => d.classList.toggle("on", PIN.length > i));
+  const pulsar = (k) => {
+    PIN = k === "⌫" ? PIN.slice(0, -1) : (PIN + k).slice(0, 4); pintar();
+    if (PIN.length === 4) { const u = S.usuarios.find((x) => x.rol === "dueno" && x.pin === PIN); if (u) { localStorage.setItem(PKEY, u.id); document.removeEventListener("keydown", teclado); render(); } else { const d = $("#dots"); d.classList.add("shake"); setTimeout(() => { PIN = ""; pintar(); d.classList.remove("shake"); }, 400); toast("PIN incorrecto"); } }
+  };
+  function teclado(e) { if (!$("#dots")) return document.removeEventListener("keydown", teclado); if (/^[0-9]$/.test(e.key)) pulsar(e.key); else if (e.key === "Backspace") pulsar("⌫"); }
+  document.addEventListener("keydown", teclado);
+  $$("[data-k]").forEach((b) => (b.onclick = () => pulsar(b.dataset.k)));
 }
 
 /* ---------- Estructura ---------- */
@@ -361,7 +370,7 @@ function vConexiones() {
 /* ---------- Acciones y router ---------- */
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act;
-  if (a === "logout") { sessionStorage.removeItem(PKEY); localStorage.removeItem(PKEY); render(); }
+  if (a === "logout") { localStorage.removeItem(PKEY); render(); }
   else if (a === "reset") { if (b.dataset.s) { S = SEED(); save(); toast("Datos de ejemplo restaurados"); render(); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Pulsa otra vez"; } }
   else if (a === "nueva-res") resModal(null);
   else if (a === "csv") descargarCSV();
