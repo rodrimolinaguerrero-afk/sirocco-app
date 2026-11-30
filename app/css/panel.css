@@ -245,3 +245,8 @@ textarea.cell-in{resize:none;min-height:0;line-height:1.35;font-family:var(--san
 .side .logo .wordmark span{font-size:28px;white-space:nowrap}
 .side .logo .wordmark small{font-size:9px;letter-spacing:.24em;white-space:nowrap}
 .wordmark small{white-space:nowrap}
+
+.full-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;margin:0 0 14px}
+.fchip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font:600 13px/1 inherit;font-family:inherit;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:4px}
+.fchip:hover{border-color:var(--red)}
+.fchip.on{background:var(--red);border-color:var(--red);color:#fff}

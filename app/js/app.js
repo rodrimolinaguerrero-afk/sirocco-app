@@ -234,6 +234,20 @@ function slots(turno, fecha) {
   while (h * 60 + m <= h2 * 60 + m2) { if (h * 60 + m > limite) out.push(`${pad(h)}:${pad(m)}`); m += 15; if (m >= 60) { m -= 60; h++; } }
   return out;
 }
+const min = (h) => { const [x, y] = h.split(":").map(Number); return x * 60 + y; };
+// Ruleta de horas (la usan el cliente y el equipo)
+const ruedaHTML = (hs, sel, id = "wheel") => `<div class="wheel"><div class="wheel-hl"></div><div class="wheel-list" id="${id}" tabindex="0" aria-label="Elige la hora">${hs.map((h) => `<div class="wheel-it ${h === sel ? "on" : ""}" data-h="${h}">${h}</div>`).join("")}</div></div>`;
+function rueda(w, hs, sel, onPick) {
+  if (!w) return;
+  const H = 44, its = $$(".wheel-it", w); let actual = sel;
+  w.scrollTop = Math.max(0, hs.indexOf(sel)) * H;
+  let tmr;
+  const pick = () => { const i = Math.max(0, Math.min(hs.length - 1, Math.round(w.scrollTop / H))); if (actual !== hs[i] && navigator.vibrate) navigator.vibrate(5); actual = hs[i]; its.forEach((e, k) => e.classList.toggle("on", k === i)); onPick(actual); };
+  w.addEventListener("scroll", () => { clearTimeout(tmr); tmr = setTimeout(pick, 60); }, { passive: true });
+  its.forEach((e, k) => (e.onclick = () => w.scrollTo({ top: k * H, behavior: "smooth" })));
+  w.addEventListener("keydown", (e) => { const i = hs.indexOf(actual); if (e.key === "ArrowDown") { e.preventDefault(); w.scrollTo({ top: Math.min(hs.length - 1, i + 1) * H, behavior: "smooth" }); } if (e.key === "ArrowUp") { e.preventDefault(); w.scrollTo({ top: Math.max(0, i - 1) * H, behavior: "smooth" }); } });
+  if (!sel) setTimeout(pick, 0);
+}
 const MIS = "sirocco-mis-reservas";
 const misReservas = () => { let ids = []; try { ids = JSON.parse(localStorage.getItem(MIS)) || []; } catch (e) {} return S.reservas.filter((r) => ids.includes(r.id) && r.fecha >= today() && r.estado !== "anulada").sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); };
 const estadoReserva = (r) => r.estado === "pendiente" ? `<span class="badge warn">Pendiente de confirmar</span>` : r.estado === "rechazada" ? `<span class="badge bad">No disponible</span>` : `<span class="badge ok">${I("check").replace("<svg", '<svg width="13" height="13"')} Confirmada</span>`;
@@ -518,13 +532,17 @@ function parseDictado(t) {
   return o;
 }
 function reservaSheet(r) {
-  const nueva = !r; r = r || { fecha: RF, hora: "", pax: 2, nombre: "", tel: "", zona: "salon", nota: "" };
+  const nueva = !r; r = r || { fecha: RF >= today() ? RF : today(), hora: "", pax: 2, nombre: "", tel: "", zona: "salon", nota: "" };
+  // Horas de cada turno cada 15 min (si la reserva ya tenía otra hora, también sale)
+  const horasT = (t) => { const [a1, b1] = R.turnos[t]; const l = []; let [h, m] = a1.split(":").map(Number); const [h2, m2] = b1.split(":").map(Number); while (h * 60 + m <= h2 * 60 + m2) { l.push(`${pad(h)}:${pad(m)}`); m += 15; if (m >= 60) { m -= 60; h++; } } if (r.hora && turnoDe(r.hora) === t && !l.includes(r.hora)) l.push(r.hora); return l.sort(); };
+  let tu = r.hora ? turnoDe(r.hora) : new Date().getHours() >= 16 ? "cena" : "comida", horaSel = r.hora;
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   sheet(`<div class="between"><h2>${nueva ? "Nueva reserva" : "Reserva"}</h2>${nueva && SR ? `<button class="icon-btn" id="mic" aria-label="Dictar reserva">${I("mic")}</button>` : ""}</div>
     ${nueva && SR ? `<p class="small muted" style="margin:-6px 0 12px">Pulsa el micro y di: «Amelia 3 personas 14:15 terraza».</p>` : ""}
     <div class="stack">
       <label class="field"><span>Nombre</span><input class="input" id="s-n" value="${esc(r.nombre)}"></label>
-      <div class="grid2"><label class="field"><span>Día</span><input class="input" type="date" id="s-f" value="${r.fecha}"></label><label class="field"><span>Hora</span><input class="input" type="time" id="s-h" value="${r.hora}"></label></div>
+      <label class="field"><span>Día</span><input class="input" type="date" id="s-f" value="${r.fecha}" min="${nueva || r.fecha >= today() ? today() : r.fecha}"></label>
+      <div class="field"><span>Hora</span><div class="seg" role="tablist" style="margin-bottom:8px"><button type="button" class="${tu === "comida" ? "on" : ""}" data-stu="comida">Mediodía</button><button type="button" class="${tu === "cena" ? "on" : ""}" data-stu="cena">Noche</button></div><div id="s-rueda"></div></div>
       <div class="grid2"><label class="field"><span>Personas</span><input class="input" type="number" min="1" inputmode="numeric" id="s-p" value="${r.pax}"></label><label class="field"><span>Zona</span><select class="input" id="s-z"><option value="salon" ${r.zona === "salon" ? "selected" : ""}>Salón</option><option value="terraza" ${r.zona === "terraza" ? "selected" : ""}>Terraza</option></select></label></div>
       <label class="field"><span>Teléfono</span><input class="input" type="tel" id="s-t" value="${esc(r.tel)}"></label>
       <label class="field"><span>Nota</span><input class="input" id="s-o" value="${esc(r.nota)}"></label>
@@ -534,21 +552,25 @@ function reservaSheet(r) {
       ${!nueva ? `<div class="grid2">${r.tel ? `<a class="btn outline" href="tel:${esc(r.tel.replace(/\s/g, ""))}">${I("phone")} Llamar</a>` : "<span></span>"}<button class="btn outline" id="s-del" style="color:var(--red)">${I("trash")} Anular</button></div>` : ""}
     </div>`, (sh) => {
     $("#s-ok", sh).onclick = () => {
-      const o = { fecha: $("#s-f", sh).value, hora: $("#s-h", sh).value, pax: +$("#s-p", sh).value || 1, nombre: $("#s-n", sh).value.trim(), tel: $("#s-t", sh).value.trim(), zona: $("#s-z", sh).value, nota: $("#s-o", sh).value.trim() };
+      const o = { fecha: $("#s-f", sh).value, hora: horaSel, pax: +$("#s-p", sh).value || 1, nombre: $("#s-n", sh).value.trim(), tel: $("#s-t", sh).value.trim(), zona: $("#s-z", sh).value, nota: $("#s-o", sh).value.trim() };
       if (!o.nombre || !o.hora || !o.fecha) return toast("Faltan nombre, día u hora");
+      if (o.fecha < today() && (nueva || o.fecha !== r.fecha)) return toast("No se pueden apuntar reservas en días que ya han pasado");
       const cambia = nueva || o.fecha !== r.fecha || o.zona !== r.zona || turnoDe(o.hora) !== turnoDe(r.hora);
       const okb = $("#s-ok", sh);
       if (cambia && lleno(o.fecha, o.zona, turnoDe(o.hora)) && !okb.dataset.forzar) { okb.dataset.forzar = 1; okb.classList.add("danger"); okb.innerHTML = `${I("alert")} ${o.zona === "terraza" ? "Terraza completa" : "Salón completo"} · ¿apuntar igualmente?`; return toast(`${o.zona === "terraza" ? "La terraza" : "El salón"} está completo en ese turno`); }
       if (nueva) S.reservas.push({ id: uid(), ...o, por: me().nombre, creado: Date.now(), origen: "equipo" }); else Object.assign(r, o);
       save(); closeSheet(); RF = o.fecha; toast("Reserva guardada"); render();
     };
+    const pintaRueda = () => { const hs = horasT(tu); if (!hs.includes(horaSel)) horaSel = ""; $("#s-rueda", sh).innerHTML = ruedaHTML(hs, horaSel, "s-wheel"); rueda($("#s-wheel", sh), hs, horaSel, (h) => (horaSel = h)); };
+    pintaRueda();
+    $$("[data-stu]", sh).forEach((b) => (b.onclick = () => { tu = b.dataset.stu; $$("[data-stu]", sh).forEach((x) => x.classList.toggle("on", x === b)); horaSel = ""; pintaRueda(); }));
     const waCliente = (txt) => { const n = (r.tel || "").replace(/\D/g, ""); if (n.length >= 9) window.open(`https://wa.me/${n.length === 9 ? "34" + n : n}?text=${encodeURIComponent(txt)}`, "_blank"); };
     const conf = $("#s-conf", sh); if (conf) conf.onclick = () => { r.estado = "confirmada"; r.confirmadaPor = me().nombre; save(); closeSheet(); toast("Reserva confirmada"); waCliente(`Hola ${r.nombre}, te confirmamos tu reserva en ${R.nombre} para el ${fechaLarga(r.fecha)} a las ${r.hora}, ${r.pax} ${r.pax === 1 ? "persona" : "personas"} (${r.zona === "terraza" ? "terraza" : "salón"}). ¡Te esperamos! Si no puedes venir, avísanos por aquí.`); render(); };
     const rech = $("#s-rech", sh); if (rech) rech.onclick = () => { r.estado = "rechazada"; save(); closeSheet(); toast("Reserva marcada como no disponible"); waCliente(`Hola ${r.nombre}, lo sentimos: el ${fechaLarga(r.fecha)} a las ${r.hora} no tenemos mesa disponible. Si quieres, dinos otra hora u otro día y te buscamos sitio.`); render(); };
     const del = $("#s-del", sh); if (del) del.onclick = () => { if (del.dataset.sure) { S.reservas = S.reservas.filter((x) => x.id !== r.id); save(); closeSheet(); toast("Reserva anulada"); render(); } else { del.dataset.sure = 1; del.innerHTML = "Pulsa otra vez para anular"; } };
     const mic = $("#mic", sh); if (mic) mic.onclick = () => {
       const rec = new SR(); rec.lang = "es-ES"; rec.interimResults = false; mic.style.background = "var(--red-soft)";
-      rec.onresult = (e) => { const t = e.results[0][0].transcript; const o = parseDictado(t); if (o.nombre) $("#s-n", sh).value = o.nombre; if (o.pax) $("#s-p", sh).value = o.pax; if (o.hora) $("#s-h", sh).value = o.hora; if (o.zona) $("#s-z", sh).value = o.zona; toast("«" + t + "»"); };
+      rec.onresult = (e) => { const t = e.results[0][0].transcript; const o = parseDictado(t); if (o.nombre) $("#s-n", sh).value = o.nombre; if (o.pax) $("#s-p", sh).value = o.pax; if (o.hora) { const hs = horasT(turnoDe(o.hora)); const cerca = hs.reduce((b, h) => (Math.abs(min(h) - min(o.hora)) < Math.abs(min(b) - min(o.hora)) ? h : b), hs[0]); tu = turnoDe(o.hora); $$("[data-stu]", sh).forEach((x) => x.classList.toggle("on", x.dataset.stu === tu)); horaSel = cerca; pintaRueda(); } if (o.zona) $("#s-z", sh).value = o.zona; toast("«" + t + "»"); };
       rec.onend = () => (mic.style.background = ""); rec.onerror = () => toast("No te he entendido, prueba otra vez"); rec.start();
     };
   });

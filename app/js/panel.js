@@ -231,7 +231,7 @@ let SEM = lunesDe(today()), AG = today(), RV = "agenda", FLIP = "";
 const SLOTS = (a, b) => { const o = []; let [h, m] = a.split(":").map(Number); const [h2, m2] = b.split(":").map(Number); while (h * 60 + m <= h2 * 60 + m2) { o.push(`${pad(h)}:${pad(m)}`); m += 15; if (m >= 60) { m -= 60; h++; } } return o; };
 function pagina(d, turno) {
   const rs = S.reservas.filter((r) => r.fecha === d && !["rechazada", "anulada"].includes(r.estado) && (turno === "comida" ? r.hora < "17:00" : r.hora >= "17:00")).sort((a, b) => a.hora.localeCompare(b.hora) || a.creado - b.creado);
-  const slots = turno === "comida" ? SLOTS("13:00", "16:00") : SLOTS("19:30", "23:00");
+  const slots = SLOTS(...R.turnos[turno]);
   const slotDe = (h) => { let s = slots[0]; slots.forEach((x) => { if (x <= h) s = x; }); return s; };
   const lineas = []; slots.forEach((s) => { const aqui = rs.filter((r) => slotDe(r.hora) === s); if (!aqui.length) lineas.push({ s, r: null }); aqui.forEach((r, i) => lineas.push({ s: i ? "" : s, r, libre: s })); });
   const pax = (z) => rs.filter((r) => r.zona === z).reduce((a, r) => a + r.pax, 0);
@@ -256,6 +256,7 @@ function vReservas() {
     const tira = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 1));
     body = `<div class="between" style="margin-bottom:16px;flex-wrap:wrap">${segV}
       <div class="row"><button class="btn sm outline" data-ag="-1" aria-label="Día anterior">${I("back")}</button><input type="date" class="input" id="agd" value="${AG}" style="width:170px;min-height:34px"><button class="btn sm outline" data-ag="1" aria-label="Día siguiente">${I("next")}</button>${AG !== today() ? '<button class="link" data-ag="0">Hoy</button>' : ""}</div></div>
+      <div class="full-bar"><span class="small muted">Completo:</span>${[["salon-comida", "Salón mediodía"], ["salon-cena", "Salón noche"], ["terraza-comida", "Terraza mediodía"], ["terraza-cena", "Terraza noche"]].map(([k, t]) => { const [z, tu] = k.split("-"); const on = lleno(AG, z, tu); return `<button class="fchip ${on ? "on" : ""}" data-fk="${k}" aria-pressed="${on}">${on ? I("check").replace("<svg", '<svg width="14" height="14"') + " " : ""}${t}</button>`; }).join("")}</div>
       <div class="agenda ${FLIP}">${pagina(AG, "comida")}<div class="rings" aria-hidden="true">${Array.from({ length: 14 }, () => "<i></i>").join("")}</div>${pagina(AG, "cena")}</div>
       ${(() => { const rs = S.reservas.filter((r) => r.fecha === AG && !["rechazada", "anulada"].includes(r.estado)); const p = (z, t) => rs.filter((r) => (!z || r.zona === z) && (!t || (t === "c" ? r.hora < "17:00" : r.hora >= "17:00"))).reduce((a, r) => a + r.pax, 0); const m = (z, t) => rs.filter((r) => (!z || r.zona === z) && (!t || (t === "c" ? r.hora < "17:00" : r.hora >= "17:00"))).length;
         const ms = (n) => `${n} ${n === 1 ? "mesa" : "mesas"}`;
@@ -263,8 +264,7 @@ function vReservas() {
           <div class="tb-rows"><div><span>Mediodía</span><b class="num">${p(z, "c")} personas</b><em>${ms(m(z, "c"))}</em></div><div><span>Noche</span><b class="num">${p(z, "n")} personas</b><em>${ms(m(z, "n"))}</em></div></div></div>`;
         return `<div class="tot-bar">${box("salon", "Salón", "salon")}${box("terraza", "Terraza", "terraza")}${box("total", "Total del día", "")}</div>`; })()}
       <div class="strip">${tira.map((d) => { const dd = new Date(d + "T12:00"); const n = S.reservas.filter((r) => r.fecha === d && !["rechazada", "anulada"].includes(r.estado)); return `<button class="${d === AG ? "on" : ""}" data-agd="${d}"><small>${d === today() ? "Hoy" : DIAS[dd.getDay()]}</small><b>${dd.getDate()}</b><small>${n.length ? n.reduce((a, r) => a + r.pax, 0) + " pax" : "·"}</small></button>`; }).join("")}</div>
-      <p class="tiny muted" style="text-align:center">Pulsa una línea vacía para apuntar una reserva a esa hora, o una reserva para cambiarla.</p>
-      <div class="row" style="justify-content:center"><button class="btn sm outline" data-full="${AG}">Marcar salón o terraza completos</button></div>`;
+      <p class="tiny muted" style="text-align:center">Pulsa una línea vacía para apuntar una reserva a esa hora, o una reserva para cambiarla.</p>`;
     FLIP = "";
   } else {
     const dias = Array.from({ length: 7 }, (_, i) => addDays(SEM, i));
@@ -294,6 +294,7 @@ function vReservas() {
   $$("[data-add]").forEach((b) => (b.onclick = () => resModal(null, b.dataset.add)));
   $$("[data-conf]").forEach((b) => (b.onclick = () => confirmar(S.reservas.find((r) => r.id === b.dataset.conf), true)));
   $$("[data-rech]").forEach((b) => (b.onclick = () => confirmar(S.reservas.find((r) => r.id === b.dataset.rech), false)));
+  $$("[data-fk]").forEach((b) => (b.onclick = () => { const [z, t] = b.dataset.fk.split("-"); const c = { ...(S.completo[AG] || {}) }; const era = lleno(AG, z, t); if (c[z]) { c[z + "-comida"] = c[z + "-cena"] = true; delete c[z]; } c[b.dataset.fk] = !era; S.completo[AG] = c; save(); toast(`${z === "salon" ? "Salón" : "Terraza"} ${t === "comida" ? "mediodía" : "noche"}: ${era ? "vuelve a estar libre" : "completo"}`); render(); }));
   $$("[data-full]").forEach((b) => (b.onclick = () => { const d = b.dataset.full; const c = S.completo[d] || {}; const opt = (k, t) => `<label class="row" style="padding:10px 0;border-bottom:1px solid var(--line-2);cursor:pointer"><input type="checkbox" data-ck="${k}" ${c[k] || c[k.split("-")[0]] ? "checked" : ""} style="width:18px;height:18px;accent-color:var(--red)"> ${t}</label>`;
     modal(`<h2>Completos · ${fechaLarga(d)}</h2><p class="muted">Lo que marques deja de ofrecerse en la app de clientes, y si alguien intenta apuntar ahí le saldrá un aviso.</p>${opt("salon-comida", "Salón · mediodía")}${opt("salon-cena", "Salón · noche")}${opt("terraza-comida", "Terraza · mediodía")}${opt("terraza-cena", "Terraza · noche")}<div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cancelar</button><button class="btn" id="fok">Guardar</button></div>`, (m) => { $("#fok", m).onclick = () => { const o = {}; $$("[data-ck]", m).forEach((i) => (o[i.dataset.ck] = i.checked)); S.completo[d] = o; save(); closeModal(); render(); }; }); }));
 }
@@ -304,16 +305,19 @@ function confirmar(r, si) {
   toast(si ? "Reserva confirmada" : "Reserva marcada como no disponible"); closeModal(); render();
 }
 function resModal(r, fecha, horaIni) {
-  const nueva = !r; r = r || { fecha: fecha || today(), hora: horaIni || "21:00", pax: 2, nombre: "", tel: "", zona: "salon", nota: "" };
+  const nueva = !r; r = r || { fecha: fecha && fecha >= today() ? fecha : today(), hora: horaIni || "", pax: 2, nombre: "", tel: "", zona: "salon", nota: "" };
+  const horasT = (t) => { const l = SLOTS(...R.turnos[t]); if (r.hora && turnoDe(r.hora) === t && !l.includes(r.hora)) l.push(r.hora); return l.sort(); };
+  const optH = ["comida", "cena"].map((t) => `<optgroup label="${t === "comida" ? "Mediodía" : "Noche"}">${horasT(t).map((h) => `<option ${h === r.hora ? "selected" : ""}>${h}</option>`).join("")}</optgroup>`).join("");
   modal(`<h2>${nueva ? "Nueva reserva" : esc(r.nombre)}</h2>
     ${!nueva && r.estado === "pendiente" ? `<div class="note warn" style="margin-bottom:12px">${I("bell")}<div><b>Pendiente de confirmar.</b> Llegó desde la app de clientes.</div></div>` : ""}
     <div class="g g2"><label class="field"><span>Nombre</span><input class="input" id="m-n" value="${esc(r.nombre)}"></label><label class="field"><span>Teléfono</span><input class="input" id="m-t" value="${esc(r.tel)}"></label>
-    <label class="field"><span>Día</span><input class="input" type="date" id="m-f" value="${r.fecha}"></label><label class="field"><span>Hora</span><input class="input" type="time" step="900" id="m-h" value="${r.hora}"></label>
+    <label class="field"><span>Día</span><input class="input" type="date" id="m-f" value="${r.fecha}" min="${nueva || r.fecha >= today() ? today() : r.fecha}"></label><label class="field"><span>Hora</span><select class="input" id="m-h">${r.hora ? "" : '<option value="">Elige la hora</option>'}${optH}</select></label>
     <label class="field"><span>Personas</span><input class="input" type="number" min="1" id="m-p" value="${r.pax}"></label><label class="field"><span>Zona</span><select class="input" id="m-z"><option value="salon" ${r.zona === "salon" ? "selected" : ""}>Salón</option><option value="terraza" ${r.zona === "terraza" ? "selected" : ""}>Terraza</option></select></label></div>
     <label class="field mt"><span>Nota</span><input class="input" id="m-o" value="${esc(r.nota)}"></label>
     ${!nueva ? `<p class="tiny muted">Apuntada por ${esc(r.por)} · ${new Date(r.creado).toLocaleString("es-ES", { dateStyle: "short", timeStyle: "short" })}</p>` : ""}
     <div class="row mt" style="justify-content:flex-end;flex-wrap:wrap">${!nueva ? `<button class="btn outline" id="m-del" style="color:var(--red);margin-right:auto">Anular</button>` : ""}${!nueva && r.estado === "pendiente" ? `<button class="btn olive" id="m-conf">${I("check")} Confirmar</button>` : ""}<button class="btn outline" data-close>Cancelar</button><button class="btn" id="m-ok">Guardar</button></div>`, (m) => {
-    $("#m-ok", m).onclick = () => { const o = { nombre: $("#m-n", m).value.trim(), tel: $("#m-t", m).value.trim(), fecha: $("#m-f", m).value, hora: $("#m-h", m).value, pax: +$("#m-p", m).value || 1, zona: $("#m-z", m).value, nota: $("#m-o", m).value.trim() }; if (!o.nombre || !o.hora) return toast("Faltan nombre u hora");
+    $("#m-ok", m).onclick = () => { const o = { nombre: $("#m-n", m).value.trim(), tel: $("#m-t", m).value.trim(), fecha: $("#m-f", m).value, hora: $("#m-h", m).value, pax: +$("#m-p", m).value || 1, zona: $("#m-z", m).value, nota: $("#m-o", m).value.trim() }; if (!o.nombre || !o.hora || !o.fecha) return toast("Faltan nombre, día u hora");
+      if (o.fecha < today() && (nueva || o.fecha !== r.fecha)) return toast("No se pueden apuntar reservas en días que ya han pasado");
       const cambia = nueva || o.fecha !== r.fecha || o.zona !== r.zona || turnoDe(o.hora) !== turnoDe(r.hora); const okb = $("#m-ok", m);
       if (cambia && lleno(o.fecha, o.zona, turnoDe(o.hora)) && !okb.dataset.forzar) { okb.dataset.forzar = 1; okb.classList.add("danger"); okb.textContent = "Apuntar igualmente"; if (!$("#m-warn", m)) okb.closest(".row").insertAdjacentHTML("beforebegin", `<div class="note warn mt" id="m-warn">${I("info")}<div><b>${o.zona === "terraza" ? "La terraza" : "El salón"} está completo</b> ${turnoDe(o.hora) === "comida" ? "al mediodía" : "por la noche"} de ese día. Si aun así quieres apuntarla, pulsa «Apuntar igualmente».</div></div>`); return; } if (nueva) S.reservas.push({ id: uid(), ...o, por: "Dueño (panel)", creado: Date.now(), origen: "equipo", estado: "confirmada" }); else Object.assign(r, o); save(); closeModal(); toast("Reserva guardada"); render(); };
     const d = $("#m-del", m); if (d) d.onclick = () => { if (d.dataset.s) { S.reservas = S.reservas.filter((x) => x.id !== r.id); save(); closeModal(); render(); } else { d.dataset.s = 1; d.textContent = "Pulsa otra vez para anular"; } };
