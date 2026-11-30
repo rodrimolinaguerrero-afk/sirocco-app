@@ -556,32 +556,23 @@ function reservaSheet(r) {
 
 /* ----- Lista de la compra ----- */
 function vCompra() {
-  const provs = [...new Set([...S.proveedores, ...S.compra.map((c) => c.proveedor)])];
-  const pend = S.compra.filter((c) => !c.hecho);
-  page(`${demoBar()}${top("Lista de la compra", "Pedidos por proveedor", { right: `<button class="icon-btn" data-act="compra-add" aria-label="Añadir producto">${I("plus")}</button>` })}
+  // Lista normal de la compra: lo que falta arriba, lo ya pedido tachado abajo
+  const pend = S.compra.filter((c) => !c.hecho).reverse(), hechos = S.compra.filter((c) => c.hecho);
+  const fila = (c) => `<button class="li" data-c="${c.id}"><span style="width:24px;height:24px;border-radius:7px;border:1.5px solid ${c.hecho ? "var(--olive)" : "#CFC4B1"};background:${c.hecho ? "var(--olive)" : "transparent"};color:#fff;display:flex;align-items:center;justify-content:center;flex:none">${c.hecho ? I("check").replace("<svg", '<svg width="16" height="16"') : ""}</span><div class="grow" style="${c.hecho ? "opacity:.5;text-decoration:line-through" : ""}"><div class="t">${esc(c.producto)}${c.cantidad && c.cantidad !== "—" ? ` <span class="muted" style="font-weight:400">· ${esc(c.cantidad)}</span>` : ""}</div><div class="s">lo apuntó ${esc(c.por)}</div></div></button>`;
+  page(`${demoBar()}${top("Lista de la compra", "Lo que falta en la cocina")}
   <div class="wrap">
-    <p class="small muted" style="margin:0 0 6px">Apunta aquí lo que falte. Cada proveedor tiene su lista, lista para enviarla por WhatsApp.</p>
-    ${provs.map((p) => { const it = S.compra.filter((c) => c.proveedor === p); if (!it.length) return ""; const pn = it.filter((c) => !c.hecho);
-      return `<div class="between" style="margin:20px 0 8px"><div class="eyebrow">${esc(p)} · ${pn.length}</div>${pn.length ? `<button class="link" data-wa="${esc(p)}">${I("wa").replace("<svg", '<svg width="15" height="15" style="vertical-align:-3px;margin-right:3px"')}Enviar pedido</button>` : ""}</div>
-      <div class="list">${it.map((c) => `<button class="li" data-c="${c.id}"><span style="width:24px;height:24px;border-radius:7px;border:1.5px solid ${c.hecho ? "var(--olive)" : "#CFC4B1"};background:${c.hecho ? "var(--olive)" : "transparent"};color:#fff;display:flex;align-items:center;justify-content:center;flex:none">${c.hecho ? I("check").replace("<svg", '<svg width="16" height="16"') : ""}</span><div class="grow" style="${c.hecho ? "opacity:.5;text-decoration:line-through" : ""}"><div class="t">${esc(c.producto)}</div><div class="s">${esc(c.cantidad)} · lo apuntó ${esc(c.por)}</div></div></button>`).join("")}</div>`; }).join("")}
-    ${S.compra.length ? "" : `<div class="empty">No hay nada apuntado.</div>`}
-    <div class="grid2 mt"><button class="btn" data-act="compra-add">${I("plus")} Añadir</button><button class="btn outline" id="clean" ${S.compra.some((c) => c.hecho) ? "" : "disabled"}>Quitar pedidos</button></div>
-    <p class="tiny muted" style="text-align:center">${pend.length} productos por pedir</p>
+    <form id="c-form" class="row" style="gap:8px;margin:4px 0 14px"><input class="input grow" id="c-p" placeholder="Añadir… (ej. nuez moscada 2 bolsas)" autocomplete="off" enterkeyhint="done"><button class="btn" style="flex:none" aria-label="Añadir">${I("plus")}</button></form>
+    ${pend.length ? `<div class="list">${pend.map(fila).join("")}</div>` : `<div class="empty">No falta nada. Escribe arriba lo que se acabe.</div>`}
+    ${hechos.length ? `<div class="eyebrow" style="margin:22px 0 8px">Ya pedido · ${hechos.length}</div><div class="list">${hechos.map(fila).join("")}</div>` : ""}
+    <div class="grid2 mt"><button class="btn outline" id="c-wa" ${pend.length ? "" : "disabled"}>${I("wa").replace("<svg", '<svg width="16" height="16"')} Enviar lista</button><button class="btn outline" id="clean" ${hechos.length ? "" : "disabled"}>Borrar lo pedido</button></div>
+    <p class="tiny muted" style="text-align:center">${pend.length} ${pend.length === 1 ? "cosa" : "cosas"} por pedir · toca una para marcarla como pedida</p>
   </div>`, me().rol === "dueno" ? "dueno" : "equipo", "#/e/compra");
+  $("#c-form").onsubmit = (e) => { e.preventDefault(); const txt = $("#c-p").value.trim(); if (!txt) return; S.compra.push({ id: uid(), producto: txt, cantidad: "", por: me().nombre, hecho: false }); save(); vCompra(); setTimeout(() => $("#c-p") && $("#c-p").focus(), 50); };
   $$("[data-c]").forEach((b) => (b.onclick = () => { const c = S.compra.find((x) => x.id === b.dataset.c); c.hecho = !c.hecho; save(); vCompra(); }));
-  $$("[data-wa]").forEach((b) => (b.onclick = () => { const p = b.dataset.wa; const t = `Hola, pedido de ${R.nombre} para ${p}:\n` + S.compra.filter((c) => c.proveedor === p && !c.hecho).map((c) => `• ${c.producto} — ${c.cantidad}`).join("\n") + "\nGracias."; window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank"); }));
+  $("#c-wa").onclick = () => { const t = `Lista de la compra de ${R.nombre}:\n` + pend.map((c) => `• ${c.producto}${c.cantidad && c.cantidad !== "—" ? " — " + c.cantidad : ""}`).join("\n"); window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank"); };
   $("#clean").onclick = () => { S.compra = S.compra.filter((c) => !c.hecho); save(); vCompra(); };
 }
-function compraSheet() {
-  sheet(`<h2>Añadir a la compra</h2><div class="stack">
-    <label class="field"><span>Producto</span><input class="input" id="c-p" placeholder="Ej. nuez moscada"></label>
-    <label class="field"><span>Cantidad</span><input class="input" id="c-q" placeholder="Ej. 2 kg, 1 caja"></label>
-    <label class="field"><span>Proveedor</span><select class="input" id="c-v">${S.proveedores.map((p) => `<option>${esc(p)}</option>`).join("")}</select></label>
-    <button class="btn block" id="c-ok">${I("plus")} Añadir</button></div>`, (sh) => {
-    $("#c-p", sh).focus();
-    $("#c-ok", sh).onclick = () => { const p = $("#c-p", sh).value.trim(); if (!p) return toast("Escribe el producto"); S.compra.push({ id: uid(), producto: p, cantidad: $("#c-q", sh).value.trim() || "—", proveedor: $("#c-v", sh).value, por: me().nombre, hecho: false }); save(); closeSheet(); render(); };
-  });
-}
+function compraSheet() { go("#/e/compra"); setTimeout(() => $("#c-p") && $("#c-p").focus(), 80); }
 
 /* ----- Albarán ----- */
 function albaranSheet() {
