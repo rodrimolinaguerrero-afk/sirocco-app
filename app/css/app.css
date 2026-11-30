@@ -307,3 +307,25 @@ textarea.input{min-height:84px;resize:vertical}
 .vs.mal .vs-n{color:var(--red)}
 
 .vs-p{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:1px;font-size:12px;color:#7A7F80}.vs-p b{font-size:13px;color:#2C6E91}
+
+/* Tablón «Mi día» */
+.md-bar{background:var(--teal);color:#fff;border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:10px;margin-top:4px}
+.md-h{font-size:26px;font-weight:700;line-height:1.15}
+.md-b{border:0;border-radius:12px;background:#fff;color:var(--teal);font-weight:600;font-size:14px;padding:0 14px;min-height:44px;flex:none}
+.md-b.out{background:var(--red);color:#fff}
+.md-tl{position:relative;padding-left:70px}
+.md-tl::before{content:"";position:absolute;left:51px;top:8px;bottom:8px;width:2px;background:var(--line)}
+.md-it{position:relative;padding-bottom:16px}.md-it:last-child{padding-bottom:0}
+.md-t{position:absolute;left:-72px;top:12px;width:42px;text-align:right;font-size:13px;font-weight:600;color:var(--muted)}
+.md-dot{position:absolute;left:-24px;top:16px;width:12px;height:12px;border-radius:50%;background:var(--teal);border:2px solid var(--cream)}
+.md-it.ahora .md-t{color:var(--teal);font-weight:700}.md-it.ahora .md-dot{left:-26px;top:15px;width:16px;height:16px;border-width:3px;box-shadow:0 0 0 2px var(--teal)}
+.md-it.hecho .md-dot{background:var(--olive)}.md-it.hecho .md-t,.md-it.pasado .md-t{color:#9AA0A1}.md-it.pasado .md-dot{background:#CFC4B1}
+.md-mini{font-size:14px;color:var(--muted);padding-top:10px}.md-it.hecho .md-mini{color:#9AA0A1}
+.md-card{display:block;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;color:var(--ink);text-decoration:none}
+.md-rs{margin-top:10px;display:flex;flex-direction:column;gap:6px;font-size:13.5px}
+.md-tag{font-size:11px;font-weight:700;color:var(--teal);background:var(--teal-soft);border-radius:99px;padding:3px 8px;white-space:nowrap}.md-tag.full{color:#fff;background:var(--red)}
+.md-desc{background:var(--sand-soft);border-radius:14px;padding:12px 14px;font-size:14px}
+.md-list{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.md-ex{display:flex;gap:12px;align-items:center;padding:13px 14px;border-bottom:1px solid var(--line-2);color:var(--ink);text-decoration:none}.md-ex:last-child{border-bottom:0}
+.md-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}.md-ic svg{width:18px;height:18px}
+.serif{font-family:var(--serif)}

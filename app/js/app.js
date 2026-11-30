@@ -464,35 +464,60 @@ function fichar(tipo) {
    =========================================================== */
 let clockT;
 function vEquipoHoy() {
+  // Tablón «Mi día»: el día que tiene por delante como una línea de tiempo
   const u = me(), st = estado(u.id), list = fichDia(u.id, today());
-  const turno = (S.horario[u.id] || [])[weekdayIdx(today())] || "Sin turno asignado";
-  const rs = S.reservas.filter((r) => r.fecha === today());
-  const pax = (z) => rs.filter((r) => r.zona === z).reduce((a, r) => a + r.pax, 0);
-  const nuevos = S.avisos.filter((a) => a.para === "todos" && !String(a.id).startsWith("rec-") && Date.now() - a.ts < 86400000).slice(0, 3);
+  const turno = (S.horario[u.id] || [])[weekdayIdx(today())] || "";
+  const tramos = (turno.match(/\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/g) || []).map((x) => x.split("-").map((h) => h.trim().padStart(5, "0")));
+  const ahoraHM = hora(Date.now());
+  const rsDia = S.reservas.filter((r) => r.fecha === today() && !["rechazada", "anulada"].includes(r.estado)).sort((a, b) => a.hora.localeCompare(b.hora));
+  const zona = (z) => `<span style="font-size:11px;font-weight:700;color:${z === "terraza" ? "#8A6A35" : "var(--teal)"}">${z === "terraza" ? "TERRAZA" : "SALÓN"}</span>`;
+  const servicio = (t) => {
+    const rs = rsDia.filter((r) => turnoDe(r.hora) === t), px = (z) => rs.filter((r) => !z || r.zona === z).reduce((s, r) => s + r.pax, 0);
+    const [ini, fin] = R.turnos[t], ahora = ahoraHM >= ini && ahoraHM <= fin, pasado = ahoraHM > fin;
+    const full = [["salon", "SALÓN COMPLETO"], ["terraza", "TERRAZA COMPLETA"]].filter(([z]) => lleno(today(), z, t)).map((x) => x[1]);
+    const tag = ahora ? `<span class="md-tag">AHORA</span>` : full.length ? `<span class="md-tag full">${full.length === 2 ? "TODO COMPLETO" : full[0]}</span>` : "";
+    return { hora: ini, clase: pasado ? "pasado" : ahora ? "ahora" : "", html: `<a class="md-card" href="#/e/reservas" style="${pasado ? "opacity:.6" : ""}"><div class="between"><b style="font-size:15px">Servicio de ${t === "comida" ? "mediodía" : "noche"}</b>${tag}</div>
+      <div class="small muted" style="margin-top:2px">${rs.length ? `${rs.length} ${rs.length === 1 ? "reserva" : "reservas"} · ${px()} personas · Salón ${px("salon")} · Terraza ${px("terraza")}` : "Sin reservas apuntadas"}</div>
+      ${rs.length ? `<div class="md-rs">${rs.slice(0, 3).map((r) => `<div class="row" style="gap:10px"><span class="num muted" style="width:40px">${r.hora}</span><b style="flex:1;min-width:0">${esc(r.nombre)} · ${r.pax}${r.nota ? ` <span class="muted" style="font-weight:400">· ${esc(r.nota)}</span>` : ""}${r.estado === "pendiente" ? ` <span style="color:#9A6B1F;font-weight:600">· por confirmar</span>` : ""}</b>${zona(r.zona)}</div>`).join("")}${rs.length > 3 ? `<span class="small" style="font-weight:600;color:var(--teal)">+ ${rs.length - 3} ${rs.length - 3 === 1 ? "reserva" : "reservas"} más</span>` : ""}</div>` : ""}</a>` };
+  };
+  // Puntos de la línea de tiempo
+  const P = [];
+  const entrada = list.find((x) => x.tipo === "entrada"), salida = st === "fuera" && list.length ? list.slice(-1)[0] : null;
+  if (tramos.length) P.push(entrada ? { hora: hora(entrada.ts), clase: "hecho", html: `<div class="md-mini"><b>Entrada</b> · fichado a las ${hora(entrada.ts)}</div>` } : { hora: tramos[0][0], clase: "", html: `<div class="md-mini"><b>Empiezas</b> a las ${tramos[0][0]}</div>` });
+  const turnosHoy = tramos.length ? [...new Set(tramos.map(([i]) => (i < "17:00" ? "comida" : "cena")))] : ["comida", "cena"];
+  turnosHoy.forEach((t, i) => {
+    P.push(servicio(t));
+    if (tramos.length && i < tramos.length - 1 && tramos[i + 1]) P.push({ hora: tramos[i][1], clase: ahoraHM > tramos[i + 1][0] ? "pasado" : "", html: `<div class="md-desc"><b>Descanso</b> · vuelves a las ${tramos[i + 1][0]}</div>` });
+  });
+  if (tramos.length) { const fin = tramos.slice(-1)[0][1]; P.push(salida ? { hora: hora(salida.ts), clase: "hecho", html: `<div class="md-mini"><b>Salida</b> · ${horas(trabajado(list))} trabajadas hoy</div>` } : { hora: fin, clase: "", html: `<div class="md-mini"><b>Salida</b> · termina tu turno</div>` }); }
+  P.sort((x, y) => x.hora.localeCompare(y.hora)); // en orden de hora (si entras tarde, la entrada va después)
+  // Además, hoy
+  const extra = [];
+  const pen = S.reservas.filter((r) => r.estado === "pendiente" && r.fecha >= today()).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+  if (pen.length) extra.push(["#/e/reservas", "alert", "var(--red-soft)", "var(--red)", `<b>${pen.length} ${pen.length === 1 ? "reserva" : "reservas"} de la app</b> por confirmar`, `${esc(pen[0].nombre)} · ${pen[0].fecha === today() ? "hoy" : pen[0].fecha === addDays(today(), 1) ? "mañana" : fechaCorta(pen[0].fecha)} ${pen[0].hora} · ${pen[0].pax} personas`]);
+  const sp = pedidosSinPedir(), diaPed = [5, 0].includes(new Date().getDay());
+  if (sp.length) extra.push(["#/e/compra?l=pedidos", "cart", "var(--sand-soft)", "#9A6B1F", `<b>${sp.length} ${sp.length === 1 ? "pedido" : "pedidos"}</b> sin pedir esta semana${diaPed ? " · <b>hoy toca repasarlos</b>" : ""}`, esc(sp.slice(0, 4).map((c) => c.producto).join(", ")) + (sp.length > 4 ? "…" : "")]);
+  const nc = S.compra.filter((c) => !c.hecho && (c.lista || "compra") === "compra");
+  if (nc.length) extra.push(["#/e/compra?l=compra", "cart", "var(--teal-soft)", "var(--teal)", `<b>${nc.length} ${nc.length === 1 ? "cosa" : "cosas"}</b> en la lista de la compra`, esc(nc.slice(0, 4).map((c) => c.producto).join(", ")) + (nc.length > 4 ? "…" : "")]);
+  [[today(), "Hoy"], [addDays(today(), 1), "Mañana"]].forEach(([d, cu]) => S.ausencias.filter((x) => x.estado === "aprobada" && x.uid !== u.id && x.desde <= d && (x.hasta || x.desde) >= d).forEach((x) => extra.push(["", "cal", "var(--teal-soft)", "#2C6E91", `<b>${cu} falta ${esc(userName(x.uid))}</b>${x.tipo === "dia" && x.motivo ? " · " + esc(x.motivo.toLowerCase()) : x.tipo === "vacaciones" ? " · vacaciones" : ""}`, x.tipo === "vacaciones" ? `Vuelve el ${fechaCorta(addDays(x.hasta, 1))}` : x.nota ? esc(x.nota) : "Ha pedido el día"])));
+  S.avisos.filter((x) => x.para === "todos" && !String(x.id).startsWith("rec-") && !/por confirmar/i.test(x.texto) && Date.now() - x.ts < 86400000).slice(0, 2).forEach((x) => extra.push([x.ir || "", "bell", "var(--line-2)", "var(--ink-2)", esc(x.texto), hace(x.ts)]));
+  const fila = ([href, ic, bg, col, t, s]) => `<${href ? `a href="${href}"` : "div"} class="md-ex"><span class="md-ic" style="background:${bg};color:${col}">${I(ic)}</span><span style="flex:1;min-width:0;font-size:14px">${t}${s ? `<br><span class="muted" style="font-size:12.5px">${s}</span>` : ""}</span></${href ? "a" : "div"}>`;
+  // Barra de fichaje
+  const pausaDesde = st === "pausa" ? hora(list.slice(-1)[0].ts) : "";
+  const barra = st === "dentro" ? `<div class="grow"><div class="tiny" style="opacity:.75">Trabajando desde las ${hora(entrada ? entrada.ts : list[0].ts)}</div><div class="md-h num" id="worked">${horas(trabajado(list))}</div></div><button class="md-b" data-f="pausa">Pausa</button><button class="md-b out" data-f="salida">Salir</button>`
+    : st === "pausa" ? `<div class="grow"><div class="tiny" style="opacity:.75">En pausa desde las ${pausaDesde}</div><div class="md-h num" id="worked">${horas(trabajado(list))}</div></div><button class="md-b" data-f="vuelta">Volver de la pausa</button>`
+    : `<div class="grow"><div class="tiny" style="opacity:.75">${list.length ? `Has salido a las ${hora(list.slice(-1)[0].ts)}` : tramos.length ? `Tu turno empieza a las ${tramos[0][0]}` : "Hoy no tienes turno asignado"}</div><div class="md-h num" id="clock">${hora(Date.now())}</div></div><button class="md-b" data-f="entrada">${list.length ? "Volver a entrar" : "Fichar entrada"}</button>`;
   page(`${demoBar()}${top(`Hola, ${esc(u.nombre)}`, fechaLarga(today()), { right: `<span class="badge">${esc(u.puesto)}</span>` })}
-  <div class="wrap stack">
-    <div class="card" style="text-align:center;padding:22px 16px 18px">
-      <div class="eyebrow">Tu turno hoy · ${esc(turno)}</div>
-      <div class="clock num" id="clock" style="margin-top:10px">${hora(Date.now())}</div>
-      ${st === "fuera" ? `<button class="punch" data-f="entrada">${I("play")}<b>Fichar entrada</b><small>${list.length ? "Ya saliste una vez hoy" : "Empieza tu jornada"}</small></button>`
-        : st === "dentro" ? `<button class="punch out" data-f="salida">${I("stop")}<b>Fichar salida</b><small>Trabajando · <span id="worked">${horas(trabajado(list))}</span></small></button>`
-        : `<button class="punch" data-f="vuelta">${I("play")}<b>Volver de la pausa</b><small>En pausa desde las ${hora(list.slice(-1)[0].ts)}</small></button>`}
-      ${st === "dentro" ? `<button class="btn outline small" data-f="pausa" style="margin-top:6px">${I("pause")} Empezar pausa</button>` : ""}
-      <div class="tiny muted" style="margin-top:12px">Se guarda la hora real. Si hay que corregir un fichaje, queda anotado quién y por qué.</div>
-    </div>
-    ${list.length ? `<div class="card"><div class="between"><div class="eyebrow">Hoy</div><b class="num">${horas(trabajado(list))}</b></div><div class="timeline" style="margin-top:8px">${list.map((x) => `<div class="tl ${x.tipo}"><div class="between"><span>${TIPO[x.tipo]}</span><b class="num">${hora(x.ts)}</b></div></div>`).join("")}</div></div>` : ""}
-    ${(() => { const n = S.reservas.filter((r) => r.estado === "pendiente" && r.fecha >= today()).length; return n ? `<a class="note warn" href="#/e/reservas" style="text-decoration:none">${I("bell")}<div><b>${n} ${n === 1 ? "reserva" : "reservas"} de la app por confirmar</b><div class="tiny">Toca para revisarlas</div></div></a>` : ""; })()}
-    ${(() => { const d = new Date().getDay(), l = pedidosSinPedir(); return (d === 5 || d === 0) && l.length ? `<a class="note warn" href="#/e/compra?l=pedidos" style="text-decoration:none">${I("cart")}<div><b>Hoy toca repasar pedidos: ${l.length === 1 ? "queda 1" : "quedan " + l.length} sin pedir</b><div class="tiny">${esc(l.slice(0, 5).map((c) => c.producto).join(", "))}${l.length > 5 ? "…" : ""}</div></div></a>` : ""; })()}
-    ${nuevos.map((a) => `<a class="note" href="${a.ir || "#/e/reservas"}" style="text-decoration:none">${I("bell")}<div><b>${esc(a.texto)}</b><div class="tiny" style="opacity:.75">${hace(a.ts)}</div></div></a>`).join("")}
-    <div class="grid2">
-      <a class="tile primary" href="#/e/reservas"><span class="ic">${I("cal")}</span><span><b>Reservas de hoy</b><small>${rs.length} reservas · ${pax("salon") + pax("terraza")} pax</small></span></a>
-      <a class="tile" href="#/e/compra"><span class="ic">${I("cart")}</span><span><b>Lista de la compra</b><small>${S.compra.filter((c) => !c.hecho && (c.lista || "compra") === "compra").length} en la compra · ${S.compra.filter((c) => !c.hecho && c.lista === "pedidos").length} en pedidos</small></span></a>
-      <button class="tile" data-act="albaran"><span class="ic">${I("camera")}</span><span><b>Subir albarán</b><small>Foto y productos</small></span></button>
-      <button class="tile" data-act="menu-edit"><span class="ic">${I("coffee")}</span><span><b>Menú del día</b><small>${S.menuDia.fecha === today() ? "Publicado hoy" : "Sin publicar hoy"}</small></span></button>
-    </div>
+  <div class="wrap">
+    <div class="md-bar">${barra}</div>
+    <div class="between" style="margin:22px 0 10px;align-items:baseline"><h2 class="serif" style="font-size:26px;margin:0">Tu día</h2><span class="tiny muted">${tramos.length ? esc(turno) : "Hoy libras"}</span></div>
+    <div class="md-tl">${P.map((x) => `<div class="md-it ${x.clase}"><span class="md-t num">${x.hora}</span><span class="md-dot"></span>${x.html}</div>`).join("")}</div>
+    ${extra.length ? `<h2 class="serif" style="font-size:24px;margin:24px 0 10px">Además, hoy</h2><div class="md-list">${extra.map(fila).join("")}</div>` : ""}
+    <div class="grid2 mt"><button class="btn outline" data-act="albaran">${I("camera")} Subir albarán</button><button class="btn outline" data-act="menu-edit">${I("coffee")} Menú del día</button></div>
+    <p class="tiny muted" style="text-align:center;margin-top:12px">Los fichajes guardan la hora real. Si hay que corregir uno, queda anotado quién y por qué.</p>
   </div>`, "equipo", "#/e");
   $$("[data-f]").forEach((b) => (b.onclick = () => fichar(b.dataset.f)));
-  clearInterval(clockT); clockT = setInterval(() => { const c = $("#clock"); if (!c) return clearInterval(clockT); c.textContent = hora(Date.now()); const w = $("#worked"); if (w) w.textContent = horas(trabajado(fichDia(u.id, today()))); }, 15000);
+  clearInterval(clockT); clockT = setInterval(() => { const c = $("#clock"); if (c) c.textContent = hora(Date.now()); const w = $("#worked"); if (w) w.textContent = horas(trabajado(fichDia(u.id, today()))); if (!c && !w) clearInterval(clockT); }, 15000);
 }
 
 /* ----- Reservas (equipo y dueño) ----- */
