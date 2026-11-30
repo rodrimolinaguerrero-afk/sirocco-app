@@ -151,8 +151,8 @@ function shell(sec, title, body, actions = "") {
       <a href="./" target="_blank" rel="noopener">${I("mobile")}Abrir app del móvil</a></nav>
     <div class="foot"><div>Sesión: Dueño</div><button data-act="logout">${I("logout")} Cerrar sesión</button></div>
   </aside><main class="main">
-    <div class="demo"><span>${NUBE ? "BETA · conectada en tiempo real con los móviles del equipo" : "Demostración · datos de ejemplo, los mismos que la app del móvil en este navegador"}</span><button data-act="reset">${NUBE ? "Cargar datos de ejemplo" : "Reiniciar datos"}</button></div>
-    ${NUBE && !S.usuarios.length ? `<div class="note warn" style="margin:16px 34px 0">${I("info")}<div><b>La base de datos está vacía.</b> Pulsa «Cargar datos de ejemplo» (arriba a la derecha) para empezar con el equipo, reservas y albaranes de prueba.</div></div>` : ""}
+    <div class="demo"><span>${NUBE ? "BETA · conectada en tiempo real con los móviles del equipo" : "Demostración · datos de ejemplo, los mismos que la app del móvil en este navegador"}</span><span class="row" style="gap:8px">${NUBE ? `<button data-act="cero">Empezar de cero</button>` : ""}<button data-act="reset">${NUBE ? "Cargar datos de ejemplo" : "Reiniciar datos"}</button></span></div>
+    ${NUBE && !S.usuarios.length ? `<div class="note warn" style="margin:16px 34px 0">${I("info")}<div><b>La base de datos está vacía.</b> Arriba a la derecha: «Empezar de cero» para meter tus datos reales, o «Cargar datos de ejemplo» para enseñarla con datos de prueba.</div></div>` : ""}
     <header class="topbar"><h1>${title}</h1><span class="date">${fechaLarga(today())}</span>${actions}</header>
     <div class="content">${body}</div></main></div>`;
 }
@@ -326,9 +326,15 @@ let PSEM = lunesDe(today());
 function vPersonal(q) {
   const t = q.get("t") || "cuadrante";
   const dias = Array.from({ length: 7 }, (_, i) => addDays(PSEM, i));
-  const seg = `<div class="seg">${[["cuadrante", "Cuadrante"], ["fichajes", "Fichajes y horas"], ["ausencias", `Ausencias${solicitudes().length ? " (" + solicitudes().length + ")" : ""}`]].map(([k, n]) => `<button class="${t === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("")}</div>`;
+  const seg = `<div class="seg">${[["personas", "Equipo"], ["cuadrante", "Cuadrante"], ["fichajes", "Fichajes y horas"], ["ausencias", `Ausencias${solicitudes().length ? " (" + solicitudes().length + ")" : ""}`]].map(([k, n]) => `<button class="${t === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("")}</div>`;
   let body = "";
-  if (t === "cuadrante") {
+  if (t === "personas") {
+    body = `<div class="between mt" style="margin-bottom:12px"><p class="muted" style="margin:0">Cada persona entra en el móvil eligiendo su nombre y su PIN de 4 números.</p><button class="btn" id="u-new">${I("plus")} Añadir persona</button></div>
+    <div class="card pad0 scroll"><table class="tbl"><thead><tr><th>Nombre</th><th>Puesto</th><th>Tipo</th><th>PIN</th><th></th></tr></thead><tbody>
+      ${S.usuarios.map((u) => `<tr><td><div class="row"><div class="ava">${ini(u.nombre)}</div><b>${esc(u.nombre)}</b></div></td><td>${esc(u.puesto || "")}</td><td>${u.rol === "dueno" ? '<span class="badge ok">Dueño</span>' : '<span class="badge grey">Equipo</span>'}</td><td class="num">${"•".repeat(4)}</td><td class="r"><button class="btn sm outline" data-ued="${u.id}">Editar</button></td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="tiny muted">El dueño ve todo (dinero, justificantes médicos, correcciones de fichajes). El equipo ficha, sube albaranes, apunta reservas y la lista de la compra. Cambia el PIN 0000 del dueño en cuanto empieces.</p>`;
+  } else if (t === "cuadrante") {
     body = `<div class="card pad0 mt scroll"><table class="tbl"><thead><tr><th style="width:170px">Empleado</th>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<th>${DIAS[d]}</th>`).join("")}</tr></thead><tbody>
       ${equipo().map((u) => `<tr><td><div class="row"><div class="ava">${ini(u.nombre)}</div><div><b>${esc(u.nombre)}</b><div class="tiny muted">${esc(u.puesto)}</div></div></div></td>${(S.horario[u.id] || Array(7).fill("Libre")).map((h, i) => `<td style="padding:6px"><textarea rows="2" class="cell-in ${/libre/i.test(h) ? "libre" : ""}" data-u="${u.id}" data-i="${i}" aria-label="${esc(u.nombre)} ${DIAS[(i + 1) % 7]}">${esc(h.replace(" · ", "\n"))}</textarea></td>`).join("")}</tr>`).join("")}
     </tbody></table></div><p class="tiny muted">Escribe directamente en cada casilla: un turno por línea, o «Libre». Se guarda solo y cada empleado lo ve en su móvil.</p>`;
@@ -349,12 +355,40 @@ function vPersonal(q) {
   }
   shell("personal", "Personal", seg + body);
   $$("[data-t]").forEach((b) => (b.onclick = () => (location.hash = "#personal?t=" + b.dataset.t)));
+  if ($("#u-new")) $("#u-new").onclick = () => personaModal(null);
+  $$("[data-ued]").forEach((b) => (b.onclick = () => personaModal(b.dataset.ued)));
   $$(".cell-in").forEach((inp) => (inp.onchange = () => { const h = S.horario[inp.dataset.u] || Array(7).fill("Libre"); h[inp.dataset.i] = inp.value.trim().split(/\n+/).map((x) => x.trim()).filter(Boolean).join(" · ") || "Libre"; S.horario[inp.dataset.u] = h; save(); inp.classList.toggle("libre", /libre/i.test(inp.value)); toast("Horario guardado"); }));
   $$("[data-ps]").forEach((b) => (b.onclick = () => { PSEM = addDays(PSEM, +b.dataset.ps); render(); }));
   $$("[data-dia]").forEach((b) => (b.onclick = () => { const [u, d] = b.dataset.dia.split("|"); diaModal(u, d); }));
   $$("[data-ap]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.ap).estado = "aprobada"; save(); toast("Vacaciones aprobadas"); render(); }));
   $$("[data-re]").forEach((b) => (b.onclick = () => { S.ausencias.find((a) => a.id === b.dataset.re).estado = "rechazada"; save(); render(); }));
   $$("[data-jm]").forEach((tr) => (tr.onclick = () => { const a = S.ausencias.find((x) => x.id === tr.dataset.jm); modal(`<h2>Justificante · ${esc(userName(a.uid))}</h2>${a.foto ? `<img ${fsrc(a.foto)} alt="Justificante" style="width:100%;border-radius:14px">` : ""}<p class="muted">${fechaLarga(a.desde)}${a.hasta !== a.desde ? " al " + fechaLarga(a.hasta) : ""}${a.nota ? " · " + esc(a.nota) : ""}</p><div class="row" style="justify-content:flex-end"><button class="btn outline" data-close>Cerrar</button><button class="btn olive" id="jok">Marcar como recibido</button></div>`, (m) => { $("#jok", m).onclick = () => { a.estado = "recibido"; save(); closeModal(); render(); }; }); }));
+}
+function personaModal(id) {
+  const u = id ? S.usuarios.find((x) => x.id === id) : { nombre: "", puesto: "", rol: "equipo", pin: "" };
+  const duenos = S.usuarios.filter((x) => x.rol === "dueno").length;
+  modal(`<h2>${id ? "Editar persona" : "Añadir persona"}</h2>
+    <label class="field"><span>Nombre</span><input class="input" id="p-n" value="${esc(u.nombre)}" placeholder="Ej. Laura"></label>
+    <label class="field mt"><span>Puesto</span><input class="input" id="p-p" value="${esc(u.puesto || "")}" placeholder="Ej. Camarera, Cocina…"></label>
+    <label class="field mt"><span>Tipo</span><select class="input" id="p-r"><option value="equipo" ${u.rol !== "dueno" ? "selected" : ""}>Equipo</option><option value="dueno" ${u.rol === "dueno" ? "selected" : ""}>Dueño (lo ve todo)</option></select></label>
+    <label class="field mt"><span>PIN de 4 números${id ? " (déjalo vacío para no cambiarlo)" : ""}</span><input class="input" id="p-pin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="••••"></label>
+    <div class="row mt" style="justify-content:space-between">${id ? `<button class="btn outline" id="p-del" style="color:var(--bad)">Quitar</button>` : "<span></span>"}<span class="row"><button class="btn outline" data-close>Cancelar</button><button class="btn" id="p-ok">Guardar</button></span></div>`, (m) => {
+    $("#p-ok", m).onclick = () => {
+      const nombre = $("#p-n", m).value.trim(), pin = $("#p-pin", m).value.trim(), rol = $("#p-r", m).value;
+      if (!nombre) return toast("Escribe el nombre");
+      if ((!id || pin) && !/^\d{4}$/.test(pin)) return toast("El PIN tiene que ser de 4 números");
+      if (pin && S.usuarios.some((x) => x.id !== id && x.pin === pin)) return toast("Ese PIN ya lo usa otra persona");
+      if (id && u.rol === "dueno" && rol !== "dueno" && duenos < 2) return toast("Tiene que quedar al menos un dueño");
+      if (id) Object.assign(u, { nombre, puesto: $("#p-p", m).value.trim(), rol }, pin ? { pin } : {});
+      else S.usuarios.push({ id: "u" + Date.now().toString(36), nombre, puesto: $("#p-p", m).value.trim(), rol, pin });
+      save(); closeModal(); toast(id ? "Guardado" : `${nombre} añadido. Ya puede entrar en el móvil con su PIN`); render();
+    };
+    if ($("#p-del", m)) $("#p-del", m).onclick = (e) => {
+      if (u.rol === "dueno" && duenos < 2) return toast("Tiene que quedar al menos un dueño");
+      if (!e.target.dataset.s) { e.target.dataset.s = 1; e.target.textContent = "¿Seguro?"; return; }
+      S.usuarios = S.usuarios.filter((x) => x.id !== id); delete S.horario[id]; save(); closeModal(); toast("Quitado"); render();
+    };
+  });
 }
 function diaModal(u, d) {
   const l = fichDia(u, d);
@@ -519,6 +553,7 @@ function vConexiones() {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act;
   if (a === "logout") { if (NUBE) NUBE.salir(); else localStorage.removeItem(PKEY); render(); }
+  else if (a === "cero" && NUBE) { if (b.dataset.s) { b.textContent = "Vaciando…"; const s = vacio(); s.usuarios = [{ id: "u0", nombre: "Dueño", rol: "dueno", puesto: "Dirección", pin: "0000" }]; s.horario = {}; s.completo = {}; NUBE.cargarEjemplo(s).then(() => { toast("App vacía. Ahora da de alta a tu equipo"); location.hash = "#personal?t=personas"; render(); }).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borran todos los datos de prueba"; } }
   else if (a === "reset" && NUBE) { if (b.dataset.s) { b.textContent = "Cargando datos de ejemplo…"; NUBE.cargarEjemplo(SEED()).then(() => toast("Datos de ejemplo cargados")).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borra todo lo que haya"; } }
   else if (a === "reset") { if (b.dataset.s) { S = SEED(); save(); toast("Datos de ejemplo restaurados"); render(); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Pulsa otra vez"; } }
   else if (a === "nueva-res") resModal(null);

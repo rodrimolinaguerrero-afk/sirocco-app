@@ -413,7 +413,7 @@ function vAcceso() {
     <div class="who" role="radiogroup">${S.usuarios.map((u) => `<button class="${LG.uid === u.id ? "on" : ""}" data-u="${u.id}"><i>${ini(u.nombre)}</i>${esc(u.nombre)}</button>`).join("")}</div>
     <div class="pin-dots" id="dots">${[0, 1, 2, 3].map((i) => `<i class="${LG.pin.length > i ? "on" : ""}"></i>`).join("")}</div>
     <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "", 0, "⌫"].map((k) => k === "" ? "<span></span>" : `<button data-k="${k}" aria-label="${k === "⌫" ? "Borrar" : k}">${k}</button>`).join("")}</div>
-    <p style="text-align:center;color:rgba(255,255,255,.55);font-size:12.5px;margin-top:auto;padding-top:24px">Demo · PIN: ${S.usuarios.map((u) => `${esc(u.nombre)} ${esc(u.pin)}`).join(" · ")}</p>
+    ${S.usuarios.every((u) => /^(\d)\1{3}$/.test(u.pin)) ? `<p style="text-align:center;color:rgba(255,255,255,.55);font-size:12.5px;margin-top:auto;padding-top:24px">PIN de prueba: ${S.usuarios.map((u) => `${esc(u.nombre)} ${esc(u.pin)}`).join(" · ")}</p>` : ""}
   </div>`;
   if (!LG.uid) LG.uid = (S.usuarios.find((u) => u.rol !== "dueno") || S.usuarios[0]).id;
   $$("[data-u]").forEach((b) => (b.onclick = () => { LG = { uid: b.dataset.u, pin: "" }; vAcceso(); }));
