@@ -192,7 +192,7 @@ function shell(sec, title, body, actions = "") {
   root.innerHTML = `<div class="shell"><aside class="side">
     <div class="logo">${logoHTML("light")}</div>
     <nav aria-label="Secciones">${NAV.map(([k, ic, t]) => `<a href="#${k}" class="${k === sec ? "on" : ""}">${I(ic)}${t}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</a>`).join("")}
-      <div class="sec">Conexiones</div><a href="#conexiones" class="${sec === "conexiones" ? "on" : ""}">${I("plug")}Programas del restaurante</a>
+      <div class="sec">Móvil</div>
       <a href="./" target="_blank" rel="noopener">${I("mobile")}Abrir app del móvil</a></nav>
     <div class="foot"><div>Sesión: Dueño</div><button data-act="logout">${I("logout")} Cerrar sesión</button></div>
   </aside><main class="main">
@@ -737,7 +737,7 @@ function render() {
   if (!conectado()) return vLogin();
   if (NUBE && !NUBE.listo()) { root.innerHTML = `<div class="login"><div class="ph"></div><div class="box"><div class="login-logo">${logoHTML("light")}</div><p style="color:rgba(255,255,255,.7)">Cargando los datos del restaurante…</p></div></div>`; return; }
   const [sec, qs] = (location.hash.slice(1) || "resumen").split("?"); const q = new URLSearchParams(qs || "");
-  ({ resumen: vResumen, reservas: vReservas, personal: () => vPersonal(q), compras: () => vCompras(q), costes: () => vCostes(q), menu: vMenu, conexiones: vConexiones }[sec] || vResumen)();
+  ({ resumen: vResumen, reservas: vReservas, personal: () => vPersonal(q), compras: () => vCompras(q), costes: () => vCostes(q), menu: vMenu }[sec] || vResumen)();
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", render);
