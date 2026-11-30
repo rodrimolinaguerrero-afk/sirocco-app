@@ -561,6 +561,24 @@ function subirFactura(prov, mes) {
     };
   });
 }
+// Comparativa por meses: total y por proveedor (o tipo de gasto), mes del periodo elegido y los 4 anteriores
+function comparativaMeses() {
+  const base = new Date(rango(GP.ref, "mes")[0] + "T12:00");
+  const meses = Array.from({ length: 5 }, (_, i) => { const d = new Date(base.getFullYear(), base.getMonth() - 4 + i, 1); return rango(iso(d), "mes"); });
+  const porMes = meses.map((r) => { const o = {}; albEn(r).forEach((x) => (o[x.proveedor] = (o[x.proveedor] || 0) + totAlb(x))); gastosMano(r).forEach((g) => (o[g.categoria] = (o[g.categoria] || 0) + g.importe)); return o; });
+  const provs = [...new Set(porMes.flatMap((o) => Object.keys(o)))].sort((x, y) => (porMes[4][y] || 0) - (porMes[4][x] || 0) || (porMes[3][y] || 0) - (porMes[3][x] || 0));
+  const tot = porMes.map((o) => Object.values(o).reduce((s, v) => s + v, 0));
+  const nm = (r) => MESES[new Date(r[0] + "T12:00").getMonth()].slice(0, 3);
+  const vari = (a2, b2) => { if (!b2) return a2 ? '<span class="muted">nuevo</span>' : ""; const d = (a2 - b2) / b2 * 100; if (Math.abs(d) < 0.5) return '<span class="muted">=</span>'; return `<span style="color:${d > 0 ? "var(--red)" : "var(--olive)"};font-weight:600">${d > 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(0)} %</span>`; };
+  const mesN = MESES[base.getMonth()], antN = MESES[new Date(base.getFullYear(), base.getMonth() - 1, 1).getMonth()];
+  const top = provs.slice(0, 3).filter((p) => porMes[4][p]);
+  return `<div class="card pad0 mt"><div class="card-h" style="padding:18px 20px 0"><h2>Comparativa por meses</h2><span class="tiny muted">Albaranes y gastos a mano, sin IVA</span></div>
+    <div style="padding:2px 20px 12px;font-size:14.5px">En <b>${mesN}</b> lleváis <b class="num">${eur(tot[4])}</b> ${vari(tot[4], tot[3])} <span class="muted">que en ${antN} (${eur(tot[3])})</span>${top.length ? `<div class="small muted" style="margin-top:4px">${top.map((p) => `${esc(p)}: <b style="color:var(--ink)">${eur(porMes[4][p])}</b>${porMes[3][p] ? ` (en ${antN} ${eur(porMes[3][p])})` : ""}`).join(" · ")}</div>` : ""}</div>
+    <div class="scroll"><table class="tbl"><thead><tr><th>Proveedor / tipo</th>${meses.map((r, i) => `<th class="r" style="${i === 4 ? "color:var(--teal)" : ""}">${nm(r)}</th>`).join("")}<th class="r">vs. ${antN.slice(0, 3)}</th></tr></thead><tbody>
+    ${provs.map((p) => `<tr><td><b>${esc(p)}</b></td>${porMes.map((o, i) => `<td class="r num" style="${i === 4 ? "font-weight:700" : "color:var(--muted)"}">${o[p] ? eur(o[p]) : "—"}</td>`).join("")}<td class="r">${vari(porMes[4][p] || 0, porMes[3][p] || 0)}</td></tr>`).join("") || `<tr><td class="muted" colspan="7">Aún no hay gastos.</td></tr>`}
+    </tbody><tfoot><tr><td>Total</td>${tot.map((v, i) => `<td class="r num" style="${i === 4 ? "" : "color:var(--muted)"}">${v ? eur(v) : "—"}</td>`).join("")}<td class="r">${vari(tot[4], tot[3])}</td></tr></tfoot></table></div>
+    <p class="tiny muted" style="padding:0 20px 16px">El mes en curso va hasta hoy, así que puede salir más bajo que los anteriores. Con las flechas de arriba cambias de mes.</p></div>`;
+}
 const CAT_GASTO = ["Luz", "Agua", "Gas", "Alquiler", "Teléfono e internet", "Mantenimiento y arreglos", "Limpieza", "Súper sin albarán", "Seguros", "Gestoría", "Otros"];
 function gastoModal(g) {
   const nuevo = !g; g = g || { fecha: today(), concepto: "", categoria: "Otros", importe: "", nota: "" };
@@ -612,6 +630,7 @@ function gastos() {
     <div class="card"><div class="card-h"><h2>${GP.modo === "dia" ? "Últimos 8 días" : GP.modo === "semana" ? "Últimas 8 semanas" : "Últimos 8 meses"}</h2><span class="tiny muted">Pulsa una barra para verla</span></div>
       <div class="vbars" style="height:200px">${serie.map((s, i) => `<button class="vb ${i === 7 ? "today" : ""}" data-gp="${s.ref}" style="background:none;border:0;padding:0;cursor:pointer"><b class="num" style="font-size:11px">${s.v ? Math.round(s.v).toLocaleString("es-ES") + " €" : ""}</b><i style="height:${Math.max(3, (s.v / mx) * 140)}px"></i><span>${lbl(s)}</span></button>`).join("")}</div></div>
   </div>
+  ${comparativaMeses()}
   <div class="card pad0 mt"><div class="card-h" style="padding:18px 20px 0"><h2>Gastos a mano</h2><button class="btn sm" data-gnew="1">${I("plus")} Añadir gasto</button></div>${gm.length ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th class="r">Importe</th></tr></thead><tbody>${gm.map((g) => `<tr class="click" data-gma="${g.id}"><td>${fechaCorta(g.fecha)}</td><td><b>${esc(g.concepto)}</b>${g.nota ? ` <span class="small muted">· ${esc(g.nota)}</span>` : ""}</td><td>${esc(g.categoria)}</td><td class="r num"><b>${eur(g.importe)}</b></td></tr>`).join("")}</tbody></table>` : `<p class="muted small" style="padding:0 20px 18px">Luz, agua, alquiler, un arreglo, una compra en el súper sin albarán… Lo que no llegue con albarán, apúntalo aquí y se suma al gasto.</p>`}</div>
   <div class="card pad0 mt"><div class="card-h" style="padding:18px 20px 0"><h2>Albaranes del periodo</h2></div>${al.length ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Proveedor</th><th>Productos</th><th>Subido por</th><th class="r">Total</th></tr></thead><tbody>${al.map((a) => `<tr class="click" data-al="${a.id}"><td>${fechaCorta(a.fecha)}</td><td><b>${esc(a.proveedor)}</b></td><td class="small muted">${a.lineas.map((l) => esc(l[0])).join(", ")}</td><td>${esc(a.por)}</td><td class="r num"><b>${eur(totAlb(a))}</b></td></tr>`).join("")}</tbody><tfoot><tr><td colspan="4">Total albaranes</td><td class="r num">${eur(al.reduce((s, x) => s + totAlb(x), 0))}</td></tr></tfoot></table>` : '<div class="empty">Sin albaranes.</div>'}</div>`;
 }
