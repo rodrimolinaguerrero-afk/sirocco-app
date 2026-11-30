@@ -12,7 +12,7 @@ for sitio in sorted(os.listdir("sitios")):
     fb = datos.pop("FIREBASE", "")
     sdk = "https://www.gstatic.com/firebasejs/10.14.1/"
     scripts = "".join(f'<script src="{sdk}{m}-compat.js"></script>\n' for m in ["firebase-app", "firebase-auth", "firebase-firestore"]) if fb else ""
-    nube = f'<script src="js/nube.js?v={VERSION}"></script>' if fb else ""
+    nube = (f'<script src="js/nube.js?v={VERSION}"></script>\n<script type="module" src="js/ia.js?v={VERSION}"></script>') if fb else ""
     for f in ["index.html", "panel.html", "sw.js"]:
         ruta = os.path.join(destino, f)
         t = open(ruta, encoding="utf-8").read()
