@@ -384,3 +384,9 @@ textarea.input{min-height:84px;resize:vertical}
 .p2-fv-info .serif{font-family:var(--serif);font-size:27px;line-height:1.05}
 .p2-fv-info p{font-size:14px;color:var(--muted);margin:6px 0 0;line-height:1.45}
 .p2-fv-info .btn{margin-top:14px}
+
+/* Casilla "he leído" de la reserva */
+.leido{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:14px;background:var(--teal-soft);border:1.5px solid transparent;font-size:14px;line-height:1.45;color:var(--ink-2,#2b3335);cursor:pointer}
+.leido input{flex:none;width:24px;height:24px;margin:0;accent-color:var(--teal);cursor:pointer}
+.leido.falta{border-color:var(--red);background:#FBEDEC}
+.leido.on{border-color:rgba(14,79,84,.35)}

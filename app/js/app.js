@@ -342,6 +342,46 @@ function rueda(w, hs, sel, onPick) {
 const MIS = "sirocco-mis-reservas";
 const misReservas = () => { let ids = []; try { ids = JSON.parse(localStorage.getItem(MIS)) || []; } catch (e) {} return S.reservas.filter((r) => ids.includes(r.id) && r.fecha >= today() && r.estado !== "anulada").sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); };
 const estadoReserva = (r) => r.estado === "pendiente" ? `<span class="badge warn">Pendiente de confirmar</span>` : r.estado === "rechazada" ? `<span class="badge bad">No disponible</span>` : `<span class="badge ok">${I("check").replace("<svg", '<svg width="13" height="13"')} Confirmada</span>`;
+// El cliente puede cambiar su reserva hasta 1 hora antes
+const puedeEditar = (r) => new Date(r.fecha + "T" + r.hora).getTime() - Date.now() > 60 * 60000;
+function editarReserva(r) {
+  if (!r) return;
+  let pax = r.pax, zona = r.zona === "terraza" ? "terraza" : "salon";
+  const t = turnoDe(r.hora), zl = (z) => z === "terraza" ? "terraza" : "salón";
+  const pintar = (sh) => {
+    $("#e-pax", sh).textContent = pax;
+    $$("[data-ez]", sh).forEach((b) => b.classList.toggle("on", b.dataset.ez === zona));
+    $("#e-mas", sh).style.display = pax >= 10 ? "" : "none";
+  };
+  sheet(`<h2>Cambiar reserva</h2><p class="small muted" style="margin-top:-4px">${esc(fechaLarga(r.fecha))} · ${r.hora} · a nombre de ${esc(r.nombre)}</p>
+    <div class="stack">
+      <div class="field"><span>Personas</span><div class="stepper"><button data-ep="-1" aria-label="Menos">−</button><b class="num" id="e-pax">${pax}</b><button data-ep="1" aria-label="Más">+</button></div></div>
+      <p class="small muted" id="e-mas" style="margin:-6px 0 0">¿Sois más de 10? Llámanos y te buscamos sitio.</p>
+      <div class="field"><span>Zona</span><div class="seg">${["salon", "terraza"].map((z) => { const f = z !== r.zona && lleno(r.fecha, z, t); return `<button data-ez="${z}" ${f ? "disabled" : ""}>${z === "terraza" ? "Terraza" : "Salón"}${f ? " · completa" : ""}</button>`; }).join("")}</div></div>
+      <label class="leido"><input type="checkbox" id="e-leido"><span>He leído que el cambio <b>no vale hasta que el restaurante lo confirme</b>. Me avisarán por la app o por WhatsApp.</span></label>
+      <button class="btn block" id="e-ok">${I("check")} Enviar cambio</button>
+      <a class="btn block outline" href="tel:+34${R.telefonos[0].replace(/ /g, "")}">${I("phone")} Prefiero llamar</a>
+    </div>`, (sh) => {
+    pintar(sh);
+    $$("[data-ep]", sh).forEach((b) => (b.onclick = () => { pax = Math.max(1, Math.min(10, pax + +b.dataset.ep)); pintar(sh); }));
+    $$("[data-ez]", sh).forEach((b) => (b.onclick = () => { zona = b.dataset.ez; pintar(sh); }));
+    $("#e-leido", sh).onchange = (e) => { const lb = e.target.closest(".leido"); lb.classList.toggle("on", e.target.checked); if (e.target.checked) lb.classList.remove("falta"); };
+    $("#e-ok", sh).onclick = () => {
+      if (pax === r.pax && zona === (r.zona === "terraza" ? "terraza" : "salon")) { closeSheet(); return; }
+      const el = $("#e-leido", sh); if (!el.checked) { el.closest(".leido").classList.add("falta"); return toast("Marca que lo has leído para enviar el cambio"); }
+      if (!puedeEditar(r)) { closeSheet(); toast("Falta menos de una hora. Llámanos para cambiarla"); return vReservar(); }
+      const antes = `${r.pax}p ${zl(r.zona)}`;
+      // Se anula la reserva antigua y se pide la nueva (así no hacen falta permisos nuevos en la nube)
+      const n = Object.assign({}, r, { id: uid(), pax, zona, estado: "pendiente", origen: "app", creado: Date.now(), por: "App de clientes", nota: [r.nota, `Cambio desde la app (antes ${antes})`].filter(Boolean).join(" · ") });
+      delete n.uid; delete n.anuladaEn;
+      r.estado = "anulada"; r.anuladaEn = Date.now(); r.cambiadaPor = n.id;
+      S.reservas.push(n);
+      try { const ids = (JSON.parse(localStorage.getItem(MIS)) || []).filter((x) => x !== r.id); ids.push(n.id); localStorage.setItem(MIS, JSON.stringify(ids)); } catch (e) {}
+      aviso(`Cambio de reserva por confirmar: ${n.nombre}, ${fechaCorta(n.fecha)} ${n.hora} · ${antes} → ${pax}p ${zl(zona)}`, "todos", "#/e/reservas"); save();
+      closeSheet(); toast("Cambio enviado. El restaurante te lo confirmará"); const y = window.scrollY; vReservar(); window.scrollTo(0, y);
+    };
+  });
+}
 function vReservar() {
   if (!RS) {
     RS = { fecha: today(), turno: new Date().getHours() >= 16 ? "cena" : "comida", hora: "", pax: 2, zona: "cualquiera", nombre: "", tel: "", nota: "" };
@@ -359,7 +399,9 @@ function vReservar() {
       <h3 style="margin-top:6px">${esc(fechaLarga(r.fecha))} · ${r.hora}</h3>
       <div class="small muted">${r.pax} ${r.pax === 1 ? "persona" : "personas"} · ${r.zona === "terraza" ? "Terraza" : "Salón"} · a nombre de ${esc(r.nombre)}</div>
       <div class="tiny muted" style="margin-top:6px">${r.estado === "pendiente" ? "El restaurante la está revisando. Te avisaremos por WhatsApp." : r.estado === "rechazada" ? "No había sitio a esa hora. Puedes pedir otra abajo." : "Te esperamos. Si no puedes venir, anúlala para liberar la mesa."}</div>
-      ${r.estado !== "rechazada" ? `<button class="btn small outline block mt-s" data-anular="${r.id}" style="color:var(--red)">${I("x")} Anular reserva</button>` : `<button class="btn small outline block mt-s" data-quitar="${r.id}">${I("x")} Quitar de mi lista</button>`}</div>`).join("")}
+      ${r.estado === "rechazada" ? `<button class="btn small outline block mt-s" data-quitar="${r.id}">${I("x")} Quitar de mi lista</button>`
+        : puedeEditar(r) ? `<div class="grid2 mt-s"><button class="btn small outline" data-editar="${r.id}">${I("edit")} Cambiar</button><button class="btn small outline" data-anular="${r.id}" style="color:var(--red)">${I("x")} Anular</button></div>`
+        : `<div class="note mt-s" style="padding:10px 12px">${I("clock")}<div class="small">Falta menos de una hora. Para cambiarla, llámanos y lo intentamos.</div></div><div class="grid2 mt-s"><a class="btn small" href="tel:+34${R.telefonos[0].replace(/ /g, "")}">${I("phone")} Llamar</a><button class="btn small outline" data-anular="${r.id}" style="color:var(--red)">${I("x")} Anular</button></div>`}</div>`).join("")}
     ${mias.length ? `<div class="eyebrow" style="margin-top:8px">Hacer otra reserva</div>` : ""}
     <div class="field"><span>Día</span><div class="days">${dias.map((d) => { const dd = new Date(d + "T12:00"); const f = zonaCompleta(d, "cualquiera", RS.turno); return `<button class="day ${d === RS.fecha ? "on" : ""} ${f ? "full" : ""}" data-fecha="${d}" ${f ? "disabled" : ""} aria-label="${fechaLarga(d)}"><small>${d === today() ? "Hoy" : DIAS[dd.getDay()]}</small><b>${dd.getDate()}</b><small>${MESES[dd.getMonth()].slice(0, 3)}</small></button>`; }).join("")}</div></div>
     <div class="seg" role="tablist"><button class="${RS.turno === "comida" ? "on" : ""}" data-turno="comida">${I("sun").replace("<svg", '<svg width="16" height="16" style="vertical-align:-3px;margin-right:4px"')}Comida</button><button class="${RS.turno === "cena" ? "on" : ""}" data-turno="cena">Cena</button></div>
@@ -370,12 +412,14 @@ function vReservar() {
     <label class="field"><span>Nombre</span><input class="input" id="r-nombre" autocomplete="name" value="${esc(RS.nombre)}" placeholder="A nombre de…"></label>
     <label class="field"><span>Teléfono (WhatsApp)</span><input class="input" id="r-tel" type="tel" autocomplete="tel" inputmode="tel" value="${esc(RS.tel)}" placeholder="Te confirmamos por aquí"></label>
     <label class="field"><span>Comentario (opcional)</span><textarea class="input" id="r-nota" placeholder="Trona, celebración, alergias…">${esc(RS.nota)}</textarea></label>
-    <div class="note">${I("info")}<div>Tu reserva queda <b>pendiente</b> hasta que el restaurante la confirme. Te avisaremos <b>por la app o por WhatsApp</b>.</div></div>
+    <label class="leido ${RS.leido ? "on" : ""}"><input type="checkbox" id="r-leido" ${RS.leido ? "checked" : ""}><span>He leído que <b>no tengo la mesa hasta que el restaurante confirme</b> la reserva. Me avisarán por la app o por WhatsApp.</span></label>
     <button class="btn block" id="r-ok" ${full || !hs.length ? "disabled" : ""}>${I("cal")} Solicitar reserva${RS.hora ? " · " + RS.hora : ""}</button>
     <p class="tiny muted" style="text-align:center;margin:0">Para grupos de más de 10 personas, llámanos al ${R.telefonos[0]}.</p>
   </div>`, "cliente", "#/reservar");
-  const keep = () => { RS.nombre = $("#r-nombre").value; RS.tel = $("#r-tel").value; RS.nota = $("#r-nota").value; };
+  const keep = () => { RS.nombre = $("#r-nombre").value; RS.tel = $("#r-tel").value; RS.nota = $("#r-nota").value; const l = $("#r-leido"); if (l) RS.leido = l.checked; };
+  const ld = $("#r-leido"); if (ld) ld.onchange = () => { RS.leido = ld.checked; const lb = ld.closest(".leido"); lb.classList.toggle("on", ld.checked); if (ld.checked) lb.classList.remove("falta"); };
   const rr = () => { const y = window.scrollY; vReservar(); window.scrollTo(0, y); }; // repinta sin subir la pantalla
+  $$("[data-editar]").forEach((b) => (b.onclick = () => { keep(); editarReserva(S.reservas.find((x) => x.id === b.dataset.editar)); }));
   $$("[data-quitar]").forEach((b) => (b.onclick = () => { try { const ids = (JSON.parse(localStorage.getItem(MIS)) || []).filter((x) => x !== b.dataset.quitar); localStorage.setItem(MIS, JSON.stringify(ids)); } catch (e) {} keep(); rr(); toast("Quitada de tu lista"); }));
   $$("[data-anular]").forEach((b) => (b.onclick = () => {
     if (!b.dataset.s) { b.dataset.s = 1; b.classList.add("danger"); b.style.color = "#fff"; b.innerHTML = "¿Seguro? Pulsa otra vez para anular"; return; }
@@ -403,6 +447,7 @@ function vReservar() {
     if (!RS.hora) return toast("Elige una hora");
     if (!RS.nombre.trim()) return toast("Pon un nombre para la reserva");
     if (RS.tel.replace(/\D/g, "").length < 9) return toast("Pon un teléfono para confirmarte");
+    if (!RS.leido) { const l = $(".leido"); l.classList.add("falta"); l.scrollIntoView({ block: "center", behavior: "smooth" }); return toast("Marca que lo has leído para enviar la reserva"); }
     const r = { id: uid(), fecha: RS.fecha, hora: RS.hora, pax: RS.pax, nombre: RS.nombre.trim(), tel: RS.tel.trim(), zona: RS.zona === "cualquiera" ? (lleno(RS.fecha, "salon", turnoDe(RS.hora)) ? "terraza" : "salon") : RS.zona, nota: RS.nota.trim() + (RS.zona === "cualquiera" ? (RS.nota.trim() ? " · " : "") + "Le da igual la zona" : ""), por: "App de clientes", creado: Date.now(), origen: "app", estado: "pendiente" };
     S.reservas.push(r); aviso(`Reserva por confirmar: ${r.nombre}, ${r.pax}p, ${fechaCorta(r.fecha)} ${r.hora}`, "todos", "#/e/reservas"); save();
     try { const ids = JSON.parse(localStorage.getItem(MIS) || "[]"); ids.push(r.id); localStorage.setItem(MIS, JSON.stringify(ids)); } catch (e) {}
