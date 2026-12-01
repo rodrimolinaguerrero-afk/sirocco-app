@@ -359,7 +359,7 @@ function vReservar() {
       <h3 style="margin-top:6px">${esc(fechaLarga(r.fecha))} · ${r.hora}</h3>
       <div class="small muted">${r.pax} ${r.pax === 1 ? "persona" : "personas"} · ${r.zona === "terraza" ? "Terraza" : "Salón"} · a nombre de ${esc(r.nombre)}</div>
       <div class="tiny muted" style="margin-top:6px">${r.estado === "pendiente" ? "El restaurante la está revisando. Te avisaremos por WhatsApp." : r.estado === "rechazada" ? "No había sitio a esa hora. Puedes pedir otra abajo." : "Te esperamos. Si no puedes venir, anúlala para liberar la mesa."}</div>
-      ${r.estado !== "rechazada" ? `<button class="btn small outline block mt-s" data-anular="${r.id}" style="color:var(--red)">${I("x")} Anular reserva</button>` : ""}</div>`).join("")}
+      ${r.estado !== "rechazada" ? `<button class="btn small outline block mt-s" data-anular="${r.id}" style="color:var(--red)">${I("x")} Anular reserva</button>` : `<button class="btn small outline block mt-s" data-quitar="${r.id}">${I("x")} Quitar de mi lista</button>`}</div>`).join("")}
     ${mias.length ? `<div class="eyebrow" style="margin-top:8px">Hacer otra reserva</div>` : ""}
     <div class="field"><span>Día</span><div class="days">${dias.map((d) => { const dd = new Date(d + "T12:00"); const f = zonaCompleta(d, "cualquiera", RS.turno); return `<button class="day ${d === RS.fecha ? "on" : ""} ${f ? "full" : ""}" data-fecha="${d}" ${f ? "disabled" : ""} aria-label="${fechaLarga(d)}"><small>${d === today() ? "Hoy" : DIAS[dd.getDay()]}</small><b>${dd.getDate()}</b><small>${MESES[dd.getMonth()].slice(0, 3)}</small></button>`; }).join("")}</div></div>
     <div class="seg" role="tablist"><button class="${RS.turno === "comida" ? "on" : ""}" data-turno="comida">${I("sun").replace("<svg", '<svg width="16" height="16" style="vertical-align:-3px;margin-right:4px"')}Comida</button><button class="${RS.turno === "cena" ? "on" : ""}" data-turno="cena">Cena</button></div>
@@ -375,16 +375,18 @@ function vReservar() {
     <p class="tiny muted" style="text-align:center;margin:0">Para grupos de más de 10 personas, llámanos al ${R.telefonos[0]}.</p>
   </div>`, "cliente", "#/reservar");
   const keep = () => { RS.nombre = $("#r-nombre").value; RS.tel = $("#r-tel").value; RS.nota = $("#r-nota").value; };
+  const rr = () => { const y = window.scrollY; vReservar(); window.scrollTo(0, y); }; // repinta sin subir la pantalla
+  $$("[data-quitar]").forEach((b) => (b.onclick = () => { try { const ids = (JSON.parse(localStorage.getItem(MIS)) || []).filter((x) => x !== b.dataset.quitar); localStorage.setItem(MIS, JSON.stringify(ids)); } catch (e) {} keep(); rr(); toast("Quitada de tu lista"); }));
   $$("[data-anular]").forEach((b) => (b.onclick = () => {
     if (!b.dataset.s) { b.dataset.s = 1; b.classList.add("danger"); b.style.color = "#fff"; b.innerHTML = "¿Seguro? Pulsa otra vez para anular"; return; }
     const r = S.reservas.find((x) => x.id === b.dataset.anular); r.estado = "anulada"; r.anuladaEn = Date.now();
     aviso(`${r.nombre} ha anulado su reserva del ${fechaCorta(r.fecha)} a las ${r.hora} (${r.pax}p)`, "todos", "#/e/reservas"); save();
-    toast("Reserva anulada. ¡Gracias por avisar!"); keep(); vReservar();
+    toast("Reserva anulada. ¡Gracias por avisar!"); keep(); rr();
   }));
-  $$("[data-fecha]").forEach((b) => (b.onclick = () => { keep(); RS.fecha = b.dataset.fecha; vReservar(); $(`[data-fecha="${RS.fecha}"]`).scrollIntoView({ inline: "center", block: "nearest" }); }));
-  $$("[data-turno]").forEach((b) => (b.onclick = () => { keep(); RS.turno = b.dataset.turno; RS.hora = ""; vReservar(); }));
-  $$("[data-pax]").forEach((b) => (b.onclick = () => { keep(); RS.pax = Math.max(1, Math.min(10, RS.pax + +b.dataset.pax)); vReservar(); }));
-  $$("[data-zona]").forEach((b) => (b.onclick = () => { keep(); RS.zona = b.dataset.zona; vReservar(); }));
+  $$("[data-fecha]").forEach((b) => (b.onclick = () => { keep(); RS.fecha = b.dataset.fecha; rr(); $(`[data-fecha="${RS.fecha}"]`).scrollIntoView({ inline: "center", block: "nearest" }); }));
+  $$("[data-turno]").forEach((b) => (b.onclick = () => { keep(); RS.turno = b.dataset.turno; RS.hora = ""; rr(); }));
+  $$("[data-pax]").forEach((b) => (b.onclick = () => { keep(); RS.pax = Math.max(1, Math.min(10, RS.pax + +b.dataset.pax)); rr(); }));
+  $$("[data-zona]").forEach((b) => (b.onclick = () => { keep(); RS.zona = b.dataset.zona; rr(); }));
   // Ruleta de horas
   const w = $("#wheel");
   if (w) {
