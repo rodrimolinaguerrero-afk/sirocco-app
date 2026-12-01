@@ -339,7 +339,7 @@ textarea.input{min-height:84px;resize:vertical}
 .p2-estado i{width:8px;height:8px;border-radius:50%;background:#E8A0A0}
 .p2-estado.on i{background:#6FD68B}
 .p2-acc{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--paper);border:1px solid var(--line-2);border-radius:var(--r);box-shadow:var(--sh);padding:6px 0}
-.p2-acc>a,.p2-acc>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:66px;padding:8px 2px;background:none;border:0;color:var(--teal);text-decoration:none;font:400 14px/1 var(--label);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.p2-acc>a,.p2-acc>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:66px;padding:8px 2px;background:none;border:0;color:var(--teal);text-decoration:none;font:italic 600 17px/1.1 var(--serif);letter-spacing:0;color:var(--ink);cursor:pointer}
 .p2-acc>*+*{border-left:1px solid var(--line-2)!important}
 .p2-acc .ic{display:flex;color:var(--teal)}
 .p2-acc .ic svg{width:21px;height:21px;stroke-width:1.5}

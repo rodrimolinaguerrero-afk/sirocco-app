@@ -212,7 +212,7 @@ function vInicio2() {
   const m = S.menuDia, est = estadoLocal(), H = R.horarioLocal, sug = sugVisibles();
   const tel = "tel:+34" + R.telefonos[0].replace(/ /g, "");
   const lista = (t, a) => a.length ? `<div><div class="eyebrow">${t}</div>${a.map((x) => `<div class="p2-plato">${esc(x)}</div>`).join("")}</div>` : "";
-  const acc = [[tel, "phone", "Llamar", ""], [R.mapa, "pin", "Llegar", ' target="_blank" rel="noopener"'], [R.pedidos ? "#/llevar" : "#/info", "bag", "Llevar", ""],
+  const acc = [[tel, "phone", "Llamar", ""], [R.mapa, "pin", "Ubicación", ' target="_blank" rel="noopener"'], [R.pedidos ? "#/llevar" : "#/info", "bag", "Para llevar", ""],
     R.instagram ? [`https://instagram.com/${R.instagram}`, "insta", "Instagram", ' target="_blank" rel="noopener"'] : ["", "share", "Compartir", ' data-act="share-app"']];
   page(`
   <section class="hero p2-hero" style="background-image:url(${R.hero})">

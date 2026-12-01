@@ -34,14 +34,14 @@
     "El restaurante la está revisando. Te avisaremos por WhatsApp.": "The restaurant is reviewing it. We'll let you know by WhatsApp.",
     "No había sitio a esa hora. Puedes pedir otra abajo.": "There was no table at that time. You can request another one below.",
     "Te esperamos. Si no puedes venir, anúlala para liberar la mesa.": "See you soon! If you can't come, please cancel it to free up the table.",
-    "Anular reserva": "Cancel booking", "¿Seguro? Pulsa otra vez para anular": "Sure? Tap again to cancel", "Todavía no has añadido nada.": "You haven't added anything yet.", "Ver la carta": "See the menu", "Llegar": "Directions", "Llevar": "Takeaway",
+    "Anular reserva": "Cancel booking", "¿Seguro? Pulsa otra vez para anular": "Sure? Tap again to cancel", "Todavía no has añadido nada.": "You haven't added anything yet.", "Ver la carta": "See the menu", "Ubicación": "Location",
     "Instalar": "Install", "Reserva y mira el menú en un toque": "Book and see the menu in one tap", "Síguenos en Instagram": "Follow us on Instagram",
     "Enviar por WhatsApp": "Send by WhatsApp", "Atrás": "Back", "Ya no quedan horas para comer hoy. Prueba otro turno u otro día.": "No lunch times left today. Try dinner or another day.",
     "Ya no quedan horas para cenar hoy. Prueba otro turno u otro día.": "No dinner times left today. Try lunch or another day.",
     // avisos que salen abajo (toasts)
     "Elige una hora": "Choose a time", "Pon un nombre para la reserva": "Enter a name for the booking", "Pon un teléfono para confirmarte": "Enter a phone number so we can confirm",
     // portada nueva
-    "Ver la carta": "See the menu", "Llegar": "Directions", "Llevar": "Takeaway", "Instagram": "Instagram", "Sugerencias de hoy": "Today's specials", "Toda la carta": "Full menu",
+    "Ver la carta": "See the menu", "Ubicación": "Location", "Instagram": "Instagram", "Sugerencias de hoy": "Today's specials", "Toda la carta": "Full menu",
     "Fuera de carta · las cambia la cocina cada día": "Off the menu · the kitchen changes them every day", "Foto": "Photo", "Ver foto ›": "See photo ›",
     "Reservar para probarla": "Book to try it", "Horario": "Opening hours", "Abierto ahora": "Open now", "Cerrado ahora": "Closed now",
     "Mediodía": "Lunch", "Noche": "Dinner", "Cerrado": "Closed", "Grupos y celebraciones": "Groups and celebrations",
