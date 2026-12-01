@@ -10,6 +10,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const root = $("#panel");
 let S;
 const NUBE = window.Nube;
+const traducirSug = (x) => { if (!window.IA || !window.IA.traducir || !(window.SIROCCO.en)) return; const l = [x.n, x.d].filter(Boolean); window.IA.traducir(l).then((en) => { if (!en) return; const o = (S.sugerencias || []).find((y) => y.id === x.id); if (!o) return; o.tr = {}; l.forEach((t, i) => (o.tr[t] = en[i])); save(); }).catch((e) => console.warn("[IA] traducción sugerencia", e)); };
 const traducirMenu = (m) => { if (!window.IA || !window.IA.traducir || !(window.SIROCCO.en)) return; const l = [...m.primeros, ...m.segundos, ...m.postres, m.incluye].filter(Boolean); window.IA.traducir(l).then((en) => { if (!en || S.menuDia.fecha !== m.fecha) return; const tr = {}; l.forEach((x, i) => (tr[x] = en[i])); S.menuDia.tr = tr; save(); }).catch((e) => console.warn("[IA] traducción del menú", e)); };
 function vacio() { const s = SEED(); ["usuarios", "fichajes", "ausencias", "reservas", "compra", "albaranes", "facturas", "recetas", "avisos", "auditoria", "caja"].forEach((k) => (s[k] = [])); return s; }
 function load() {
@@ -52,6 +53,7 @@ const equipo = () => S.usuarios.filter((u) => u.rol !== "dueno");
 const num = (v) => parseFloat(String(v).replace(",", ".")) || 0;
 
 const P = {
+  camera: '<path d="M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
   cal: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -813,7 +815,7 @@ function vCaja(q) {
 
 /* ---------- Menú del día ---------- */
 function vMenu() {
-  const m = S.menuDia;
+  const m = S.menuDia; if (!Array.isArray(S.sugerencias)) S.sugerencias = []; const sugs = S.sugerencias;
   shell("menu", "Menú del día", `<div class="g g2"><div class="card">
     <div class="card-h"><h2>Editar</h2>${m.fecha === today() ? '<span class="badge ok">Publicado hoy</span>' : `<span class="badge warn">Último: ${fechaCorta(m.fecha)}</span>`}</div>
     <div class="g g3"><label class="field"><span>Primeros (uno por línea)</span><textarea class="input" id="m1" rows="5">${esc(m.primeros.join("\n"))}</textarea></label><label class="field"><span>Segundos</span><textarea class="input" id="m2" rows="5">${esc(m.segundos.join("\n"))}</textarea></label><label class="field"><span>Postres</span><textarea class="input" id="m3" rows="5">${esc(m.postres.join("\n"))}</textarea></label></div>
@@ -823,9 +825,37 @@ function vMenu() {
     <div class="card" style="background:var(--teal) url(img/azulejo.jpg) center/cover;padding:40px"><div style="background:#F4EFE4;border-radius:16px;padding:28px;text-align:center;border:3px solid #0B4246">
       <div style="width:140px;margin:0 auto 10px">${logoHTML("dark")}</div><div class="eyebrow" style="color:var(--sand)">${fechaLarga(m.fecha)}</div>
       ${[["Primeros", m.primeros], ["Segundos", m.segundos], ["Postres", m.postres]].map(([t, a]) => a.length ? `<div style="margin-top:12px"><div class="eyebrow" style="font-size:12px;color:var(--sand)">${t}</div>${a.map((x) => `<div style="font-family:var(--serif);font-size:19px">${esc(x)}</div>`).join("")}</div>` : "").join("")}
-      <div style="font-family:var(--serif);font-size:30px;font-weight:600;color:var(--teal);margin-top:14px">${eur(m.precio)}</div><div class="tiny muted">${esc(m.incluye)}</div></div><p class="tiny" style="color:rgba(255,255,255,.8);text-align:center;margin:12px 0 0">Así lo ven los clientes en la app</p></div></div>`);
+      <div style="font-family:var(--serif);font-size:30px;font-weight:600;color:var(--teal);margin-top:14px">${eur(m.precio)}</div><div class="tiny muted">${esc(m.incluye)}</div></div><p class="tiny" style="color:rgba(255,255,255,.8);text-align:center;margin:12px 0 0">Así lo ven los clientes en la app</p></div></div>
+    ${R.portada === "v2" ? `<div class="card mt"><div class="card-h"><h2>Sugerencias de hoy</h2><button class="btn small" id="sadd">${I("plus")} Añadir sugerencia</button></div>
+      <p class="small muted" style="margin-top:-6px">Platos fuera de carta con su foto. Salen en la portada de la app de clientes; el cliente toca y ve la foto grande. Las ocultas no se ven.</p>
+      ${sugs.length ? `<div class="g g4">${sugs.map((x) => `<div class="card tight" style="overflow:hidden;${x.on === false ? "opacity:.55" : ""}"><img src="${x.img}" alt="" style="width:100%;height:150px;object-fit:cover;display:block"><div style="padding:12px"><div class="between" style="align-items:flex-start;gap:8px"><b style="font-family:var(--serif);font-size:19px;line-height:1.1">${esc(x.n)}</b><b style="white-space:nowrap">${eur(x.p)}</b></div><div class="tiny muted" style="min-height:16px">${esc(x.d || "")}</div><div class="row mt" style="gap:6px"><button class="btn small outline" data-sv="${x.id}">${x.on === false ? "Mostrar" : "Ocultar"}</button><button class="btn small outline" data-se="${x.id}">${I("edit")} Editar</button></div></div></div>`).join("")}</div>` : `<div class="empty">Aún no hay sugerencias. Añade la primera con una foto del plato.</div>`}
+    </div>` : ""}`);
   const ls = (id) => $(id).value.split("\n").map((x) => x.trim()).filter(Boolean);
+  const sa = $("#sadd"); if (sa) sa.onclick = () => { if (sugs.length >= 8) return toast("Máximo 8 sugerencias. Quita alguna antigua"); sugModal(null); };
+  $$("[data-sv]").forEach((b) => (b.onclick = () => { const x = sugs.find((y) => y.id === b.dataset.sv); x.on = x.on === false; save(); render(); }));
+  $$("[data-se]").forEach((b) => (b.onclick = () => sugModal(sugs.find((y) => y.id === b.dataset.se))));
   $("#mok").onclick = () => { S.menuDia = { fecha: today(), primeros: ls("#m1"), segundos: ls("#m2"), postres: ls("#m3"), precio: num($("#mp").value), incluye: $("#mi").value.trim() }; traducirMenu(S.menuDia); save(); toast("Menú publicado en la app de clientes"); render(); };
+}
+
+function sugModal(x) {
+  let foto = x ? x.img : "";
+  modal(`<h2>${x ? "Editar sugerencia" : "Nueva sugerencia"}</h2>
+    <div class="g g2"><div><label class="btn outline block" style="cursor:pointer">${I("camera")} ${foto ? "Cambiar foto" : "Elegir foto del plato"}<input type="file" id="sf" accept="image/*" hidden></label><div id="sprev" style="margin-top:10px">${foto ? `<img src="${foto}" alt="" style="width:100%;height:190px;object-fit:cover;border-radius:12px">` : ""}</div></div>
+    <div><label class="field"><span>Nombre del plato</span><input class="input" id="sn" value="${esc(x ? x.n : "")}" placeholder="Lubina salvaje a la sal"></label>
+    <label class="field mt"><span>Descripción corta (opcional)</span><input class="input" id="sd" value="${esc(x ? x.d || "" : "")}" placeholder="Del mercado · para 2"></label>
+    <label class="field mt"><span>Precio (€)</span><input class="input" id="sp" inputmode="decimal" value="${x ? String(x.p).replace(".", ",") : ""}" placeholder="0,00"></label></div></div>
+    <p class="tiny muted">El nombre y la descripción se traducen solos al inglés para los clientes extranjeros.</p>
+    <div class="row mt" style="justify-content:flex-end">${x ? `<button class="btn outline" id="sdel" style="color:var(--red);margin-right:auto">Quitar</button>` : ""}<button class="btn outline" data-close>Cancelar</button><button class="btn" id="sok">Guardar</button></div>`, (m) => {
+    $("#sf", m).onchange = (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = async () => { foto = await reducirImg(r.result, 900, 0.7); $("#sprev", m).innerHTML = `<img src="${foto}" alt="" style="width:100%;height:190px;object-fit:cover;border-radius:12px">`; }; r.readAsDataURL(f); };
+    $("#sok", m).onclick = () => {
+      const n = $("#sn", m).value.trim(), d = $("#sd", m).value.trim(), p = num($("#sp", m).value);
+      if (!foto) return toast("Pon una foto del plato"); if (!n) return toast("Pon el nombre del plato");
+      let o = x; if (!o) { o = { id: uid(), on: true }; S.sugerencias.unshift(o); }
+      const cambia = o.n !== n || o.d !== d; Object.assign(o, { n, d, p, img: foto }); if (cambia) delete o.tr;
+      save(); if (cambia) traducirSug(o); closeModal(); toast("Sugerencia guardada"); render();
+    };
+    const del = $("#sdel", m); if (del) del.onclick = () => { if (!del.dataset.s) { del.dataset.s = 1; del.textContent = "¿Seguro?"; return; } S.sugerencias = S.sugerencias.filter((y) => y.id !== x.id); save(); closeModal(); render(); };
+  });
 }
 
 /* ---------- Conexiones ---------- */
@@ -839,7 +869,7 @@ function vConexiones() {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act;
   if (a === "logout") { if (NUBE) NUBE.salir(); else localStorage.removeItem(PKEY); render(); }
-  else if (a === "cero" && NUBE) { if (b.dataset.s) { b.textContent = "Vaciando…"; const s = vacio(); s.usuarios = [{ id: "u0", nombre: "Dueño", rol: "dueno", puesto: "Dirección", pin: "0000" }]; s.horario = {}; s.completo = {}; NUBE.cargarEjemplo(s).then(() => { toast("App vacía. Ahora da de alta a tu equipo"); location.hash = "#personal?t=personas"; render(); }).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borran todos los datos de prueba"; } }
+  else if (a === "cero" && NUBE) { if (b.dataset.s) { b.textContent = "Vaciando…"; const s = vacio(); s.usuarios = [{ id: "u0", nombre: "Dueño", rol: "dueno", puesto: "Dirección", pin: "0000" }]; s.horario = {}; s.completo = {}; s.sugerencias = []; NUBE.cargarEjemplo(s).then(() => { toast("App vacía. Ahora da de alta a tu equipo"); location.hash = "#personal?t=personas"; render(); }).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borran todos los datos de prueba"; } }
   else if (a === "reset" && NUBE) { if (b.dataset.s) { b.textContent = "Cargando datos de ejemplo…"; NUBE.cargarEjemplo(SEED()).then(() => toast("Datos de ejemplo cargados")).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borra todo lo que haya"; } }
   else if (a === "reset") { if (b.dataset.s) { S = SEED(); save(); toast("Datos de ejemplo restaurados"); render(); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Pulsa otra vez"; } }
   else if (a === "nueva-res") resModal(null);

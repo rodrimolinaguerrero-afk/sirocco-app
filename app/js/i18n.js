@@ -40,6 +40,11 @@
     "Ya no quedan horas para cenar hoy. Prueba otro turno u otro día.": "No dinner times left today. Try lunch or another day.",
     // avisos que salen abajo (toasts)
     "Elige una hora": "Choose a time", "Pon un nombre para la reserva": "Enter a name for the booking", "Pon un teléfono para confirmarte": "Enter a phone number so we can confirm",
+    // portada nueva
+    "Ver la carta": "See the menu", "Instagram": "Instagram", "Sugerencias de hoy": "Today's specials", "Toda la carta": "Full menu",
+    "Fuera de carta · las cambia la cocina cada día": "Off the menu · the kitchen changes them every day", "Foto": "Photo", "Ver foto ›": "See photo ›",
+    "Reservar para probarla": "Book to try it", "Horario": "Opening hours", "Abierto ahora": "Open now", "Cerrado ahora": "Closed now",
+    "Mediodía": "Lunch", "Noche": "Dinner", "Cerrado": "Closed", "Grupos y celebraciones": "Groups and celebrations",
     "Reserva anulada. ¡Gracias por avisar!": "Booking cancelled. Thanks for letting us know!", "Enlace copiado": "Link copied"
   };
   const DIAS = { "Dom": "Sun", "Lun": "Mon", "Mar": "Tue", "Mié": "Wed", "Jue": "Thu", "Vie": "Fri", "Sáb": "Sat" };
@@ -51,6 +56,11 @@
   const pers = (n) => (+n === 1 ? "1 guest" : `${n} guests`);
   // Frases que llevan datos dentro
   const REGLAS = [
+    [/^Abierto · cocina hasta las (\d{1,2}:\d{2})$/, (m, h) => `Open · kitchen until ${h}`],
+    [/^Cerrado · abrimos a las (\d{1,2}:\d{2})$/, (m, h) => `Closed · opens at ${h}`],
+    [/^Cerrado · mañana desde las (\d{1,2}:\d{2})$/, (m, h) => `Closed · opens tomorrow at ${h}`],
+    [/^Cerrado · abrimos el (\p{L}+) a las (\d{1,2}:\d{2})$/u, (m, d, h) => `Closed · opens ${DL[d] || d} at ${h}`],
+    [/^((?:domingo|lunes|martes|miércoles|jueves|viernes|sábado)(?:, )?)+$/u, (m) => m.split(", ").map((d) => DL[d] || d).join(", ")],
     [/^(.*) a las$/, (m, f) => `${fecha(f)} at`],
     [/^Solicitar reserva · (\d{1,2}:\d{2})$/, (m, h) => `Request booking · ${h}`],
     [/^Solicitar reserva$/, () => "Request booking"],

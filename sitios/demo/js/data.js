@@ -36,7 +36,10 @@ window.SIROCCO = {
   mapa: "https://maps.google.com/?q=Torrevieja",
   paraLlevar: "De 13:00 a 16:00 y de 20:00 a 23:00", paraLlevarCorto: "13–16 h · 20–23 h",
   pedidos: true,
-  turnos: { comida: ["13:00", "15:30"], cena: ["19:00", "22:30"] }
+  turnos: { comida: ["13:00", "15:30"], cena: ["19:00", "22:30"] },
+  // Portada nueva (clásica mejorada + sugerencias con foto) y horario de apertura (0 = domingo, 1 = lunes…)
+  portada: "v2",
+  horarioLocal: { dias: "De martes a domingo", tramos: [["13:00", "16:00"], ["20:00", "23:30"]], cerrado: [1] }
 };
 
 /* ---------- CARTA DE EJEMPLO ---------- [nombre, descripción, precio, foto] */
@@ -140,6 +143,12 @@ window.SEED = function () {
     // Cierres de caja de ejemplo (los lunes cerrado)
     caja: Array.from({ length: 75 }, (_, i) => i + 1).filter((i) => new Date(d(-i) + "T12:00").getDay() !== 1).map((i) => { const fin = [0, 6].includes(new Date(d(-i) + "T12:00").getDay()); const t = Math.round((fin ? 2300 : 1450) + ((i * 137) % 420)); const ef = Math.round(t * 0.28 * 100) / 100, bz = Math.round(t * 0.04 * 100) / 100, tj = Math.round((t - ef - bz) * 100) / 100; const des = i % 9 === 0 ? -6.5 : i % 13 === 0 ? 4.2 : 0, sal = i % 7 === 0 ? 23.4 : 0; return { id: "cj" + i, fecha: d(-i), tarjeta: tj, efectivo: ef, otros: bz, fondo: 150, contado: Math.round((150 + ef - sal + des) * 100) / 100, salidas: sal, nota: i % 7 === 0 ? "Pan y hielo pagados en efectivo" : "", por: "Dueño" }; }),
     ajustes: { resenas: "" },
+    // Sugerencias de hoy (fuera de carta, con foto) que salen en la portada
+    sugerencias: [
+      { id: "sg1", n: "Lubina salvaje a la sal", d: "Del mercado de Torrevieja · para 2", p: 21, img: "img/pescado.jpg", on: true },
+      { id: "sg2", n: "Arroz meloso de bogavante", d: "Por persona · mínimo 2", p: 24, img: "img/paella.jpg", on: true },
+      { id: "sg3", n: "Burrata con tomate raf", d: "Albahaca y aceite de la Vega Baja", p: 13.5, img: "img/burrata.jpg", on: true }
+    ],
     habituales: {
       "servilletas": { nombre: "Servilletas", n: 9, ultima: ts(-6, 11, 0) }, "papel film": { nombre: "Papel film", n: 6, ultima: ts(-6, 11, 0) },
       "limones": { nombre: "Limones", n: 8, ultima: ts(-3, 10, 0) }, "nata para cocinar": { nombre: "Nata para cocinar", n: 5, ultima: ts(-10, 10, 0) },
@@ -196,6 +205,10 @@ window.SEED = function () {
 // Traducción al inglés de los textos propios de este restaurante (carta, platos…).
 // Lo que no esté aquí se queda en español.
 window.SIROCCO.en = {
+  "Lubina salvaje a la sal": "Wild sea bass baked in salt", "Del mercado de Torrevieja · para 2": "From Torrevieja market · for 2",
+  "Arroz meloso de bogavante": "Creamy lobster rice", "Por persona · mínimo 2": "Per person · minimum 2",
+  "Burrata con tomate raf": "Burrata with Raf tomato", "Albahaca y aceite de la Vega Baja": "Basil and Vega Baja olive oil",
+  "Cocina mediterránea": "Mediterranean cuisine", "De martes a domingo": "Tuesday to Sunday",
   "Para compartir": "To share", "Croquetas caseras de jamón": "Homemade ham croquettes", "Precio por unidad": "Price per piece",
   "Ensaladilla de la casa": "House Russian salad", "Con ventresca de atún": "With tuna belly", "Burrata": "Burrata",
   "Con tomate cherry, albahaca y aceite de oliva virgen": "With cherry tomatoes, basil and virgin olive oil", "Calamares a la andaluza": "Andalusian-style fried squid",

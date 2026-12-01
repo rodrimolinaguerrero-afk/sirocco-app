@@ -14,6 +14,7 @@ const app = $("#app");
 let S;
 const NUBE = window.Nube;
 const traducirMenu = (m) => { if (!window.IA || !window.IA.traducir || !(window.SIROCCO.en)) return; const l = [...m.primeros, ...m.segundos, ...m.postres, m.incluye].filter(Boolean); window.IA.traducir(l).then((en) => { if (!en || S.menuDia.fecha !== m.fecha) return; const tr = {}; l.forEach((x, i) => (tr[x] = en[i])); S.menuDia.tr = tr; save(); }).catch((e) => console.warn("[IA] traducción del menú", e)); };
+const traducirSug = (x) => { if (!window.IA || !window.IA.traducir || !(window.SIROCCO.en)) return; const l = [x.n, x.d].filter(Boolean); window.IA.traducir(l).then((en) => { if (!en) return; const o = (S.sugerencias || []).find((y) => y.id === x.id); if (!o) return; o.tr = {}; l.forEach((t, i) => (o.tr[t] = en[i])); save(); }).catch((e) => console.warn("[IA] traducción sugerencia", e)); };
 function vacio() { const s = SEED(); ["usuarios", "fichajes", "ausencias", "reservas", "compra", "albaranes", "facturas", "recetas", "avisos", "auditoria", "caja"].forEach((k) => (s[k] = [])); return s; }
 function load() {
   if (NUBE) { if (!S) { S = vacio(); NUBE.start(S, alCambiarNube); } return; }
@@ -136,7 +137,7 @@ const demoBar = () => `<div class="demo-bar"><span>${I("info", "").replace("<svg
 function top(title, sub = "", { back = "", right = "" } = {}) {
   return `<header class="top">${back ? `<a class="icon-btn ghost" href="${back}" aria-label="Volver">${I("back")}</a>` : ""}<div style="flex:1;min-width:0">${sub ? `<div class="sub">${esc(sub)}</div>` : ""}<h1>${title}</h1></div>${right}</header>`;
 }
-if (window.I18N) I18N.extra = () => (S && S.menuDia && S.menuDia.tr) || null; // traducción del menú del día
+if (window.I18N) I18N.extra = () => { const o = Object.assign({}, (S && S.menuDia && S.menuDia.tr) || {}); ((S && Array.isArray(S.sugerencias) && S.sugerencias) || []).forEach((x) => x.tr && Object.assign(o, x.tr)); return o; }; // traducción del menú del día y sugerencias
 function page(html, kind, active) {
   app.innerHTML = `<div class="view">${html}</div>${kind ? tabbar(kind, active) : ""}`; window.scrollTo(0, 0);
   // Idioma (solo en la parte del cliente): botón ES/EN arriba y traducción de la pantalla
@@ -151,6 +152,7 @@ function page(html, kind, active) {
    CLIENTES
    =========================================================== */
 function vInicio() {
+  if (R.portada === "v2") return vInicio2();
   const m = S.menuDia;
   const dest = R.destacados;
   page(`
@@ -194,6 +196,79 @@ function vInicio() {
     <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a></div>
   </div>`, "cliente", "#/");
   installCard();
+}
+
+/* ----- Portada (versión 2: clásica mejorada + sugerencias con foto) ----- */
+const sugVisibles = () => (Array.isArray(S.sugerencias) ? S.sugerencias : []).filter((x) => x.on !== false && x.img);
+function estadoLocal() {
+  const H = R.horarioLocal; if (!H || !H.tramos || !H.tramos.length) return null;
+  const now = new Date(), wd = now.getDay(), hm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+  const abre = (d) => !(H.cerrado || []).includes(d);
+  if (abre(wd)) for (const [a, b] of H.tramos) { if (hm >= a && hm < b) return { on: true, txt: `Abierto · cocina hasta las ${b}` }; if (hm < a) return { on: false, txt: `Cerrado · abrimos a las ${a}` }; }
+  for (let i = 1; i <= 7; i++) { const d = (wd + i) % 7; if (abre(d)) return { on: false, txt: i === 1 ? `Cerrado · mañana desde las ${H.tramos[0][0]}` : `Cerrado · abrimos el ${DIAS_L[d]} a las ${H.tramos[0][0]}` }; }
+  return null;
+}
+function vInicio2() {
+  const m = S.menuDia, est = estadoLocal(), H = R.horarioLocal, sug = sugVisibles();
+  const tel = "tel:+34" + R.telefonos[0].replace(/ /g, "");
+  const lista = (t, a) => a.length ? `<div><div class="eyebrow">${t}</div>${a.map((x) => `<div class="p2-plato">${esc(x)}</div>`).join("")}</div>` : "";
+  const acc = [[tel, "phone", "Llamar", ""], [R.mapa, "pin", "Cómo llegar", ' target="_blank" rel="noopener"'], [R.pedidos ? "#/llevar" : "#/info", "bag", "Para llevar", ""],
+    R.instagram ? [`https://instagram.com/${R.instagram}`, "insta", "Instagram", ' target="_blank" rel="noopener"'] : ["", "share", "Compartir", ' data-act="share-app"']];
+  page(`
+  <section class="hero p2-hero" style="background-image:url(${R.hero})">
+    <div class="hero-top"><span class="pill">${I("pin").replace("<svg", '<svg width="14" height="14"')} ${esc(R.localidad)}</span></div>
+    <div class="hero-body">
+      ${est ? `<span class="p2-estado ${est.on ? "on" : ""}"><i></i>${est.txt}</span>` : ""}
+      <div class="hero-logo">${logoHTML("light")}</div>
+      <p>${esc(R.calle)} · ${esc(R.localidad)}</p>
+      <div class="grid2"><a class="btn light" href="#/reservar">${I("cal")} Reservar</a><a class="btn outline on-dark" href="#/carta">${I("book")} Ver la carta</a></div>
+    </div>
+  </section>
+  <div class="wrap">
+    <div id="install"></div>
+    ${misReservas().map((r) => `<a href="#/reservar" class="card mt" style="display:block;text-decoration:none;color:inherit"><div class="between"><div class="eyebrow">Tu reserva</div>${estadoReserva(r)}</div><h3 style="margin-top:6px">${esc(fechaLarga(r.fecha))} · ${r.hora}</h3><div class="small muted">${r.pax} ${r.pax === 1 ? "persona" : "personas"} · ${r.zona === "terraza" ? "Terraza" : "Salón"}${r.estado === "pendiente" ? " · Te avisaremos por WhatsApp" : ""}</div></a>`).join("")}
+    <div class="p2-acc mt">${acc.map(([h, ic, t, x]) => h ? `<a href="${h}"${x}><span class="ic">${I(ic)}</span><span>${t}</span></a>` : `<button${x}><span class="ic">${I(ic)}</span><span>${t}</span></button>`).join("")}</div>
+
+    ${m.primeros.length || m.segundos.length ? `<a href="#/menu" class="p2-menu mt">
+      <div class="between" style="align-items:flex-start"><div><div class="eyebrow" style="color:#E3C48E">Menú del día</div><div class="small" style="opacity:.8;margin-top:2px">${m.fecha === today() ? "Hoy" : esc(fechaLarga(m.fecha))}</div></div><b class="p2-precio">${eur(m.precio)}</b></div>
+      <div class="p2-cols">${lista("Primeros", m.primeros)}${lista("Segundos", m.segundos)}</div>
+      ${m.incluye ? `<div class="p2-incl">${esc(m.incluye)}</div>` : ""}
+    </a>` : ""}
+
+    ${sug.length ? `<div class="sec-title"><h2>Sugerencias de hoy</h2><a href="#/carta">Toda la carta</a></div>
+    <p class="small muted" style="margin:-6px 0 10px">Fuera de carta · las cambia la cocina cada día</p>
+    <div class="p2-sugs">${sug.map((x, i) => `<button class="p2-sug" data-sug="${i}"><span class="p2-th"><img src="${x.img}" alt="" loading="lazy"><em>Foto</em></span><span class="grow"><b>${esc(x.n)}</b>${x.d ? `<span class="small muted">${esc(x.d)}</span>` : ""}<span class="p2-ver">Ver foto ›</span></span><b class="p2-p">${eur0(x.p)}</b></button>`).join("")}</div>`
+    : `<div class="sec-title"><h2>De nuestra cocina</h2><a href="#/carta">Carta</a></div>
+    <div class="rail">${R.destacados.map(([n, img, p, d]) => `<a class="dish" href="#/carta" style="text-decoration:none;color:inherit"><div class="ph" style="background-image:url(${img})"></div><div class="bd"><div class="between" style="align-items:flex-start"><b>${n}</b><span class="price">${eur0(p)}</span></div><div class="small muted">${d}</div></div></a>`).join("")}</div>`}
+
+    ${H ? `<div class="card mt p2-hor"><div class="between"><h2 class="serif" style="font-size:24px;margin:0">Horario</h2>${est ? `<span class="badge ${est.on ? "ok" : ""}">${est.on ? "Abierto ahora" : "Cerrado ahora"}</span>` : ""}</div>
+      <div class="p2-hl">${H.dias ? `<div class="between"><span>${esc(H.dias)}</span><span></span></div>` : ""}${H.tramos.map(([a, b], i) => `<div class="between"><span class="muted">${H.tramos.length === 2 ? (i ? "Noche" : "Mediodía") : "Horario"}</span><b class="num">${a}–${b}</b></div>`).join("")}${(H.cerrado || []).length ? `<div class="between"><span class="muted">Cerrado</span><b>${H.cerrado.map((d) => DIAS_L[d]).join(", ")}</b></div>` : ""}</div></div>` : ""}
+
+    <div class="sec-title"><h2>Grupos y celebraciones</h2></div>
+    <div class="card tight">
+      <div style="background:url(img/azulejo.jpg) center/cover;height:110px;display:flex;align-items:center;justify-content:center"><span style="background:#F4EFE4;border:3px solid #0B4246;border-radius:12px;padding:10px 18px;font-family:var(--label);letter-spacing:.18em;font-size:16px;color:var(--teal)">${esc(R.grupos)}</span></div>
+      <div style="padding:16px">
+        <p class="small muted" style="margin:0 0 12px">Comidas y cenas para grupos. Pregúntanos por los menús y las fechas libres.</p>
+        <div class="grid2"><a class="btn small outline" href="${tel}">${I("phone")} Pedir info</a><button class="btn small" data-act="share-grupo">${I("share")} Compartir</button></div>
+      </div>
+    </div>
+
+    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a></div>
+  </div>`, "cliente", "#/");
+  $$("[data-sug]").forEach((b) => (b.onclick = () => fotoSug(+b.dataset.sug)));
+  installCard();
+}
+function fotoSug(i) {
+  const L = sugVisibles(); if (!L.length) return;
+  const v = document.createElement("div"); v.className = "p2-fv"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true");
+  v.innerHTML = `<div class="p2-fv-top"><button class="p2-x" aria-label="Cerrar">${I("x")}</button><span class="p2-n num">${i + 1} / ${L.length}</span><span style="width:44px"></span></div>
+    <div class="p2-fv-track">${L.map((x) => `<div class="p2-fv-s"><div class="p2-fv-img"><img src="${x.img}" alt="${esc(x.n)}"></div><div class="p2-fv-info"><div class="between" style="align-items:baseline;gap:10px"><b class="serif">${esc(x.n)}</b><b class="num" style="white-space:nowrap">${eur0(x.p)}</b></div>${x.d ? `<p>${esc(x.d)}</p>` : ""}<a class="btn block" href="#/reservar">${I("cal")} Reservar para probarla</a></div></div>`).join("")}</div>
+    `;
+  document.body.append(v); document.body.style.overflow = "hidden";
+  const tr = $(".p2-fv-track", v); requestAnimationFrame(() => (tr.scrollLeft = i * tr.clientWidth));
+  tr.onscroll = () => { const k = Math.round(tr.scrollLeft / tr.clientWidth); $(".p2-n", v).textContent = `${k + 1} / ${L.length}`; };
+  const cerrar = () => { v.remove(); document.body.style.overflow = ""; removeEventListener("hashchange", cerrar); };
+  $(".p2-x", v).onclick = cerrar; addEventListener("hashchange", cerrar);
 }
 
 function vCarta() {
@@ -756,6 +831,42 @@ function albaranSheet() {
   });
 }
 
+/* ----- Sugerencias de hoy (editor) ----- */
+function sugSheet() {
+  if (!Array.isArray(S.sugerencias)) S.sugerencias = [];
+  const L = S.sugerencias;
+  sheet(`<h2>Sugerencias de hoy</h2><p class="small muted" style="margin-top:-4px">Platos fuera de carta con su foto. Salen en la portada de la app de clientes; los ocultos no se ven.</p>
+    <div class="list">${L.map((x) => `<div class="li" style="gap:10px"><img src="${x.img}" alt="" style="width:54px;height:54px;border-radius:10px;object-fit:cover;flex:none"><div class="grow"><div class="t">${esc(x.n)}</div><div class="s">${eur0(x.p)} · ${x.on !== false ? "Se ve hoy" : "Oculta"}</div></div><button class="btn small outline" data-sv="${x.id}">${x.on !== false ? "Ocultar" : "Mostrar"}</button><button class="btn small outline" data-se="${x.id}" aria-label="Editar ${esc(x.n)}">${I("edit")}</button></div>`).join("") || '<p class="small muted">Aún no hay sugerencias.</p>'}</div>
+    <button class="btn block mt" id="s-add">${I("plus")} Añadir sugerencia</button>`, (sh) => {
+    $$("[data-sv]", sh).forEach((b) => (b.onclick = () => { const x = L.find((y) => y.id === b.dataset.sv); x.on = x.on === false; save(); sugSheet(); }));
+    $$("[data-se]", sh).forEach((b) => (b.onclick = () => sugForm(L.find((y) => y.id === b.dataset.se))));
+    $("#s-add", sh).onclick = () => { if (L.length >= 8) return toast("Máximo 8 sugerencias. Quita alguna antigua"); sugForm(null); };
+  });
+}
+function sugForm(x) {
+  let foto = x ? x.img : "";
+  sheet(`<h2>${x ? "Editar sugerencia" : "Nueva sugerencia"}</h2><div class="stack">
+    <label class="photo-in">${foto ? `<img src="${foto}" alt="">` : ""}${I("camera")} Foto del plato<input type="file" accept="image/*"></label>
+    <label class="field"><span>Nombre del plato</span><input class="input" id="sn" value="${esc(x ? x.n : "")}" placeholder="Lubina salvaje a la sal"></label>
+    <label class="field"><span>Descripción corta (opcional)</span><input class="input" id="sd" value="${esc(x ? x.d || "" : "")}" placeholder="Del mercado · para 2"></label>
+    <label class="field"><span>Precio (€)</span><input class="input" id="sp" inputmode="decimal" value="${x ? String(x.p).replace(".", ",") : ""}"></label>
+    <button class="btn block olive" id="s-ok">${I("check")} Guardar</button>
+    ${x ? `<button class="btn block outline" id="s-del" style="color:var(--red)">Quitar sugerencia</button>` : ""}
+    <button class="btn block ghost" id="s-back">Volver</button></div>`, (sh) => {
+    const inp = $("input[type=file]", sh);
+    inp.onchange = async () => { if (!inp.files[0]) return; foto = await compressImg(inp.files[0], 900, 0.7); const box = inp.closest(".photo-in"); $$("img", box).forEach((e) => e.remove()); const im = new Image(); im.src = foto; im.alt = ""; box.prepend(im); };
+    $("#s-back", sh).onclick = sugSheet;
+    $("#s-ok", sh).onclick = () => {
+      const n = $("#sn", sh).value.trim(), d = $("#sd", sh).value.trim(), p = parseFloat($("#sp", sh).value.replace(",", ".")) || 0;
+      if (!foto) return toast("Pon una foto del plato"); if (!n) return toast("Pon el nombre del plato");
+      let o = x; if (!o) { o = { id: uid(), on: true }; S.sugerencias.unshift(o); }
+      const cambia = o.n !== n || o.d !== d; Object.assign(o, { n, d, p, img: foto }); if (cambia) delete o.tr;
+      save(); if (cambia) traducirSug(o); toast("Sugerencia guardada"); sugSheet();
+    };
+    const del = $("#s-del", sh); if (del) del.onclick = () => { if (!del.dataset.s) { del.dataset.s = 1; del.textContent = "¿Seguro? Pulsa otra vez"; return; } S.sugerencias = S.sugerencias.filter((y) => y.id !== x.id); save(); toast("Quitada"); sugSheet(); };
+  });
+}
+
 /* ----- Menú del día (editor) ----- */
 function menuSheet() {
   const m = S.menuDia;
@@ -764,7 +875,9 @@ function menuSheet() {
     <label class="field"><span>Segundos</span><textarea class="input" id="m2">${esc(m.segundos.join("\n"))}</textarea></label>
     <label class="field"><span>Postres</span><textarea class="input" id="m3" style="min-height:60px">${esc(m.postres.join("\n"))}</textarea></label>
     <div class="grid2"><label class="field"><span>Precio (€)</span><input class="input" id="mp" inputmode="decimal" value="${String(m.precio).replace(".", ",")}"></label><label class="field"><span>Incluye</span><input class="input" id="mi" value="${esc(m.incluye)}"></label></div>
-    <button class="btn block olive" id="m-ok">${I("check")} Publicar menú de hoy</button></div>`, (sh) => {
+    <button class="btn block olive" id="m-ok">${I("check")} Publicar menú de hoy</button>
+    <button class="btn block outline" id="m-sug">${I("camera")} Sugerencias de hoy (${(Array.isArray(S.sugerencias) ? S.sugerencias : []).filter((x) => x.on !== false).length})</button></div>`, (sh) => {
+    $("#m-sug", sh).onclick = sugSheet;
     const ls = (id) => $(id, sh).value.split("\n").map((x) => x.trim()).filter(Boolean);
     $("#m-ok", sh).onclick = () => { S.menuDia = { fecha: today(), primeros: ls("#m1"), segundos: ls("#m2"), postres: ls("#m3"), precio: parseFloat($("#mp", sh).value.replace(",", ".")) || 0, incluye: $("#mi", sh).value.trim() }; traducirMenu(S.menuDia); save(); closeSheet(); toast("Menú publicado en la app de clientes"); render(); };
   });
@@ -1113,6 +1226,11 @@ document.addEventListener("click", (e) => {
     const m = S.menuDia; const url = location.origin + location.pathname;
     const en = window.I18N && I18N.lang() === "en", T = (x) => (en ? I18N.t(x) : x);
     const t = en ? (a === "share-menu" ? `Today's set menu at ${R.nombre} (${eur(m.precio)}):\n${m.primeros.concat(m.segundos).map((x) => "• " + T(x)).join("\n")}\nShall we go? ${url}#/menu` : `How about ${R.nombre} for our group lunch or dinner? See the menu and book here: ${url}`) : a === "share-menu" ? `Menú del día en ${R.nombre} (${eur(m.precio)}):\n${m.primeros.concat(m.segundos).map((x) => "• " + x).join("\n")}\n¿Vamos? ${url}#/menu` : `¿Qué os parece ${R.nombre} para la comida o cena del grupo? Mirad la carta y reservad aquí: ${url}`;
+    if (navigator.share) navigator.share({ title: R.nombre, text: t }).catch(() => {}); else window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
+  }
+  else if (a === "share-app") {
+    const url = location.origin + location.pathname, en = window.I18N && I18N.lang() === "en";
+    const t = en ? `${R.nombre} · ${R.localidad}. Menu, today's specials and bookings: ${url}` : `${R.nombre} · ${R.localidad}. Carta, sugerencias del día y reservas: ${url}`;
     if (navigator.share) navigator.share({ title: R.nombre, text: t }).catch(() => {}); else window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
   }
 });
