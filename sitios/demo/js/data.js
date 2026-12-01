@@ -192,3 +192,25 @@ window.SEED = function () {
   o.albaranes.push({ id: "g0b", proveedor: "Carnicería", fecha: d(0), por: "Iván", lineas: [["Secreto ibérico", 3, "kg", 16.9], ["Pollo campero", 5, "kg", 6.3]] });
   return o;
 };
+
+// Traducción al inglés de los textos propios de este restaurante (carta, platos…).
+// Lo que no esté aquí se queda en español.
+window.SIROCCO.en = {
+  "Para compartir": "To share", "Croquetas caseras de jamón": "Homemade ham croquettes", "Precio por unidad": "Price per piece",
+  "Ensaladilla de la casa": "House Russian salad", "Con ventresca de atún": "With tuna belly", "Burrata": "Burrata",
+  "Con tomate cherry, albahaca y aceite de oliva virgen": "With cherry tomatoes, basil and virgin olive oil", "Calamares a la andaluza": "Andalusian-style fried squid",
+  "Con alioli de lima": "With lime aioli", "Pulpo a la brasa": "Grilled octopus", "Sobre parmentier de patata y pimentón": "On potato parmentier with paprika",
+  "Gambas al ajillo": "Garlic prawns", "Ensaladas": "Salads", "Mediterránea": "Mediterranean", "Tomate, cebolla morada, aceitunas, atún y huevo": "Tomato, red onion, olives, tuna and egg",
+  "De queso de cabra": "Goat's cheese", "Mezclum, nueces, frutos rojos y vinagreta de miel": "Mixed leaves, walnuts, red berries and honey vinaigrette",
+  "Arroces": "Rice dishes", "Precio por persona, mínimo 2 personas": "Price per person, minimum 2 people", "Paella de marisco": "Seafood paella",
+  "Arroz del señoret": "Señoret rice (all peeled)", "Todo pelado, listo para comer": "Everything peeled, ready to eat", "Arroz negro": "Black rice",
+  "Con sepia y alioli": "With cuttlefish and aioli", "Paella de verduras": "Vegetable paella", "Pescados": "Fish", "Pescado del día a la sal": "Catch of the day baked in salt",
+  "Con verduras de temporada": "With seasonal vegetables", "Lubina a la espalda": "Butterflied sea bass", "Bacalao confitado": "Confit cod", "Sobre pisto casero": "On homemade ratatouille",
+  "Carnes": "Meat", "Entrecot de vaca madurada": "Dry-aged beef entrecôte", "Con patatas y pimientos de padrón": "With potatoes and padrón peppers", "Secreto ibérico": "Iberian pork secreto",
+  "Con mojo verde": "With green mojo sauce", "Hamburguesa de la casa": "House burger", "Cheddar, cebolla caramelizada y patatas": "Cheddar, caramelised onion and fries",
+  "Postres caseros": "Homemade desserts", "Tarta de queso": "Cheesecake", "Tiramisú": "Tiramisu", "Coulant de chocolate": "Chocolate fondant", "Con helado de vainilla": "With vanilla ice cream",
+  "Por persona · mínimo 2": "Per person · minimum 2", "Tomate cherry y albahaca": "Cherry tomatoes and basil", "Cocina mediterránea": "Mediterranean cuisine",
+  "Gastronomía mediterránea": "Mediterranean food", "COMIDAS Y CENAS DE GRUPO": "GROUP LUNCHES & DINNERS", "De 13:00 a 16:00 y de 20:00 a 23:00": "13:00–16:00 and 20:00–23:00", "13–16 h · 20–23 h": "1–4 pm · 8–11 pm",
+  "Ensalada mediterránea": "Mediterranean salad", "Crema de calabaza": "Pumpkin soup", "Fideuá de marisco": "Seafood fideuà", "Lasaña a la boloñesa": "Lasagne bolognese",
+  "Tiramisú de la casa": "House tiramisu", "Fruta del tiempo": "Seasonal fruit", "Pan, bebida y postre o café": "Bread, drink and dessert or coffee"
+};

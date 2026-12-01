@@ -113,6 +113,12 @@ const partesDe = (fotos) => fotos.map((d) => ({ inlineData: { mimeType: (d.match
 
 const esquemaPrecio = Schema.object({ properties: { precio: Schema.number({ description: "Precio estimado en euros, sin IVA, por la unidad pedida" }), nota: n(Schema.string({ description: "Explicación muy corta de la estimación" })) } });
 window.IA = {
+  /** Traduce al inglés una lista de textos cortos (platos del menú del día). Devuelve la lista en el mismo orden. */
+  async traducir(lista) {
+    const txt = `Translate these Spanish restaurant menu items into natural British English for a menu (keep dish names that are usually left in Spanish, like "paella" or "gazpacho"). Return exactly ${lista.length} items in the same order.\n` + lista.map((x, i) => `${i + 1}. ${x}`).join("\n");
+    const d = await leer([{ text: txt }], { responseMimeType: "application/json", responseSchema: Schema.object({ properties: { items: Schema.array({ items: Schema.string() }) } }) });
+    return d.items && d.items.length === lista.length ? d.items : null;
+  },
   /** Estima el precio de un ingrediente que no está en los albaranes. ud: "kg", "l" o "ud" */
   async estimarPrecio(nombre, ud) {
     const por = ud === "l" ? "litro" : ud === "ud" ? "unidad (una pieza tal como se usa en cocina; p. ej. un diente de ajo, un huevo, un limón)" : "kilo";

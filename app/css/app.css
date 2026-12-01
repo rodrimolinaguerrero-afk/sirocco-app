@@ -329,3 +329,7 @@ textarea.input{min-height:84px;resize:vertical}
 .md-ex{display:flex;gap:12px;align-items:center;padding:13px 14px;border-bottom:1px solid var(--line-2);color:var(--ink);text-decoration:none}.md-ex:last-child{border-bottom:0}
 .md-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none}.md-ic svg{width:18px;height:18px}
 .serif{font-family:var(--serif)}
+
+/* Botón de idioma ES/EN */
+.lang-btn{flex:none;min-width:44px;height:36px;border-radius:99px;border:1.5px solid var(--line);background:#fff;color:var(--teal);font:700 13px/1 var(--sans,inherit);letter-spacing:.06em;cursor:pointer;padding:0 12px;margin-left:8px}
+.hero-top .lang-btn{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.5);color:#fff;backdrop-filter:blur(6px)}

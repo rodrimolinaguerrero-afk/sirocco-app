@@ -13,6 +13,7 @@ const app = $("#app");
 /* ---------- Datos ---------- */
 let S;
 const NUBE = window.Nube;
+const traducirMenu = (m) => { if (!window.IA || !window.IA.traducir || !(window.SIROCCO.en)) return; const l = [...m.primeros, ...m.segundos, ...m.postres, m.incluye].filter(Boolean); window.IA.traducir(l).then((en) => { if (!en || S.menuDia.fecha !== m.fecha) return; const tr = {}; l.forEach((x, i) => (tr[x] = en[i])); S.menuDia.tr = tr; save(); }).catch((e) => console.warn("[IA] traducción del menú", e)); };
 function vacio() { const s = SEED(); ["usuarios", "fichajes", "ausencias", "reservas", "compra", "albaranes", "facturas", "recetas", "avisos", "auditoria", "caja"].forEach((k) => (s[k] = [])); return s; }
 function load() {
   if (NUBE) { if (!S) { S = vacio(); NUBE.start(S, alCambiarNube); } return; }
@@ -135,7 +136,16 @@ const demoBar = () => `<div class="demo-bar"><span>${I("info", "").replace("<svg
 function top(title, sub = "", { back = "", right = "" } = {}) {
   return `<header class="top">${back ? `<a class="icon-btn ghost" href="${back}" aria-label="Volver">${I("back")}</a>` : ""}<div style="flex:1;min-width:0">${sub ? `<div class="sub">${esc(sub)}</div>` : ""}<h1>${title}</h1></div>${right}</header>`;
 }
-function page(html, kind, active) { app.innerHTML = `<div class="view">${html}</div>${kind ? tabbar(kind, active) : ""}`; window.scrollTo(0, 0); }
+if (window.I18N) I18N.extra = () => (S && S.menuDia && S.menuDia.tr) || null; // traducción del menú del día
+function page(html, kind, active) {
+  app.innerHTML = `<div class="view">${html}</div>${kind ? tabbar(kind, active) : ""}`; window.scrollTo(0, 0);
+  // Idioma (solo en la parte del cliente): botón ES/EN arriba y traducción de la pantalla
+  if (window.I18N && I18N.activo()) {
+    const cli = kind === "cliente" || (!kind && !location.hash.startsWith("#/e") && !location.hash.startsWith("#/d") && !location.hash.startsWith("#/acceso"));
+    if (cli) { const sitio = $(".hero-top") || $("header.top"); if (sitio) { sitio.insertAdjacentHTML("beforeend", I18N.boton()); $("[data-lang]").onclick = () => { I18N.cambiar(); render(); }; } }
+    I18N.activar(cli);
+  }
+}
 
 /* ===========================================================
    CLIENTES
@@ -756,7 +766,7 @@ function menuSheet() {
     <div class="grid2"><label class="field"><span>Precio (€)</span><input class="input" id="mp" inputmode="decimal" value="${String(m.precio).replace(".", ",")}"></label><label class="field"><span>Incluye</span><input class="input" id="mi" value="${esc(m.incluye)}"></label></div>
     <button class="btn block olive" id="m-ok">${I("check")} Publicar menú de hoy</button></div>`, (sh) => {
     const ls = (id) => $(id, sh).value.split("\n").map((x) => x.trim()).filter(Boolean);
-    $("#m-ok", sh).onclick = () => { S.menuDia = { fecha: today(), primeros: ls("#m1"), segundos: ls("#m2"), postres: ls("#m3"), precio: parseFloat($("#mp", sh).value.replace(",", ".")) || 0, incluye: $("#mi", sh).value.trim() }; save(); closeSheet(); toast("Menú publicado en la app de clientes"); render(); };
+    $("#m-ok", sh).onclick = () => { S.menuDia = { fecha: today(), primeros: ls("#m1"), segundos: ls("#m2"), postres: ls("#m3"), precio: parseFloat($("#mp", sh).value.replace(",", ".")) || 0, incluye: $("#mi", sh).value.trim() }; traducirMenu(S.menuDia); save(); closeSheet(); toast("Menú publicado en la app de clientes"); render(); };
   });
 }
 
@@ -1101,7 +1111,8 @@ document.addEventListener("click", (e) => {
   else if (a === "leidos") { S.avisos.forEach((x) => (x.leido = true)); save(); render(); }
   else if (a === "share-menu" || a === "share-grupo") {
     const m = S.menuDia; const url = location.origin + location.pathname;
-    const t = a === "share-menu" ? `Menú del día en ${R.nombre} (${eur(m.precio)}):\n${m.primeros.concat(m.segundos).map((x) => "• " + x).join("\n")}\n¿Vamos? ${url}#/menu` : `¿Qué os parece ${R.nombre} para la comida o cena del grupo? Mirad la carta y reservad aquí: ${url}`;
+    const en = window.I18N && I18N.lang() === "en", T = (x) => (en ? I18N.t(x) : x);
+    const t = en ? (a === "share-menu" ? `Today's set menu at ${R.nombre} (${eur(m.precio)}):\n${m.primeros.concat(m.segundos).map((x) => "• " + T(x)).join("\n")}\nShall we go? ${url}#/menu` : `How about ${R.nombre} for our group lunch or dinner? See the menu and book here: ${url}`) : a === "share-menu" ? `Menú del día en ${R.nombre} (${eur(m.precio)}):\n${m.primeros.concat(m.segundos).map((x) => "• " + x).join("\n")}\n¿Vamos? ${url}#/menu` : `¿Qué os parece ${R.nombre} para la comida o cena del grupo? Mirad la carta y reservad aquí: ${url}`;
     if (navigator.share) navigator.share({ title: R.nombre, text: t }).catch(() => {}); else window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
   }
 });
@@ -1135,6 +1146,7 @@ function recordatorioPedidos() {
 }
 function render() {
   closeSheet(); clearInterval(clockT); try { recordatorioPedidos(); } catch (e) {}
+  if (window.I18N && I18N.activo()) I18N.activar(false); // el inglés solo se activa en las pantallas del cliente (lo hace page)
   const [path, qs] = (location.hash.slice(1) || "/").split("?"); const q = new URLSearchParams(qs || "");
   const u = me();
   if (path.startsWith("/e") || path.startsWith("/d")) {

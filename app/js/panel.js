@@ -10,6 +10,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const root = $("#panel");
 let S;
 const NUBE = window.Nube;
+const traducirMenu = (m) => { if (!window.IA || !window.IA.traducir || !(window.SIROCCO.en)) return; const l = [...m.primeros, ...m.segundos, ...m.postres, m.incluye].filter(Boolean); window.IA.traducir(l).then((en) => { if (!en || S.menuDia.fecha !== m.fecha) return; const tr = {}; l.forEach((x, i) => (tr[x] = en[i])); S.menuDia.tr = tr; save(); }).catch((e) => console.warn("[IA] traducción del menú", e)); };
 function vacio() { const s = SEED(); ["usuarios", "fichajes", "ausencias", "reservas", "compra", "albaranes", "facturas", "recetas", "avisos", "auditoria", "caja"].forEach((k) => (s[k] = [])); return s; }
 function load() {
   if (NUBE) { if (!S) { S = vacio(); NUBE.start(S, alCambiarNube); } return; }
@@ -824,7 +825,7 @@ function vMenu() {
       ${[["Primeros", m.primeros], ["Segundos", m.segundos], ["Postres", m.postres]].map(([t, a]) => a.length ? `<div style="margin-top:12px"><div class="eyebrow" style="font-size:12px;color:var(--sand)">${t}</div>${a.map((x) => `<div style="font-family:var(--serif);font-size:19px">${esc(x)}</div>`).join("")}</div>` : "").join("")}
       <div style="font-family:var(--serif);font-size:30px;font-weight:600;color:var(--teal);margin-top:14px">${eur(m.precio)}</div><div class="tiny muted">${esc(m.incluye)}</div></div><p class="tiny" style="color:rgba(255,255,255,.8);text-align:center;margin:12px 0 0">Así lo ven los clientes en la app</p></div></div>`);
   const ls = (id) => $(id).value.split("\n").map((x) => x.trim()).filter(Boolean);
-  $("#mok").onclick = () => { S.menuDia = { fecha: today(), primeros: ls("#m1"), segundos: ls("#m2"), postres: ls("#m3"), precio: num($("#mp").value), incluye: $("#mi").value.trim() }; save(); toast("Menú publicado en la app de clientes"); render(); };
+  $("#mok").onclick = () => { S.menuDia = { fecha: today(), primeros: ls("#m1"), segundos: ls("#m2"), postres: ls("#m3"), precio: num($("#mp").value), incluye: $("#mi").value.trim() }; traducirMenu(S.menuDia); save(); toast("Menú publicado en la app de clientes"); render(); };
 }
 
 /* ---------- Conexiones ---------- */
