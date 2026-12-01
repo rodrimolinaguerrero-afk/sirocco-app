@@ -230,7 +230,7 @@ function vInicio2() {
     <div class="p2-acc mt">${acc.map(([h, ic, t, x]) => h ? `<a href="${h}"${x}><span class="ic">${I(ic)}</span><span>${t}</span></a>` : `<button${x}><span class="ic">${I(ic)}</span><span>${t}</span></button>`).join("")}</div>
 
     ${m.primeros.length || m.segundos.length ? `<a href="#/menu" class="p2-menu mt">
-      <div class="between" style="align-items:flex-start"><div><div class="eyebrow" style="color:#E3C48E">Menú del día</div><div class="small" style="opacity:.8;margin-top:2px">${m.fecha === today() ? "Hoy" : esc(fechaLarga(m.fecha))}</div></div><b class="p2-precio">${eur(m.precio)}</b></div>
+      <div class="between" style="align-items:flex-start"><div><div class="eyebrow" style="color:#E3C48E">Menú del día</div><div class="small" style="opacity:.8;margin-top:2px">${m.fecha === today() ? "Hoy" : "Último publicado: " + esc(fechaLarga(m.fecha))}</div></div><b class="p2-precio">${eur(m.precio)}</b></div>
       <div class="p2-cols">${lista("Primeros", m.primeros)}${lista("Segundos", m.segundos)}</div>
       ${m.incluye ? `<div class="p2-incl">${esc(m.incluye)}</div>` : ""}
     </a>` : ""}
@@ -899,7 +899,7 @@ function albaranSheet() {
 function sugSheet() {
   if (!Array.isArray(S.sugerencias)) S.sugerencias = [];
   const L = S.sugerencias;
-  sheet(`<h2>Sugerencias de hoy</h2><p class="small muted" style="margin-top:-4px">Platos fuera de carta con su foto. Salen en la portada de la app de clientes; los ocultos no se ven.</p>
+  sheet(`<h2>Sugerencias de hoy</h2><p class="small muted" style="margin-top:-4px">Platos fuera de carta con su foto. Salen en la portada de la app de clientes; las ocultas no se ven.</p>
     <div class="list">${L.map((x) => `<div class="li" style="gap:10px"><img src="${x.img}" alt="" style="width:54px;height:54px;border-radius:10px;object-fit:cover;flex:none"><div class="grow"><div class="t">${esc(x.n)}</div><div class="s">${eur0(x.p)} · ${x.on !== false ? "Se ve hoy" : "Oculta"}</div></div><button class="btn small outline" data-sv="${x.id}">${x.on !== false ? "Ocultar" : "Mostrar"}</button><button class="btn small outline" data-se="${x.id}" aria-label="Editar ${esc(x.n)}">${I("edit")}</button></div>`).join("") || '<p class="small muted">Aún no hay sugerencias.</p>'}</div>
     <button class="btn block mt" id="s-add">${I("plus")} Añadir sugerencia</button>`, (sh) => {
     $$("[data-sv]", sh).forEach((b) => (b.onclick = () => { const x = L.find((y) => y.id === b.dataset.sv); x.on = x.on === false; save(); sugSheet(); }));
@@ -916,7 +916,7 @@ function sugForm(x) {
     <label class="field"><span>Precio (€)</span><input class="input" id="sp" inputmode="decimal" value="${x ? String(x.p).replace(".", ",") : ""}"></label>
     <button class="btn block olive" id="s-ok">${I("check")} Guardar</button>
     ${x ? `<button class="btn block outline" id="s-del" style="color:var(--red)">Quitar sugerencia</button>` : ""}
-    <button class="btn block ghost" id="s-back">Volver</button></div>`, (sh) => {
+    <button class="btn block outline" id="s-back">Volver</button></div>`, (sh) => {
     const inp = $("input[type=file]", sh);
     inp.onchange = async () => { if (!inp.files[0]) return; foto = await compressImg(inp.files[0], 900, 0.7); const box = inp.closest(".photo-in"); $$("img", box).forEach((e) => e.remove()); const im = new Image(); im.src = foto; im.alt = ""; box.prepend(im); };
     $("#s-back", sh).onclick = sugSheet;

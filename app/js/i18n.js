@@ -66,6 +66,8 @@
   const pers = (n) => (+n === 1 ? "1 guest" : `${n} guests`);
   // Frases que llevan datos dentro
   const REGLAS = [
+    [/^Último publicado: (.+)$/, (m, f) => `Last published: ${fecha(f)}`],
+    [/^(.*) · (\d{1,2}:\d{2}) · a nombre de (.+)$/, (m, f, h, n) => `${fecha(f)} · ${h} · name: ${n}`],
     [/^Abierto · cocina hasta las (\d{1,2}:\d{2})$/, (m, h) => `Open · kitchen until ${h}`],
     [/^Cerrado · abrimos a las (\d{1,2}:\d{2})$/, (m, h) => `Closed · opens at ${h}`],
     [/^Cerrado · mañana desde las (\d{1,2}:\d{2})$/, (m, h) => `Closed · opens tomorrow at ${h}`],
