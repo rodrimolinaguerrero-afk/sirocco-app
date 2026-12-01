@@ -271,6 +271,15 @@ function fotoSug(i) {
   $(".p2-x", v).onclick = cerrar; addEventListener("hashchange", cerrar);
 }
 
+// Pestañas de categorías (carta y para llevar): al tocar va a la sección y al deslizar se marca la que se está viendo
+let obsCats = null;
+function pestanasCarta() {
+  const chips = $$(".cat-chip"); if (obsCats) obsCats.disconnect();
+  const marcar = (id) => chips.forEach((c) => { const on = c.dataset.cat === id; if (on && !c.classList.contains("on")) c.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); c.classList.toggle("on", on); });
+  chips.forEach((b) => (b.onclick = () => { const t = $("#cat-" + b.dataset.cat); marcar(b.dataset.cat); window.scrollTo({ top: t.offsetTop - 118, behavior: "smooth" }); }));
+  obsCats = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) marcar(e.target.id.slice(4)); }), { rootMargin: "-140px 0px -70% 0px" });
+  $$(".cat").forEach((x) => obsCats.observe(x));
+}
 function vCarta() {
   page(`${top("La carta", "Gastronomía mediterránea")}
   <nav class="cats" aria-label="Categorías">${CARTA.map((c, i) => `<button class="cat-chip ${i ? "" : "on"}" data-cat="${c.id}">${c.nombre}</button>`).join("")}</nav>
@@ -280,10 +289,7 @@ function vCarta() {
      ${c.platos.map(([n, d, p, img, ud]) => `<div class="plato"><div class="grow"><div class="n">${esc(n)}</div>${d ? `<div class="d">${esc(d)}</div>` : ""}</div>${img ? `<div class="thumb" style="background-image:url(${img})"></div>` : ""}<div class="price num">${eur0(p)}${ud ? `<span class="tiny muted"> ${ud}</span>` : ""}</div></div>`).join("")}
   </section>`).join("")}
   <div class="wrap"><div class="note mt">${I("info")}<div><b>Alérgenos:</b> pregunta a nuestro equipo por los alérgenos de cada plato. Tenemos pan, pasta y masa de pizza sin gluten, y queso sin lactosa. Precios con IVA incluido.</div></div></div>`, "cliente", "#/carta");
-  const chips = $$(".cat-chip");
-  chips.forEach((b) => (b.onclick = () => { const t = $("#cat-" + b.dataset.cat); window.scrollTo({ top: t.offsetTop - 118, behavior: "smooth" }); }));
-  const obs = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { const id = e.target.id.slice(4); chips.forEach((c) => c.classList.toggle("on", c.dataset.cat === id)); const on = chips.find((c) => c.dataset.cat === id); on && on.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); } }), { rootMargin: "-140px 0px -70% 0px" });
-  $$(".cat").forEach((s) => obs.observe(s));
+  pestanasCarta();
 }
 
 function vMenu() {
@@ -452,8 +458,7 @@ function vLlevar() {
     ${c.platos.map(([n, d, pr, img, ud], i) => `<div class="plato" style="align-items:center">${img ? `<div class="thumb" style="background-image:url(${img});width:58px;height:58px"></div>` : ""}<div class="grow"><div class="n" style="font-size:18px">${esc(n)}</div><div class="d">${eur0(pr)}${ud ? " " + ud : ""}</div></div><div data-ctl="${platoKey(c.id, i)}">${ctl(platoKey(c.id, i))}</div></div>`).join("")}</section>`).join("")}
   <div style="height:70px"></div><div id="cartbar" class="cartbar"></div>`, "cliente", "#/");
   cartBar();
-  const chips = $$(".cat-chip");
-  chips.forEach((b) => (b.onclick = () => { const t = $("#cat-" + b.dataset.cat); window.scrollTo({ top: t.offsetTop - 118, behavior: "smooth" }); }));
+  pestanasCarta();
   const cambia = (k, d) => { const pp = getPed(); pp[k] = Math.max(0, (pp[k] || 0) + d); if (!pp[k]) delete pp[k]; setPed(pp); p[k] = pp[k] || 0; const box = $(`[data-ctl="${k}"]`); box.innerHTML = ctl(k); enlazar(box); cartBar(); if (d > 0 && navigator.vibrate) navigator.vibrate(8); };
   const enlazar = (root) => { $$("[data-p]", root).forEach((b) => (b.onclick = () => cambia(b.dataset.p, 1))); $$("[data-m]", root).forEach((b) => (b.onclick = () => cambia(b.dataset.m, -1))); };
   enlazar(document);
