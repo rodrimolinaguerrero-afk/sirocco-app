@@ -267,8 +267,12 @@ function fotoSug(i) {
   document.body.append(v); document.body.style.overflow = "hidden";
   const tr = $(".p2-fv-track", v); requestAnimationFrame(() => (tr.scrollLeft = i * tr.clientWidth));
   tr.onscroll = () => { const k = Math.round(tr.scrollLeft / tr.clientWidth); $(".p2-n", v).textContent = `${k + 1} / ${L.length}`; };
-  const cerrar = () => { v.remove(); document.body.style.overflow = ""; removeEventListener("hashchange", cerrar); };
-  $(".p2-x", v).onclick = cerrar; addEventListener("hashchange", cerrar);
+  // El botón "atrás" del móvil cierra la foto en vez de salir de la app
+  history.pushState({ foto: 1 }, "");
+  const quitar = () => { v.remove(); document.body.style.overflow = ""; removeEventListener("popstate", quitar); removeEventListener("hashchange", quitar); };
+  addEventListener("popstate", quitar); addEventListener("hashchange", quitar);
+  $(".p2-x", v).onclick = () => history.back();
+  $$(".p2-fv-info a", v).forEach((a) => (a.onclick = (e) => { e.preventDefault(); quitar(); history.replaceState(null, "", a.getAttribute("href")); render(); }));
 }
 
 // Pestañas de categorías (carta y para llevar): al tocar va a la sección y al deslizar se marca la que se está viendo
@@ -340,8 +344,16 @@ function rueda(w, hs, sel, onPick) {
   if (!sel) setTimeout(pick, 0);
 }
 const MIS = "sirocco-mis-reservas";
-const misReservas = () => { let ids = []; try { ids = JSON.parse(localStorage.getItem(MIS)) || []; } catch (e) {} return S.reservas.filter((r) => ids.includes(r.id) && r.fecha >= today() && r.estado !== "anulada").sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); };
+const misReservas = () => { let ids = []; try { ids = JSON.parse(localStorage.getItem(MIS)) || []; } catch (e) {}
+  ids = ids.flatMap((id) => { const r = S.reservas.find((x) => x.id === id); const o = r && r.estado === "rechazada" && r.cambioDe && S.reservas.find((x) => x.id === r.cambioDe && x.estado !== "anulada"); return o ? [o.id] : [id]; });
+  return S.reservas.filter((r) => ids.includes(r.id) && r.fecha >= today() && r.estado !== "anulada").sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora)); };
 const estadoReserva = (r) => r.estado === "pendiente" ? `<span class="badge warn">Pendiente de confirmar</span>` : r.estado === "rechazada" ? `<span class="badge bad">No disponible</span>` : `<span class="badge ok">${I("check").replace("<svg", '<svg width="13" height="13"')} Confirmada</span>`;
+// Si se rechaza un cambio pedido por el cliente, vuelve a valer su reserva de antes
+function restaurarCambio(r) {
+  const o = r.cambioDe && S.reservas.find((x) => x.id === r.cambioDe && x.estado === "anulada" && x.cambiadaPor === r.id);
+  if (!o) return null; o.estado = o.estadoAntes || "confirmada"; delete o.anuladaEn; delete o.cambiadaPor; return o;
+}
+const textoRechazo = (r, o) => o ? `Hola ${r.nombre}, lo sentimos: no podemos hacer el cambio a ${r.pax} ${r.pax === 1 ? "persona" : "personas"} en ${r.zona === "terraza" ? "terraza" : "salón"}. Mantienes tu reserva del ${fechaLarga(o.fecha)} a las ${o.hora}, ${o.pax} ${o.pax === 1 ? "persona" : "personas"} (${o.zona === "terraza" ? "terraza" : "salón"}). Si quieres, llámanos y lo intentamos.` : `Hola ${r.nombre}, lo sentimos: el ${fechaLarga(r.fecha)} a las ${r.hora} no tenemos mesa disponible. Si quieres, dinos otra hora u otro día y te buscamos sitio.`;
 // El cliente puede cambiar su reserva hasta 1 hora antes
 const puedeEditar = (r) => new Date(r.fecha + "T" + r.hora).getTime() - Date.now() > 60 * 60000;
 function editarReserva(r) {
@@ -372,9 +384,9 @@ function editarReserva(r) {
       if (!puedeEditar(r)) { closeSheet(); toast("Falta menos de una hora. Llámanos para cambiarla"); return vReservar(); }
       const antes = `${r.pax}p ${zl(r.zona)}`;
       // Se anula la reserva antigua y se pide la nueva (así no hacen falta permisos nuevos en la nube)
-      const n = Object.assign({}, r, { id: uid(), pax, zona, estado: "pendiente", origen: "app", creado: Date.now(), por: "App de clientes", nota: [r.nota, `Cambio desde la app (antes ${antes})`].filter(Boolean).join(" · ") });
-      delete n.uid; delete n.anuladaEn;
-      r.estado = "anulada"; r.anuladaEn = Date.now(); r.cambiadaPor = n.id;
+      const n = Object.assign({}, r, { id: uid(), cambioDe: r.id, pax, zona, estado: "pendiente", origen: "app", creado: Date.now(), por: "App de clientes", nota: [r.nota, `Cambio desde la app (antes ${antes})`].filter(Boolean).join(" · ") });
+      delete n.uid; delete n.anuladaEn; delete n.estadoAntes; delete n.confirmadaPor;
+      r.estadoAntes = r.estado; r.estado = "anulada"; r.anuladaEn = Date.now(); r.cambiadaPor = n.id;
       S.reservas.push(n);
       try { const ids = (JSON.parse(localStorage.getItem(MIS)) || []).filter((x) => x !== r.id); ids.push(n.id); localStorage.setItem(MIS, JSON.stringify(ids)); } catch (e) {}
       aviso(`Cambio de reserva por confirmar: ${n.nombre}, ${fechaCorta(n.fecha)} ${n.hora} · ${antes} → ${pax}p ${zl(zona)}`, "todos", "#/e/reservas"); save();
@@ -733,7 +745,7 @@ function reservaSheet(r) {
     $$("[data-stu]", sh).forEach((b) => (b.onclick = () => { tu = b.dataset.stu; $$("[data-stu]", sh).forEach((x) => x.classList.toggle("on", x === b)); horaSel = ""; pintaRueda(); }));
     const waCliente = (txt) => { const n = (r.tel || "").replace(/\D/g, ""); if (n.length >= 9) window.open(`https://wa.me/${n.length === 9 ? "34" + n : n}?text=${encodeURIComponent(txt)}`, "_blank"); };
     const conf = $("#s-conf", sh); if (conf) conf.onclick = () => { r.estado = "confirmada"; r.confirmadaPor = me().nombre; save(); closeSheet(); toast("Reserva confirmada"); waCliente(`Hola ${r.nombre}, te confirmamos tu reserva en ${R.nombre} para el ${fechaLarga(r.fecha)} a las ${r.hora}, ${r.pax} ${r.pax === 1 ? "persona" : "personas"} (${r.zona === "terraza" ? "terraza" : "salón"}). ¡Te esperamos! Si no puedes venir, avísanos por aquí.`); render(); };
-    const rech = $("#s-rech", sh); if (rech) rech.onclick = () => { r.estado = "rechazada"; save(); closeSheet(); toast("Reserva marcada como no disponible"); waCliente(`Hola ${r.nombre}, lo sentimos: el ${fechaLarga(r.fecha)} a las ${r.hora} no tenemos mesa disponible. Si quieres, dinos otra hora u otro día y te buscamos sitio.`); render(); };
+    const rech = $("#s-rech", sh); if (rech) rech.onclick = () => { r.estado = "rechazada"; const o = restaurarCambio(r); save(); closeSheet(); toast(o ? "Cambio rechazado · sigue valiendo la reserva de antes" : "Reserva marcada como no disponible"); waCliente(textoRechazo(r, o)); render(); };
     const del = $("#s-del", sh); if (del) del.onclick = () => { if (del.dataset.sure) { S.reservas = S.reservas.filter((x) => x.id !== r.id); save(); closeSheet(); toast("Reserva anulada"); render(); } else { del.dataset.sure = 1; del.innerHTML = "Pulsa otra vez para anular"; } };
     const mic = $("#mic", sh); if (mic) mic.onclick = () => {
       const rec = new SR(); rec.lang = "es-ES"; rec.interimResults = false; mic.style.background = "var(--red-soft)";

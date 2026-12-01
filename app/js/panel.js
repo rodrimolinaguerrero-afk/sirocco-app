@@ -365,10 +365,16 @@ function waClientesHTML() {
 </div></div>`;
 }
 function waCliente(r, txt) { const n = (r.tel || "").replace(/\D/g, ""); if (n.length >= 9) window.open(`https://wa.me/${n.length === 9 ? "34" + n : n}?text=${encodeURIComponent(txt)}`, "_blank"); }
+// Si se rechaza un cambio pedido por el cliente, vuelve a valer su reserva de antes
+function restaurarCambio(r) {
+  const o = r.cambioDe && S.reservas.find((x) => x.id === r.cambioDe && x.estado === "anulada" && x.cambiadaPor === r.id);
+  if (!o) return null; o.estado = o.estadoAntes || "confirmada"; delete o.anuladaEn; delete o.cambiadaPor; return o;
+}
+const textoRechazo = (r, o) => o ? `Hola ${r.nombre}, lo sentimos: no podemos hacer el cambio a ${r.pax} ${r.pax === 1 ? "persona" : "personas"} en ${r.zona === "terraza" ? "terraza" : "salón"}. Mantienes tu reserva del ${fechaLarga(o.fecha)} a las ${o.hora}, ${o.pax} ${o.pax === 1 ? "persona" : "personas"} (${o.zona === "terraza" ? "terraza" : "salón"}). Si quieres, llámanos y lo intentamos.` : `Hola ${r.nombre}, lo sentimos: el ${fechaLarga(r.fecha)} a las ${r.hora} no tenemos mesa disponible. Si quieres, dinos otra hora u otro día y te buscamos sitio.`;
 function confirmar(r, si) {
-  r.estado = si ? "confirmada" : "rechazada"; r.confirmadaPor = "Dueño"; save();
-  waCliente(r, si ? `Hola ${r.nombre}, te confirmamos tu reserva en ${R.nombre} para el ${fechaLarga(r.fecha)} a las ${r.hora}, ${r.pax} ${r.pax === 1 ? "persona" : "personas"} (${r.zona === "terraza" ? "terraza" : "salón"}). ¡Te esperamos! Si no puedes venir, avísanos por aquí.` : `Hola ${r.nombre}, lo sentimos: el ${fechaLarga(r.fecha)} a las ${r.hora} no tenemos mesa disponible. Si quieres, dinos otra hora u otro día y te buscamos sitio.`);
-  toast(si ? "Reserva confirmada" : "Reserva marcada como no disponible"); closeModal(); render();
+  r.estado = si ? "confirmada" : "rechazada"; r.confirmadaPor = "Dueño"; const o = si ? null : restaurarCambio(r); save();
+  waCliente(r, si ? `Hola ${r.nombre}, te confirmamos tu reserva en ${R.nombre} para el ${fechaLarga(r.fecha)} a las ${r.hora}, ${r.pax} ${r.pax === 1 ? "persona" : "personas"} (${r.zona === "terraza" ? "terraza" : "salón"}). ¡Te esperamos! Si no puedes venir, avísanos por aquí.` : textoRechazo(r, o));
+  toast(si ? "Reserva confirmada" : o ? "Cambio rechazado · sigue valiendo la reserva de antes" : "Reserva marcada como no disponible"); closeModal(); render();
 }
 function resModal(r, fecha, horaIni) {
   const nueva = !r; r = r || { fecha: fecha && fecha >= today() ? fecha : today(), hora: horaIni || "", pax: 2, nombre: "", tel: "", zona: "salon", nota: "" };
