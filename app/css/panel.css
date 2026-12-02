@@ -293,3 +293,14 @@ textarea.cell-in{resize:none;min-height:0;line-height:1.35;font-family:var(--san
 .anu-prev img{width:100%;height:170px;object-fit:cover;display:block}
 .chk{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
 .chk input{width:20px;height:20px;accent-color:var(--teal)}
+
+/* Escandallos: progreso de la carta */
+.esc-prog{font-size:14px;margin-top:4px}
+.esc-prog .bar{height:8px;border-radius:9px;background:#EFE8DA;margin-top:8px;overflow:hidden}
+.esc-prog .bar i{display:block;height:100%;background:var(--olive,#4F7A3A);border-radius:9px}
+.esc-list{display:flex;flex-direction:column}
+.esc-it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 20px;border:0;border-top:1px solid #F0EADD;background:none;font:inherit;color:inherit;cursor:pointer;min-height:56px}
+.esc-it.falta{cursor:default}
+.esc-it:not(.falta):hover,.esc-it.on{background:var(--teal-soft,#E3EEEE)}
+.esc-it .grow{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.esc-it b{font-size:14.5px}

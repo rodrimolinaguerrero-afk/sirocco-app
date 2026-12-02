@@ -752,8 +752,17 @@ function gastos() {
 }
 
 /* ---------- Costes ---------- */
+let CFIL = "todos"; // filtro de la carta en escandallos
+const normPl = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 function vCostes(q) {
   const sel = S.recetas.find((r) => r.id === q.get("r")) || S.recetas[0];
+  // La carta entera, con su escandallo si lo tiene (se une por el nombre del plato)
+  const usadas = new Set();
+  const cats = (window.CARTA || []).map((c) => ({ nombre: c.nombre, platos: c.platos.map((pl) => { const r = S.recetas.find((x) => normPl(x.plato) === normPl(pl[0])); if (r) usadas.add(r.id); return { n: pl[0], p: pl[2], r, c: r ? costeReceta(r) : null }; }) }));
+  const otras = S.recetas.filter((r) => !usadas.has(r.id));
+  if (otras.length) cats.push({ nombre: "Fuera de carta", platos: otras.map((r) => ({ n: r.plato, p: r.precio, r, c: costeReceta(r) })) });
+  const enCarta = cats.filter((c) => c.nombre !== "Fuera de carta").flatMap((c) => c.platos);
+  const total = enCarta.length, hechos = enCarta.filter((x) => x.r && x.r.ingredientes.length).length, faltan = total - hechos;
   const rows = S.recetas.map((r) => ({ r, c: costeReceta(r) })).sort((a, b) => b.c.fc - a.c.fc);
   const ps = productos();
   let det = "";
@@ -762,23 +771,28 @@ function vCostes(q) {
     const udQ = (ud) => (ud === "kg" ? "g" : ud === "l" ? "ml" : "ud");
     det = `<div class="card"><div class="card-h"><div><div class="eyebrow">Escandallo${c.rac > 1 ? ` · receta para ${c.rac} raciones` : ""}</div><h2 style="font-size:30px">${esc(sel.plato)}</h2></div><div class="row">${fcBadge(c.fc)}<button class="btn sm outline" id="redit">Editar</button></div></div>
       <div class="g g3" style="margin-bottom:16px"><div><div class="tiny muted">Coste por ración</div><b class="num" style="font-size:22px">${eur(c.coste)}</b></div><div><div class="tiny muted">Precio en carta (con IVA)</div><b class="num" style="font-size:22px">${eur(sel.precio)}</b></div><div><div class="tiny muted">Te deja por ración (sin IVA)</div><b class="num" style="font-size:22px;color:var(--olive)">${eur(sinIva - c.coste)}</b></div></div>
-      <table class="tbl"><thead><tr><th>Ingrediente</th><th class="r">Precio</th><th class="r">Cantidad${c.rac > 1 ? " (receta)" : ""}</th><th class="r">Merma %</th><th class="r">Coste ración</th><th style="width:80px"></th></tr></thead><tbody>
+      <div style="overflow-x:auto;margin:0 -4px"><table class="tbl"><thead><tr><th>Ingrediente</th><th class="r">Precio</th><th class="r">Cantidad${c.rac > 1 ? " (receta)" : ""}</th><th class="r">Merma %</th><th class="r">Coste ración</th><th style="width:80px"></th></tr></thead><tbody>
       ${c.filas.map((f, i) => `<tr><td><b>${esc(f.n)}</b>${!f.p ? `<div class="tiny" style="color:var(--red)">Sin precio${window.IA ? ` · <button class="link tiny" data-est="${i}">Estimar con IA</button>` : ": ponlo a mano →"}</div>` : f.p.manual ? `<div class="tiny muted">${f.p.est ? `Precio estimado por IA${sel.ingredientes[i][6] ? " · " + esc(sel.ingredientes[i][6]) : ""}` : "Precio puesto a mano"}${window.IA ? ` · <button class="link tiny" data-est="${i}">${f.p.est ? "Volver a estimar" : "Estimar con IA"}</button>` : ""}</div>` : `<div class="tiny muted">${esc(f.p.prov)} · ${fechaCorta(f.p.fecha)}</div>`}</td>
         <td class="r num">${!f.p || f.p.manual ? `<input class="cell-in num" style="width:70px;text-align:right" data-pm="${i}" value="${f.p ? String(f.p.precio).replace(".", ",") : ""}" placeholder="€"> <select class="cell-in" data-um="${i}" style="width:62px">${["kg", "l", "ud"].map((u) => `<option ${(f.p ? f.p.ud : sel.ingredientes[i][4] || "kg") === u ? "selected" : ""}>${u}</option>`).join("")}</select>` : `${eur(f.p.precio)}/${f.p.ud}${f.p.antes && f.p.precio > f.p.antes * 1.005 ? ` <span style="color:var(--red);font-weight:700" title="Antes ${eur(f.p.antes)}">▲</span>` : ""}`}</td>
         <td class="r"><input class="cell-in num" style="width:80px;text-align:right" data-q="${i}" value="${String(f.q).replace(".", ",")}"> <span class="tiny muted">${udQ(f.p ? f.p.ud : sel.ingredientes[i][4] || "kg")}</span></td>
         <td class="r"><input class="cell-in num" style="width:56px;text-align:right" data-m="${i}" value="${f.merma || 0}"></td><td class="r num"><b>${eur(f.c)}</b></td><td class="r"><button class="btn sm outline" data-del="${i}" aria-label="Quitar ${esc(f.n)}" title="Quitar ingrediente" style="color:var(--red);padding:0 10px">Quitar</button></td></tr>`).join("") || '<tr><td colspan="6" class="muted">Añade los ingredientes del plato abajo.</td></tr>'}
-      </tbody><tfoot><tr><td colspan="4">Total por ración</td><td class="r num">${eur(c.coste)}</td><td></td></tr></tfoot></table>
+      </tbody><tfoot><tr><td colspan="4">Total por ración</td><td class="r num">${eur(c.coste)}</td><td></td></tr></tfoot></table></div>
       <div class="row mt" style="flex-wrap:wrap"><input class="input" id="np" list="prods" placeholder="Ingrediente (de los albaranes o nuevo)" style="flex:1;min-width:220px"><input class="input" id="nq" inputmode="decimal" placeholder="Cantidad" style="max-width:110px"><select class="input" id="nu" style="max-width:84px"><option value="kg">g</option><option value="l">ml</option><option value="ud">ud</option></select><button class="btn outline" id="nadd">${I("plus")} Añadir</button></div>
       <datalist id="prods">${ps.map((p) => `<option value="${esc(p.nombre)}">${eur(p.precio)}/${p.ud}</option>`).join("")}</datalist>
       <p class="tiny muted" style="margin:8px 0 0">Cantidad en gramos, mililitros o unidades (1 diente de ajo = 1 ud). Si el ingrediente no está en los albaranes, la IA estima su precio y luego puedes cambiarlo. La merma es lo que se pierde al limpiar (espinas, piel…). Los precios se actualizan solos con cada albarán nuevo; ▲ = ha subido.</p>
       <div class="note ${c.fc > 35 ? "warn" : ""} mt">${I("info")}<div>Se suele buscar que los ingredientes no pasen del 30–35 % del precio sin IVA. ${c.fc > 35 ? "<b>Este plato está por encima:</b> revisa el precio o la ración." : c.coste ? "Este plato está dentro." : ""}</div></div></div>`;
   }
   shell("costes", "Costes de platos", `<div class="g g12">
-    <div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>Platos</h2><button class="btn sm" data-act="nueva-rec">${I("plus")} Nuevo plato</button></div>
-      ${rows.length ? `<table class="tbl"><thead><tr><th>Plato</th><th class="r">Coste</th><th class="r">Carta</th><th class="r">% coste</th></tr></thead><tbody>${rows.map(({ r, c }) => `<tr class="click" data-r="${r.id}" style="${sel && r.id === sel.id ? "background:var(--teal-soft)" : ""}"><td><b>${esc(r.plato)}</b></td><td class="r num">${eur(c.coste)}</td><td class="r num">${eur(r.precio)}</td><td class="r">${fcBadge(c.fc)}</td></tr>`).join("")}</tbody></table>` : ""}
-      <p class="tiny muted" style="padding:${rows.length ? "0" : "4px"} 20px 16px">${rows.length ? `${rows.length} ${rows.length === 1 ? "plato" : "platos"} con escandallo. Ordenados de más caro a más barato en proporción.` : "Crea el primer plato con «Nuevo plato»: pones su precio de carta y sus ingredientes, y la app calcula lo que te cuesta cada ración con los precios de los albaranes."}</p></div>
+    <div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>La carta</h2><button class="btn sm outline" data-act="nueva-rec">${I("plus")} Otro plato</button></div>
+      <div style="padding:0 20px"><div class="esc-prog"><div><b class="num">${hechos}</b> de ${total} platos de la carta con escandallo${faltan ? ` · <b style="color:var(--red)">faltan ${faltan}</b>` : " · <b style=\"color:var(--olive)\">¡todos hechos!</b>"}</div><div class="bar"><i style="width:${total ? Math.round(hechos / total * 100) : 0}%"></i></div></div>
+      <div class="seg" style="margin:12px 0 4px">${[["todos", "Todos"], ["faltan", `Faltan (${faltan})`], ["hechos", `Hechos (${hechos})`]].map(([k, n]) => `<button class="${CFIL === k ? "on" : ""}" data-cf="${k}">${n}</button>`).join("")}</div></div>
+      ${cats.map((c) => { const ps2 = c.platos.filter((x) => CFIL === "todos" || (CFIL === "faltan" ? !x.r : x.r)); return ps2.length ? `<div class="eyebrow" style="padding:14px 20px 6px">${esc(c.nombre)}</div><div class="esc-list">${ps2.map((x) => x.r ? `<button class="esc-it ${sel && x.r.id === sel.id ? "on" : ""}" data-r="${x.r.id}"><span class="grow"><b>${esc(x.n)}</b><span class="tiny ${x.r.ingredientes.length ? "muted" : ""}" style="${x.r.ingredientes.length ? "" : "color:var(--red)"}">${x.r.ingredientes.length ? `Coste ${eur(x.c.coste)} · carta ${eur(x.r.precio)}` : "Sin ingredientes todavía"}</span></span>${x.r.ingredientes.length ? fcBadge(x.c.fc) : ""}</button>` : `<div class="esc-it falta"><span class="grow"><b>${esc(x.n)}</b><span class="tiny muted">Sin escandallo · carta ${eur(x.p)}</span></span><button class="btn sm" data-hacer="${esc(x.n)}" data-pr="${x.p}">Hacer</button></div>`).join("")}</div>` : ""; }).join("")}
+      ${CFIL === "faltan" && !faltan ? `<div class="empty" style="margin:12px 20px">Todos los platos de la carta tienen su escandallo.</div>` : ""}
+      <p class="tiny muted" style="padding:10px 20px 16px">Pulsa un plato para ver su escandallo. «Otro plato» sirve para lo que no está en la carta (sugerencias, menús, salsas…).</p></div>
     ${det || `<div class="card"><div class="empty">Aquí verás el escandallo del plato que elijas.</div></div>`}</div>`);
   $$("[data-r]").forEach((tr) => (tr.onclick = () => (location.hash = "#costes?r=" + tr.dataset.r)));
+  $$("[data-cf]").forEach((b) => (b.onclick = () => { CFIL = b.dataset.cf; render(); }));
+  $$("[data-hacer]").forEach((b) => (b.onclick = () => { const x = { id: uid(), plato: b.dataset.hacer, precio: +b.dataset.pr || 0, raciones: 1, ingredientes: [] }; S.recetas.push(x); save(); location.hash = "#costes?r=" + x.id; toast("Añade los ingredientes de una ración"); setTimeout(() => { const np = $("#np"); if (np) { np.scrollIntoView({ block: "center", behavior: "smooth" }); np.focus(); } }, 300); }));
   if (!sel) return;
   $("#redit").onclick = () => recetaModal(sel);
   $$("[data-q]").forEach((i) => (i.onchange = () => { sel.ingredientes[i.dataset.q][1] = num(i.value); save(); render(); }));
