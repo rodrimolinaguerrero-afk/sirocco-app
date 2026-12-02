@@ -137,7 +137,7 @@ const demoBar = () => `<div class="demo-bar"><span>${I("info", "").replace("<svg
 function top(title, sub = "", { back = "", right = "" } = {}) {
   return `<header class="top">${back ? `<a class="icon-btn ghost" href="${back}" aria-label="Volver">${I("back")}</a>` : ""}<div style="flex:1;min-width:0">${sub ? `<div class="sub">${esc(sub)}</div>` : ""}<h1>${title}</h1></div>${right}</header>`;
 }
-if (window.I18N) I18N.extra = () => { const o = Object.assign({}, (S && S.menuDia && S.menuDia.tr) || {}); ((S && Array.isArray(S.sugerencias) && S.sugerencias) || []).forEach((x) => x.tr && Object.assign(o, x.tr)); return o; }; // traducción del menú del día y sugerencias
+if (window.I18N) I18N.extra = () => { const o = Object.assign({}, (S && S.menuDia && S.menuDia.tr) || {}); ((S && Array.isArray(S.sugerencias) && S.sugerencias) || []).concat((S && Array.isArray(S.anuncios) && S.anuncios) || []).forEach((x) => x.tr && Object.assign(o, x.tr)); return o; }; // traducción del menú del día y sugerencias
 function page(html, kind, active) {
   app.innerHTML = `<div class="view">${html}</div>${kind ? tabbar(kind, active) : ""}`; window.scrollTo(0, 0);
   // Idioma (solo en la parte del cliente): botón ES/EN arriba y traducción de la pantalla
@@ -229,6 +229,7 @@ function vInicio2() {
     ${misReservas().map((r) => `<a href="#/reservar" class="card mt" style="display:block;text-decoration:none;color:inherit"><div class="between"><div class="eyebrow">Tu reserva</div>${estadoReserva(r)}</div><h3 style="margin-top:6px">${esc(fechaLarga(r.fecha))} · ${r.hora}</h3><div class="small muted">${r.pax} ${r.pax === 1 ? "persona" : "personas"} · ${r.zona === "terraza" ? "Terraza" : "Salón"}${r.estado === "pendiente" ? " · Te avisaremos por WhatsApp" : ""}</div></a>`).join("")}
     <div class="p2-acc mt">${acc.map(([h, ic, t, x]) => h ? `<a href="${h}"${x}><span class="ic">${I(ic)}</span><span>${t}</span></a>` : `<button${x}><span class="ic">${I(ic)}</span><span>${t}</span></button>`).join("")}</div>
 
+    ${anuncioActivo() ? (() => { const x = anuncioActivo(); return `<button class="p2-anu mt" id="anu-ver">${x.img ? `<img src="${x.img}" alt="">` : ""}<span class="grow"><span class="p2-anu-e">${TIPO_ANU[x.tipo] || "Aviso"}</span><b>${esc(x.titulo)}</b></span>${I("chev")}</button>`; })() : ""}
     ${m.primeros.length || m.segundos.length ? `<a href="#/menu" class="p2-menu mt">
       <div class="between" style="align-items:flex-start"><div><div class="eyebrow" style="color:#E3C48E">Menú del día</div><div class="small" style="opacity:.8;margin-top:2px">${m.fecha === today() ? "Hoy" : "Último publicado: " + esc(fechaLarga(m.fecha))}</div></div><b class="p2-precio">${eur(m.precio)}</b></div>
       <div class="p2-cols">${lista("Primeros", m.primeros)}${lista("Segundos", m.segundos)}</div>
@@ -256,7 +257,33 @@ function vInicio2() {
     <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a></div>
   </div>`, "cliente", "#/");
   $$("[data-sug]").forEach((b) => (b.onclick = () => fotoSug(+b.dataset.sug)));
+  const av = $("#anu-ver"); if (av) av.onclick = () => verAnuncio(anuncioActivo());
   installCard();
+  // Aviso nuevo del restaurante: sale una sola vez al abrir la app
+  const x = anuncioActivo(); if (x && !anuncioVisto(x.id)) setTimeout(() => { if (location.hash.replace("#", "") in { "": 1, "/": 1 } && !$(".p2-fv,.anu-pop")) verAnuncio(x); }, 600);
+}
+
+/* ----- Avisos del restaurante a los clientes ----- */
+const TIPO_ANU = { plato: "Nuevo en carta", oferta: "Oferta", evento: "Evento", aviso: "Aviso" };
+const anuncioActivo = () => { const t = Date.now(); return (Array.isArray(S.anuncios) ? S.anuncios : []).filter((x) => x.desde <= t && x.hasta > t).sort((a, b) => b.desde - a.desde)[0] || null; };
+const VISTOS = "anuncios-vistos";
+const anuncioVisto = (id) => { try { return (JSON.parse(localStorage.getItem(VISTOS)) || []).includes(id); } catch (e) { return false; } };
+function verAnuncio(x) {
+  if (!x) return;
+  try { const l = (JSON.parse(localStorage.getItem(VISTOS)) || []).filter((y) => y !== x.id); l.push(x.id); localStorage.setItem(VISTOS, JSON.stringify(l.slice(-30))); } catch (e) {}
+  const v = document.createElement("div"); v.className = "anu-pop"; v.setAttribute("role", "dialog"); v.setAttribute("aria-modal", "true"); v.setAttribute("aria-label", x.titulo);
+  v.innerHTML = `<div class="anu-card">${x.img ? `<div class="anu-img"><img src="${x.img}" alt=""><button class="anu-x" aria-label="Cerrar">${I("x")}</button></div>` : `<div style="display:flex;justify-content:flex-end;padding:10px 10px 0"><button class="anu-x dark" aria-label="Cerrar">${I("x")}</button></div>`}
+    <div class="anu-bd"><div class="anu-e">${TIPO_ANU[x.tipo] || "Aviso"}</div><h2>${esc(x.titulo)}</h2>${x.texto ? `<p>${esc(x.texto)}</p>` : ""}
+    ${x.res || x.llevar ? `<div class="${x.res && x.llevar ? "grid2" : ""}" style="margin-top:16px">${x.res ? `<a class="btn block" href="#/reservar" data-anu="res">${I("cal")} Reservar</a>` : ""}${x.llevar ? `<a class="btn block outline" href="#/llevar" data-anu="llevar">${I("bag")} Para llevar</a>` : ""}</div>` : ""}
+    <button class="anu-no">Ahora no</button></div></div>`;
+  document.body.append(v); document.body.style.overflow = "hidden";
+  history.pushState({ anuncio: 1 }, "");
+  const quitar = () => { v.remove(); document.body.style.overflow = ""; removeEventListener("popstate", quitar); };
+  addEventListener("popstate", quitar);
+  const cerrar = () => history.back();
+  $$(".anu-x,.anu-no", v).forEach((b) => (b.onclick = cerrar));
+  v.onclick = (e) => { if (e.target === v) cerrar(); };
+  $$("[data-anu]", v).forEach((a) => (a.onclick = (e) => { e.preventDefault(); if (a.dataset.anu === "res") AVISO_ORIGEN = x.id; quitar(); history.replaceState(null, "", a.getAttribute("href")); render(); window.scrollTo(0, 0); }));
 }
 function fotoSug(i) {
   const L = sugVisibles(); if (!L.length) return;
@@ -311,6 +338,7 @@ function vMenu() {
 }
 
 let RS = null; // estado del formulario de reserva
+let AVISO_ORIGEN = null; // si el cliente llega a reservar desde un aviso del restaurante
 const turnoDe = (h) => (h < "17:00" ? "comida" : "cena");
 function lleno(f, z, t) { const c = S.completo[f] || {}; return !!(c[z] || c[z + "-" + t]); }
 function zonaCompleta(f, z, t) { return z === "cualquiera" ? lleno(f, "salon", t) && lleno(f, "terraza", t) : lleno(f, z, t); }
@@ -461,6 +489,7 @@ function vReservar() {
     if (RS.tel.replace(/\D/g, "").length < 9) return toast("Pon un teléfono para confirmarte");
     if (!RS.leido) { const l = $(".leido"); l.classList.add("falta"); l.scrollIntoView({ block: "center", behavior: "smooth" }); return toast("Marca que lo has leído para enviar la reserva"); }
     const r = { id: uid(), fecha: RS.fecha, hora: RS.hora, pax: RS.pax, nombre: RS.nombre.trim(), tel: RS.tel.trim(), zona: RS.zona === "cualquiera" ? (lleno(RS.fecha, "salon", turnoDe(RS.hora)) ? "terraza" : "salon") : RS.zona, nota: RS.nota.trim() + (RS.zona === "cualquiera" ? (RS.nota.trim() ? " · " : "") + "Le da igual la zona" : ""), por: "App de clientes", creado: Date.now(), origen: "app", estado: "pendiente" };
+    if (AVISO_ORIGEN) r.desdeAviso = AVISO_ORIGEN;
     S.reservas.push(r); aviso(`Reserva por confirmar: ${r.nombre}, ${r.pax}p, ${fechaCorta(r.fecha)} ${r.hora}`, "todos", "#/e/reservas"); save();
     try { const ids = JSON.parse(localStorage.getItem(MIS) || "[]"); ids.push(r.id); localStorage.setItem(MIS, JSON.stringify(ids)); } catch (e) {}
     RS = null;

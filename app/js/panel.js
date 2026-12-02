@@ -189,7 +189,7 @@ function vLogin() {
 }
 
 /* ---------- Estructura ---------- */
-const NAV = [["resumen", "home", "Mi negocio"], ["reservas", "cal", "Reservas"], ["personal", "users", "Personal"], ["compras", "receipt", "Gastos y facturas"], ["caja", "cash", "Caja"], ["costes", "chart", "Costes de platos"], ["menu", "coffee", "Menú del día"]];
+const NAV = [["resumen", "home", "Mi negocio"], ["reservas", "cal", "Reservas"], ["personal", "users", "Personal"], ["compras", "receipt", "Gastos y facturas"], ["caja", "cash", "Caja"], ["costes", "chart", "Costes de platos"], ["menu", "coffee", "Menú del día"], ["clientes", "bell", "Avisos a clientes"]];
 function shell(sec, title, body, actions = "") {
   const cnt = { reservas: pendientes().length, personal: solicitudes().length, compras: cuadre(mesActivo()).filter((c) => c.estado === "mal").length };
   root.innerHTML = `<div class="shell"><aside class="side">
@@ -909,6 +909,61 @@ function vCaja(q) {
 }
 
 /* ---------- Menú del día ---------- */
+/* ---------- Avisos a clientes ---------- */
+const TIPO_ANU = { plato: "Nuevo en carta", oferta: "Oferta", evento: "Evento", aviso: "Aviso" };
+const traducirAnu = (x) => { if (!window.IA || !window.IA.traducir || !(window.SIROCCO.en)) return; const l = [x.titulo, x.texto].filter(Boolean); window.IA.traducir(l).then((en) => { if (!en) return; const o = (S.anuncios || []).find((y) => y.id === x.id); if (!o) return; o.tr = {}; l.forEach((t, i) => (o.tr[t] = en[i])); save(); }).catch((e) => console.warn("[IA] traducción aviso", e)); };
+let ANU = null; // borrador del aviso
+function vAnuncios() {
+  if (!Array.isArray(S.anuncios)) S.anuncios = [];
+  const fotosCarta = [...(Array.isArray(S.sugerencias) ? S.sugerencias : []).map((x) => [x.n, x.img, x.d || "", x.p]), ...(R.destacados || []).map(([n, img, p, d]) => [n, img, d, p])].filter((x, i, l) => x[1] && l.findIndex((y) => y[1] === x[1]) === i);
+  if (!ANU) ANU = { tipo: "plato", img: "", titulo: "", texto: "", res: true, llevar: true, cuando: "ahora", fecha: "", dias: 7 };
+  const t = Date.now();
+  const estado = (x) => x.desde > t ? ["Programado", "warn"] : x.hasta > t ? ["Activo", "ok"] : ["Terminado", ""];
+  const lista = S.anuncios.slice().sort((a, b) => b.desde - a.desde);
+  shell("clientes", "Avisos a clientes", `<p class="muted" style="margin:-6px 0 18px;max-width:760px">Un plato nuevo, una oferta o un evento. Al abrir la app, el cliente lo ve una vez en grande y después se queda en la portada mientras dure. Cuando activemos el plan Blaze, además les sonará en el móvil.</p>
+    <div class="g g2"><div class="card">
+      <div class="card-h"><h2>Nuevo aviso</h2></div>
+      <div class="seg" style="margin-bottom:14px">${Object.entries(TIPO_ANU).map(([k, n]) => `<button class="${ANU.tipo === k ? "on" : ""}" data-at="${k}">${n === "Aviso" ? "Otro aviso" : n}</button>`).join("")}</div>
+      <div class="field"><span>Foto</span><div class="anu-fotos">${fotosCarta.map(([n, img, d, p], i) => `<button class="anu-f ${ANU.img === img ? "on" : ""}" data-af="${i}" title="${esc(n)}"><img src="${img}" alt="${esc(n)}"></button>`).join("")}<label class="anu-f up" title="Subir otra foto">${I("camera")}<input type="file" id="anf" accept="image/*" hidden></label>${ANU.img && !fotosCarta.some((x) => x[1] === ANU.img) ? `<span class="anu-f on"><img src="${ANU.img}" alt="Foto subida"></span>` : ""}<button class="anu-f none ${!ANU.img ? "on" : ""}" data-af="-1">Sin foto</button></div><span class="tiny muted">Toca una sugerencia o un plato y se rellena solo el título y el texto.</span></div>
+      <label class="field mt"><span>Título</span><input class="input" id="ant" value="${esc(ANU.titulo)}" placeholder="Lubina salvaje a la sal" maxlength="70"></label>
+      <label class="field mt"><span>Texto</span><textarea class="input" id="anx" rows="3" maxlength="220" placeholder="Del mercado de Torrevieja, al horno en costra de sal. Para 2 personas, 21 €.">${esc(ANU.texto)}</textarea></label>
+      <div class="field mt"><span>Botones que verá el cliente</span><div class="row" style="gap:18px"><label class="chk"><input type="checkbox" id="anr" ${ANU.res ? "checked" : ""}> Reservar mesa</label><label class="chk"><input type="checkbox" id="anl" ${ANU.llevar ? "checked" : ""}> Pedir para llevar</label></div></div>
+      <div class="g g2 mt"><label class="field"><span>Cuándo</span><select class="input" id="anc"><option value="ahora" ${ANU.cuando === "ahora" ? "selected" : ""}>Ahora</option><option value="prog" ${ANU.cuando === "prog" ? "selected" : ""}>Programar día y hora</option></select></label>
+      <label class="field"><span>Se ve durante</span><select class="input" id="and">${[[1, "Hoy y mañana"], [3, "3 días"], [7, "7 días"], [14, "2 semanas"], [30, "1 mes"]].map(([d, n]) => `<option value="${d}" ${+ANU.dias === d ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>
+      ${ANU.cuando === "prog" ? `<label class="field mt"><span>Día y hora</span><input class="input" type="datetime-local" id="anfe" value="${ANU.fecha}" min="${new Date(t - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)}"></label>` : ""}
+      <button class="btn olive block mt" id="anok">${I("check")} ${ANU.cuando === "prog" ? "Programar aviso" : "Publicar aviso"}</button>
+    </div>
+    <div class="card"><div class="card-h"><h2>Así lo verán</h2></div><div id="anprev"></div></div></div>
+    <div class="card pad0 mt"><div class="card-h" style="padding:18px 20px 0"><h2>Avisos enviados</h2></div>
+    ${lista.length ? `<table class="tbl"><thead><tr><th></th><th>Aviso</th><th>Desde</th><th>Hasta</th><th class="r">Reservas desde el aviso</th><th>Estado</th><th></th></tr></thead><tbody>${lista.map((x) => { const [e, c] = estado(x); const nr = S.reservas.filter((r) => r.desdeAviso === x.id && r.estado !== "anulada"); return `<tr><td style="width:56px">${x.img ? `<img src="${x.img}" alt="" style="width:44px;height:44px;border-radius:8px;object-fit:cover;display:block">` : ""}</td><td><div class="tiny muted">${TIPO_ANU[x.tipo]}</div><b>${esc(x.titulo)}</b></td><td>${fechaCorta(iso(new Date(x.desde)))} ${new Date(x.desde).toTimeString().slice(0, 5)}</td><td>${fechaCorta(iso(new Date(x.hasta)))}</td><td class="r num">${nr.length ? `<b>${nr.length}</b> · ${nr.reduce((a, r) => a + r.pax, 0)} pax` : "—"}</td><td><span class="badge ${c}">${e}</span></td><td class="r">${x.hasta > t ? `<button class="btn sm outline" data-afin="${x.id}">${x.desde > t ? "Cancelar" : "Quitar ya"}</button>` : `<button class="btn sm outline" data-adel="${x.id}" aria-label="Borrar">${I("x")}</button>`}</td></tr>`; }).join("")}</tbody></table>` : `<div class="empty" style="margin:16px 20px 20px">Aún no has enviado ningún aviso.</div>`}</div>`);
+  const prev = () => {
+    const x = ANU;
+    $("#anprev").innerHTML = `<div class="anu-prev">${x.img ? `<img src="${x.img}" alt="">` : ""}<div style="padding:16px"><div class="tiny" style="font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#8A5E17">${TIPO_ANU[x.tipo]}</div><div style="font-family:var(--serif);font-size:25px;font-weight:600;line-height:1.1;margin-top:4px">${esc(x.titulo) || '<span class="muted">Título del aviso</span>'}</div>${x.texto ? `<div class="small muted" style="margin-top:6px">${esc(x.texto)}</div>` : ""}${x.res || x.llevar ? `<div class="g ${x.res && x.llevar ? "g2" : ""}" style="gap:8px;margin-top:12px">${x.res ? `<span class="btn sm" style="pointer-events:none">Reservar mesa</span>` : ""}${x.llevar ? `<span class="btn sm outline" style="pointer-events:none">Pedir para llevar</span>` : ""}</div>` : ""}<div class="tiny muted" style="text-align:center;margin-top:10px">Ahora no</div></div></div><p class="tiny muted" style="text-align:center">Sale en grande una vez al abrir la app y luego queda en la portada.</p>`;
+  };
+  prev();
+  $$("[data-at]").forEach((b) => (b.onclick = () => { ANU.tipo = b.dataset.at; render(); }));
+  $$("[data-af]").forEach((b) => (b.onclick = () => { const i = +b.dataset.af; if (i < 0) { ANU.img = ""; return render(); } const [n, img, d, p] = fotosCarta[i]; ANU.img = img; if (ANU.tipo === "plato") { ANU.titulo = n; ANU.texto = [d, p ? eur(p).replace(",00", "") : ""].filter(Boolean).join(" · "); } render(); }));
+  $("#anf").onchange = (e) => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = async () => { ANU.img = await reducirImg(r.result, 900, 0.7); render(); }; r.readAsDataURL(f); };
+  $("#ant").oninput = (e) => { ANU.titulo = e.target.value; prev(); };
+  $("#anx").oninput = (e) => { ANU.texto = e.target.value; prev(); };
+  $("#anr").onchange = (e) => { ANU.res = e.target.checked; prev(); };
+  $("#anl").onchange = (e) => { ANU.llevar = e.target.checked; prev(); };
+  $("#anc").onchange = (e) => { ANU.cuando = e.target.value; render(); };
+  $("#and").onchange = (e) => (ANU.dias = +e.target.value);
+  const fe = $("#anfe"); if (fe) fe.onchange = () => (ANU.fecha = fe.value);
+  $("#anok").onclick = () => {
+    const x = ANU; if (!x.titulo.trim()) return toast("Pon un título al aviso");
+    let desde = Date.now();
+    if (x.cuando === "prog") { if (!x.fecha) return toast("Elige el día y la hora"); desde = new Date(x.fecha).getTime(); if (desde < Date.now() - 60000) return toast("Esa hora ya ha pasado"); }
+    const o = { id: uid(), tipo: x.tipo, titulo: x.titulo.trim(), texto: x.texto.trim(), img: x.img, res: x.res, llevar: x.llevar, desde, hasta: desde + x.dias * 864e5, creado: Date.now() };
+    // Se guardan como mucho 8 avisos (con foto ocupan sitio): fuera los terminados más antiguos
+    S.anuncios.push(o); S.anuncios = S.anuncios.sort((a, b) => b.desde - a.desde).filter((y, i) => i < 8 || y.hasta > Date.now());
+    save(); traducirAnu(o); ANU = null; toast(x.cuando === "prog" ? "Aviso programado" : "Aviso publicado. Los clientes lo verán al abrir la app"); render();
+  };
+  $$("[data-afin]").forEach((b) => (b.onclick = () => { const x = S.anuncios.find((y) => y.id === b.dataset.afin); if (x.desde > Date.now()) S.anuncios = S.anuncios.filter((y) => y !== x); else x.hasta = Date.now(); save(); render(); }));
+  $$("[data-adel]").forEach((b) => (b.onclick = () => { S.anuncios = S.anuncios.filter((y) => y.id !== b.dataset.adel); save(); render(); }));
+}
+
 function vMenu() {
   const m = S.menuDia; if (!Array.isArray(S.sugerencias)) S.sugerencias = []; const sugs = S.sugerencias;
   shell("menu", "Menú del día", `<div class="g g2"><div class="card">
@@ -964,7 +1019,7 @@ function vConexiones() {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act;
   if (a === "logout") { if (NUBE) NUBE.salir(); else localStorage.removeItem(PKEY); render(); }
-  else if (a === "cero" && NUBE) { if (b.dataset.s) { b.textContent = "Vaciando…"; const s = vacio(); s.usuarios = [{ id: "u0", nombre: "Dueño", rol: "dueno", puesto: "Dirección", pin: "0000" }]; s.horario = {}; s.completo = {}; s.sugerencias = []; NUBE.cargarEjemplo(s).then(() => { toast("App vacía. Ahora da de alta a tu equipo"); location.hash = "#personal?t=personas"; render(); }).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borran todos los datos de prueba"; } }
+  else if (a === "cero" && NUBE) { if (b.dataset.s) { b.textContent = "Vaciando…"; const s = vacio(); s.usuarios = [{ id: "u0", nombre: "Dueño", rol: "dueno", puesto: "Dirección", pin: "0000" }]; s.horario = {}; s.completo = {}; s.sugerencias = []; s.anuncios = []; NUBE.cargarEjemplo(s).then(() => { toast("App vacía. Ahora da de alta a tu equipo"); location.hash = "#personal?t=personas"; render(); }).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borran todos los datos de prueba"; } }
   else if (a === "reset" && NUBE) { if (b.dataset.s) { b.textContent = "Cargando datos de ejemplo…"; NUBE.cargarEjemplo(SEED()).then(() => toast("Datos de ejemplo cargados")).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borra todo lo que haya"; } }
   else if (a === "reset") { if (b.dataset.s) { S = SEED(); save(); toast("Datos de ejemplo restaurados"); render(); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Pulsa otra vez"; } }
   else if (a === "nueva-res") resModal(null);
@@ -978,7 +1033,7 @@ function render() {
   if (!conectado()) return vLogin();
   if (NUBE && !NUBE.listo()) { root.innerHTML = `<div class="login"><div class="ph"></div><div class="box"><div class="login-logo">${logoHTML("light")}</div><p style="color:rgba(255,255,255,.7)">Cargando los datos del restaurante…</p></div></div>`; return; }
   const [sec, qs] = (location.hash.slice(1) || "resumen").split("?"); const q = new URLSearchParams(qs || "");
-  ({ resumen: vResumen, reservas: vReservas, personal: () => vPersonal(q), compras: () => vCompras(q), costes: () => vCostes(q), menu: vMenu, caja: () => vCaja(q) }[sec] || vResumen)();
+  ({ resumen: vResumen, reservas: vReservas, personal: () => vPersonal(q), compras: () => vCompras(q), costes: () => vCostes(q), menu: vMenu, clientes: vAnuncios, caja: () => vCaja(q) }[sec] || vResumen)();
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", render);

@@ -29,7 +29,7 @@ const COLS = {
   caja: () => db.collection("caja").where("fecha", ">=", iso(haceDias(800)))
 };
 const SOLO_DUENO = ["auditoria", "caja"]; // colecciones que solo ve el dueño
-const CONFIG = ["menuDia", "completo", "horario", "proveedores", "habituales", "ajustes", "sugerencias"];
+const CONFIG = ["menuDia", "completo", "horario", "proveedores", "habituales", "ajustes", "sugerencias", "anuncios"];
 
 let S = null, aviso = () => {}, unsubs = [], last = {}, listo = false;
 function rol() {
