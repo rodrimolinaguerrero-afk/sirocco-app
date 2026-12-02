@@ -512,7 +512,8 @@ function vCompras(q) {
       </tbody></table><p class="tiny muted" style="padding:0 20px 16px">Se compara la base de la factura (sin IVA) con la suma de los albaranes de ese mes. Pulsa un proveedor para ver albarán por albarán.</p></div></div>`;
   } else if (t === "albaranes") {
     const al = S.albaranes.slice().sort((a, b) => b.fecha.localeCompare(a.fecha));
-    body = `<div class="card pad0 mt"><table class="tbl"><thead><tr><th>Fecha</th><th>Proveedor</th><th>Productos</th><th>Subido por</th><th class="r">Total</th></tr></thead><tbody>${al.map((a) => `<tr class="click" data-al="${a.id}"><td>${fechaCorta(a.fecha)}</td><td><b>${esc(a.proveedor)}</b></td><td class="small muted">${a.lineas.map((l) => esc(l[0])).join(", ") || (a.foto ? "Solo foto" : "—")}</td><td>${esc(a.por)}</td><td class="r num"><b>${eur(totAlb(a))}</b></td></tr>`).join("")}</tbody></table></div>`;
+    body = `<div class="between mt" style="flex-wrap:wrap;gap:10px"><p class="small muted" style="margin:0">Los sube el equipo desde el móvil o tú desde aquí: pásate las fotos del móvil al ordenador y súbelas, o arrástralas.</p><button class="btn" id="alnew">${I("plus")} Subir albarán</button></div>
+    <div class="card pad0 mt"><table class="tbl"><thead><tr><th>Fecha</th><th>Proveedor</th><th>Productos</th><th>Subido por</th><th class="r">Total</th></tr></thead><tbody>${al.map((a) => `<tr class="click" data-al="${a.id}"><td>${fechaCorta(a.fecha)}</td><td><b>${esc(a.proveedor)}</b></td><td class="small muted">${a.lineas.map((l) => esc(l[0])).join(", ") || (a.foto ? "Solo foto" : "—")}</td><td>${esc(a.por)}</td><td class="r num"><b>${eur(totAlb(a))}</b></td></tr>`).join("")}</tbody></table></div>`;
   } else {
     const ps = productos().filter((p) => p.nombre.toLowerCase().includes(PQ.toLowerCase()));
     body = `<div class="row mt" style="margin-bottom:12px"><input class="input" id="pq" placeholder="Buscar producto…" value="${esc(PQ)}" style="max-width:340px"></div>
@@ -528,6 +529,7 @@ function vCompras(q) {
   $$("[data-pv]").forEach((tr) => (tr.onclick = () => facturaModal(tr.dataset.pv, mes)));
   $$("[data-fm]").forEach((b) => (b.onclick = () => { FMES = b.dataset.fm; render(); }));
   $$("[data-fnew]").forEach((b) => (b.onclick = () => subirFactura(b.dataset.fnew)));
+  const aln = $("#alnew"); if (aln) aln.onclick = albaranModal;
   $$("[data-gnew]").forEach((b) => (b.onclick = () => gastoModal(null)));
   $$("[data-gma]").forEach((tr) => (tr.onclick = () => gastoModal(S.facturas.find((x) => x.id === tr.dataset.gma))));
   $$("[data-al]").forEach((tr) => (tr.onclick = () => { const a = S.albaranes.find((x) => x.id === tr.dataset.al); modal(`<div class="between"><h2>${esc(a.proveedor)}</h2><b class="num" style="font-family:var(--serif);font-size:26px">${eur(totAlb(a))}</b></div><p class="muted" style="margin-top:-6px">${fechaLarga(a.fecha)} · subido por ${esc(a.por)}</p>${(a.fotos && a.fotos.length ? a.fotos : a.foto ? [a.foto] : []).map((f, i, arr) => `<img ${fsrc(f)} alt="Foto ${i + 1} de ${arr.length}" style="width:100%;border-radius:12px;margin-bottom:12px">`).join("")}<table class="tbl"><thead><tr><th>Producto</th><th class="r">Cantidad</th><th class="r">Precio</th><th class="r">Total</th></tr></thead><tbody>${a.lineas.map((l) => `<tr><td>${esc(l[0])}</td><td class="r">${String(l[1]).replace(".", ",")} ${l[2]}</td><td class="r num">${eur(l[3])}</td><td class="r num">${eur(l[1] * l[3])}</td></tr>`).join("")}</tbody></table><div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cerrar</button></div>`); }));
@@ -549,6 +551,93 @@ function facturaModal(p, mes) {
     $$("[data-ffoto]", m).forEach((b) => (b.onclick = () => { const f = S.facturas.find((x) => x.id === b.dataset.ffoto); modal(`<h2>Factura ${esc(f.numero || "")}</h2>${String(f.foto).startsWith("data:application/pdf") ? `<a class="btn" href="${f.foto}" download="factura.pdf">Descargar PDF</a>` : `<img ${fsrc(f.foto)} alt="Factura" style="width:100%;border-radius:12px">`}<div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cerrar</button></div>`); }));
   });
 }
+// Subir albarán desde el ordenador, con la misma lectura con IA que en el móvil
+function albaranModal() {
+  const fotos = [], paraIA = [], lineas = [["", "", "kg", ""]]; let numAlb = "", dupOk = false;
+  const provs = [...new Set([...S.proveedores, ...S.albaranes.map((a) => a.proveedor)])].sort();
+  modal(`<h2>Subir albarán</h2><p class="muted" style="margin-top:-8px">Elige las fotos o el PDF del albarán (puedes elegir varias hojas a la vez) o arrástralas aquí. La IA lo lee y rellena los productos.</p>
+    <label class="al-drop" id="adrop">${I("camera")}<span><b>Elegir fotos o PDF</b><br><span class="small muted">o arrástralos aquí</span></span><input type="file" id="af" accept="image/*,application/pdf" multiple hidden></label>
+    <div class="al-thumbs" id="athumbs"></div>
+    ${window.IA || NUBE ? `<button class="btn olive block mt-s" id="aia" disabled>${I("file")} Leer el albarán con IA</button>` : `<p class="tiny muted">La lectura con IA solo está en la app conectada a la nube. Puedes apuntarlo a mano.</p>`}<div id="ares"></div>
+    <div class="g g2 mt"><label class="field"><span>Proveedor</span><select class="input" id="ap">${provs.map((x) => `<option>${esc(x)}</option>`).join("")}<option value="__otro">Otro…</option></select></label><label class="field"><span>Fecha</span><input class="input" type="date" id="afe" value="${today()}"></label></div>
+    <div class="field mt"><span>Productos (cantidad · unidad · precio por unidad sin IVA)</span><div id="alin"></div><button class="link" id="aadd" style="text-align:left">+ Añadir línea</button></div>
+    <datalist id="aprods">${productos().map((p) => `<option value="${esc(p.nombre)}">`).join("")}</datalist>
+    <div class="between mt" style="padding:12px 16px;background:var(--paper-2,#F4EFE4);border-radius:12px"><span class="muted">Total albarán</span><b class="num" style="font-size:20px" id="atot">0,00 €</b></div>
+    <div class="row mt" style="justify-content:flex-end"><button class="btn outline" data-close>Cancelar</button><button class="btn" id="aok">${I("check")} Guardar albarán</button></div>`, (m) => {
+    const tot = () => ($("#atot", m).textContent = eur(lineas.reduce((a, l) => a + num(l[1]) * num(l[3]), 0)));
+    const pintar = () => {
+      $("#alin", m).innerHTML = lineas.map((l, i) => `<div class="al-lin"><input class="input" data-i="${i}" data-k="0" list="aprods" placeholder="Producto" value="${esc(l[0])}" aria-label="Producto"><input class="input" data-i="${i}" data-k="1" inputmode="decimal" placeholder="Cant." value="${l[1]}" aria-label="Cantidad"><select class="input" data-i="${i}" data-k="2" aria-label="Unidad">${["kg", "l", "ud", "caja", "manojo"].map((u) => `<option ${u === l[2] ? "selected" : ""}>${u}</option>`).join("")}</select><input class="input" data-i="${i}" data-k="3" inputmode="decimal" placeholder="€/ud" value="${l[3]}" aria-label="Precio por unidad"><button class="btn sm outline" data-qi="${i}" aria-label="Quitar línea">${I("x")}</button></div>`).join("");
+      $$("[data-i]", m).forEach((e) => (e.oninput = e.onchange = () => { lineas[e.dataset.i][e.dataset.k] = e.value; tot(); }));
+      $$("[data-qi]", m).forEach((b) => (b.onclick = () => { lineas.splice(+b.dataset.qi, 1); if (!lineas.length) lineas.push(["", "", "kg", ""]); pintar(); tot(); }));
+    };
+    pintar();
+    const iaBtn = $("#aia", m);
+    const pintarFotos = () => {
+      $("#athumbs", m).innerHTML = paraIA.map((f, i) => `<div class="al-th">${f.startsWith("data:application/pdf") ? `<span>PDF</span>` : `<img src="${fotos[i] || f}" alt="Hoja ${i + 1}">`}<button data-qf="${i}" aria-label="Quitar hoja ${i + 1}">${I("x")}</button></div>`).join("");
+      $$("[data-qf]", m).forEach((b) => (b.onclick = () => { fotos.splice(+b.dataset.qf, 1); paraIA.splice(+b.dataset.qf, 1); pintarFotos(); }));
+      if (iaBtn) iaBtn.disabled = !paraIA.length;
+    };
+    // Como en el móvil: a la IA se le manda la foto grande (2000 px) y se guarda una más ligera (1600 px)
+    const añadir = async (lista) => {
+      const fs = [...lista].filter((f) => f.type.startsWith("image/") || f.type === "application/pdf"); if (!fs.length) return toast("Elige fotos o un PDF");
+      toast(fs.length > 1 ? `Preparando ${fs.length} archivos…` : "Preparando…");
+      for (const f of fs) {
+        if (f.size > 12e6) { toast("Ese archivo es demasiado grande"); continue; }
+        const d = await leerArchivo(f);
+        if (f.type === "application/pdf") { paraIA.push(d); fotos.push(""); continue; }
+        paraIA.push(await reducirImg(d, 2000, 0.85)); fotos.push(await reducirImg(d, 1600, 0.74));
+      }
+      pintarFotos();
+    };
+    $("#af", m).onchange = (e) => { añadir(e.target.files); e.target.value = ""; };
+    const dz = $("#adrop", m);
+    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("on"); }; dz.ondragleave = () => dz.classList.remove("on");
+    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("on"); añadir(e.dataTransfer.files); };
+    const sel = $("#ap", m); sel.onchange = () => { if (sel.value === "__otro") { const n = prompt("Nombre del proveedor"); if (n) { sel.insertAdjacentHTML("afterbegin", `<option>${esc(n)}</option>`); sel.value = n; } else sel.value = provs[0]; } };
+    if (iaBtn) iaBtn.onclick = async () => {
+      if (!window.IA) return toast("La IA aún se está cargando, prueba en unos segundos");
+      iaBtn.disabled = true; let seg = 0; const pinta = () => (iaBtn.textContent = `Leyendo el albarán… ${seg} s`); pinta(); const reloj = setInterval(() => { seg++; pinta(); }, 1000);
+      try {
+        const d = await window.IA.leerAlbaran(paraIA, productos().map((p) => p.nombre));
+        const uds = { kg: "kg", kilo: "kg", kilos: "kg", kgs: "kg", g: "kg", gr: "kg", l: "l", lt: "l", litro: "l", litros: "l", cl: "l", ml: "l", ud: "ud", u: "ud", uds: "ud", unidad: "ud", unidades: "ud", pieza: "ud", piezas: "ud", docena: "ud", bandeja: "ud", paquete: "ud", botella: "ud", lata: "ud", saco: "ud", caja: "caja", cajas: "caja", bulto: "caja", bultos: "caja", manojo: "manojo", manojos: "manojo" };
+        const r4 = (x) => String(Math.round(x * 10000) / 10000).replace(".", ",");
+        const ls = (d.lineas || []).filter((l) => (l.nombreGenerico || l.descripcion) && (l.cantidad || l.cantidadBase)).map((l) => {
+          const nombre = l.nombreGenerico || l.descripcion;
+          const importe = l.importe ?? (l.precio != null && l.cantidad ? l.precio * l.cantidad * (1 - (l.descuento || 0) / 100) : null);
+          if ((l.unidadBase === "kg" || l.unidadBase === "l") && l.cantidadBase > 0 && importe != null) return [nombre, r4(l.cantidadBase), l.unidadBase, r4(importe / l.cantidadBase)];
+          let u = String(l.unidad || "").toLowerCase().replace(/\.$/, ""), q = l.cantidad || l.cantidadBase;
+          if (u === "g" || u === "gr") q = q / 1000; if (u === "ml") q = q / 1000; if (u === "cl") q = q / 100;
+          return [nombre, r4(q), uds[u] || "ud", r4(importe != null ? importe / q : l.precio || 0)];
+        });
+        if (ls.length) { lineas.splice(0, lineas.length, ...ls); pintar(); tot(); }
+        if (d.proveedor) { const pv = d.proveedor.toLowerCase(); const hit = provs.find((x) => x.toLowerCase() === pv || pv.includes(x.toLowerCase()) || x.toLowerCase().includes(pv)); const nombre = hit || d.proveedor; if (!hit) sel.insertAdjacentHTML("afterbegin", `<option>${esc(nombre)}</option>`); sel.value = nombre; }
+        if (d.fecha && /^\d{4}-\d{2}-\d{2}$/.test(d.fecha)) $("#afe", m).value = d.fecha;
+        numAlb = d.numero || ""; dupOk = false;
+        const suma = ls.reduce((s2, l) => s2 + num(l[1]) * num(l[3]), 0), ref = d.base ?? (d.total != null && d.iva != null ? d.total - d.iva : null), cuadra = ref == null || Math.abs(ref - suma) < 0.06;
+        $("#ares", m).innerHTML = `<div class="note ${cuadra ? "" : "warn"} mt-s">${I(cuadra ? "check" : "info")}<div><b>Leído en ${seg} s${d.numero ? " · albarán nº " + esc(d.numero) : ""}.</b> ${ls.length} productos · suma ${eur(suma)}${ref != null ? ` · base del albarán ${eur(ref)}` : ""}${d.total != null ? ` · total con IVA ${eur(d.total)}` : ""}.<br>${cuadra ? "Cuadra. Revisa los productos y guarda." : "La suma no coincide con la base del albarán: revisa las cantidades y los precios antes de guardar."}</div></div>`;
+        toast("Albarán leído. Revísalo y guarda");
+      } catch (e) { console.error(e); $("#ares", m).innerHTML = `<div class="note warn mt-s">${I("info")}<div>${esc(e.message || e)}. Puedes apuntarlo a mano.</div></div>`; }
+      clearInterval(reloj); iaBtn.disabled = false; iaBtn.textContent = "Volver a leer con IA";
+    };
+    $("#aadd", m).onclick = () => { lineas.push(["", "", "kg", ""]); pintar(); };
+    $("#aok", m).onclick = () => {
+      const ls = lineas.filter((l) => String(l[0]).trim() && num(l[1]) && num(l[3])).map((l) => [String(l[0]).trim(), num(l[1]), l[2], num(l[3])]);
+      if (!ls.length && !paraIA.length) return toast("Sube la foto o apunta algún producto");
+      const prov = sel.value === "__otro" ? "" : sel.value; if (!prov) return toast("Elige el proveedor");
+      const okb = $("#aok", m);
+      if (numAlb && !dupOk && S.albaranes.some((x) => x.numero && x.proveedor === prov && x.numero.replace(/\s/g, "").toLowerCase() === numAlb.replace(/\s/g, "").toLowerCase())) { dupOk = true; okb.textContent = "Guardar igualmente"; return toast("Ya hay un albarán de este proveedor con ese número. Si no es repetido, pulsa otra vez"); }
+      const fs = fotos.filter(Boolean), a = { id: uid(), proveedor: prov, fecha: $("#afe", m).value, por: "Dueño", lineas: ls, fotos: fs, foto: fs[0] || null, numero: numAlb || "" };
+      const antes = productos();
+      const subidas = ls.map(([n, , u, pr]) => { const p0 = antes.find((x) => x.nombre.toLowerCase() === n.toLowerCase() && x.ud === u); return p0 && p0.precio > 0 && pr > p0.precio * 1.1 && a.fecha >= p0.fecha ? `${n} de ${eur(p0.precio)} a ${eur(pr)}/${u} (+${Math.round((pr / p0.precio - 1) * 100)} %)` : null; }).filter(Boolean);
+      if (!S.proveedores.includes(prov)) S.proveedores.push(prov);
+      S.albaranes.push(a);
+      subidas.forEach((t) => S.avisos.unshift({ id: uid(), texto: `Sube el precio: ${t} · ${prov}`, para: "dueno", ir: "#/d/costes", ts: Date.now(), leido: false }));
+      S.avisos = S.avisos.slice(0, 40);
+      save(); closeModal(); toast(subidas.length ? `Albarán guardado · ${subidas.length} ${subidas.length === 1 ? "producto sube" : "productos suben"} de precio` : "Albarán guardado"); render();
+    };
+  });
+}
+
 function subirFactura(prov, mes) {
   let archivos = [], foto = null, refs = [];
   const provs = [...new Set([...S.proveedores, ...S.albaranes.map((a) => a.proveedor)])].sort();
