@@ -53,6 +53,7 @@ const equipo = () => S.usuarios.filter((u) => u.rol !== "dueno");
 const num = (v) => parseFloat(String(v).replace(",", ".")) || 0;
 
 const P = {
+  wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-1.9-1-1 .8a4 4 0 0 1-2.2-2.2l.8-1-1-1.9z"/>', cart: '<path d="M3 4h2.2l2.3 11h10.8L21 7.5H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
   camera: '<path d="M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
@@ -189,9 +190,9 @@ function vLogin() {
 }
 
 /* ---------- Estructura ---------- */
-const NAV = [["resumen", "home", "Mi negocio"], ["reservas", "cal", "Reservas"], ["personal", "users", "Personal"], ["compras", "receipt", "Gastos y facturas"], ["caja", "cash", "Caja"], ["costes", "chart", "Costes de platos"], ["menu", "coffee", "Menú del día"], ["clientes", "bell", "Avisos a clientes"]];
+const NAV = [["resumen", "home", "Mi negocio"], ["reservas", "cal", "Reservas"], ["personal", "users", "Personal"], ["compras", "receipt", "Gastos y facturas"], ["caja", "cash", "Caja"], ["costes", "chart", "Costes de platos"], ["menu", "coffee", "Menú del día"], ["compra", "cart", "Lista de la compra"], ["clientes", "bell", "Avisos a clientes"]];
 function shell(sec, title, body, actions = "") {
-  const cnt = { reservas: pendientes().length, personal: solicitudes().length, compras: cuadre(mesActivo()).filter((c) => c.estado === "mal").length };
+  const cnt = { compra: S.compra.filter((c) => (c.lista || "compra") === "compra" && !c.hecho).length, reservas: pendientes().length, personal: solicitudes().length, compras: cuadre(mesActivo()).filter((c) => c.estado === "mal").length };
   root.innerHTML = `<div class="shell"><aside class="side">
     <div class="logo">${logoHTML("light")}</div>
     <nav aria-label="Secciones">${NAV.map(([k, ic, t]) => `<a href="#${k}" class="${k === sec ? "on" : ""}">${I(ic)}${t}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</a>`).join("")}
@@ -208,6 +209,7 @@ function shell(sec, title, body, actions = "") {
 /* ---------- Resumen ---------- */
 let KP = "semana";
 function vResumen() {
+  setTimeout(compraBind, 0);
   const rs = S.reservas.filter((r) => r.fecha === today() && !["rechazada", "anulada"].includes(r.estado)).sort((a, b) => a.hora.localeCompare(b.hora));
   const pax = rs.reduce((a, r) => a + r.pax, 0);
   const dentro = equipo().filter((u) => estado(u.id) !== "fuera");
@@ -230,9 +232,10 @@ function vResumen() {
     <div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>Reservas de hoy</h2><a class="link" href="#reservas">Ver la semana →</a></div>
       ${rs.length ? `<table class="tbl"><thead><tr><th>Hora</th><th>Nombre</th><th class="r">Pax</th><th>Zona</th><th>Nota</th><th>Estado</th></tr></thead><tbody>${rs.map((r) => `<tr class="click" data-res="${r.id}"><td class="num"><b>${r.hora}</b></td><td>${esc(r.nombre)}</td><td class="r num">${r.pax}</td><td>${r.zona === "terraza" ? "Terraza" : "Salón"}</td><td class="muted small">${esc(r.nota) || "—"}</td><td>${r.estado === "pendiente" ? '<span class="badge warn">Por confirmar</span>' : '<span class="badge ok">Confirmada</span>'}</td></tr>`).join("")}</tbody></table>` : `<div class="empty">No hay reservas hoy.</div>`}
     </div>
-    <div class="card"><div class="card-h"><h2>Avisos</h2>${S.avisos.some((a) => !a.leido) ? `<button class="link" data-act="leidos">Marcar leídos</button>` : ""}</div>
+<div style="display:flex;flex-direction:column;gap:20px;min-width:0">    <div class="card"><div class="card-h"><h2>Avisos</h2>${S.avisos.some((a) => !a.leido) ? `<button class="link" data-act="leidos">Marcar leídos</button>` : ""}</div>
       ${avisos.length ? `<div class="list">${avisos.map((a) => `<a class="it" href="${(a.ir || "").replace("#/e/reservas", "#reservas").replace("#/d/personal?t=ausencias", "#personal?t=ausencias").replace("#/d/costes", "#costes").replace("#/d/compras", "#compras").replace("#/d/compras", "#compras") || "#resumen"}" style="text-decoration:none;color:inherit"><span style="color:${a.leido ? "#B9B0A0" : "var(--teal)"};width:20px">${I("bell")}</span><div style="flex:1"><div style="font-weight:${a.leido ? 500 : 650}">${esc(a.texto)}</div><div class="tiny muted">${hace(a.ts)}</div></div></a>`).join("")}</div>` : `<div class="empty small">Aquí aparecen las reservas desde la app, las solicitudes de vacaciones, los justificantes y los albaranes que sube el equipo.</div>`}
     </div>
+    ${compraHTML(true)}</div>
   </div>
   <div class="g g3 mt">
     <div class="card"><div class="card-h"><h2>Comensales · 7 días</h2></div>
@@ -929,6 +932,36 @@ function vCaja(q) {
 const TIPO_ANU = { plato: "Nuevo en carta", oferta: "Oferta", evento: "Evento", aviso: "Aviso" };
 const traducirAnu = (x) => { if (!window.IA || !window.IA.traducir || !(window.SIROCCO.en)) return; const l = [x.titulo, x.texto].filter(Boolean); window.IA.traducir(l).then((en) => { if (!en) return; const o = (S.anuncios || []).find((y) => y.id === x.id); if (!o) return; o.tr = {}; l.forEach((t, i) => (o.tr[t] = en[i])); save(); }).catch((e) => console.warn("[IA] traducción aviso", e)); };
 let ANU = null; // borrador del aviso
+/* ---------- Lista de la compra (la apunta el equipo desde el móvil) ---------- */
+let CL = "compra";
+function compraHTML(compacta) {
+  const lun = lunesDe(today());
+  const deL = (c, l) => (c.lista || "compra") === l && (l === "compra" || lunesDe(c.creado ? iso(new Date(c.creado)) : today()) === lun);
+  const n = (l) => S.compra.filter((c) => deL(c, l) && !c.hecho).length;
+  const pend = S.compra.filter((c) => deL(c, CL) && !c.hecho).reverse(), hechos = S.compra.filter((c) => deL(c, CL) && c.hecho);
+  const fila = (c) => `<li><label class="cp-it ${c.hecho ? "hecho" : ""}"><input type="checkbox" data-cp="${c.id}" ${c.hecho ? "checked" : ""}><span class="grow">${esc(c.producto)}${c.cantidad && c.cantidad !== "—" ? ` <span class="muted">· ${esc(c.cantidad)}</span>` : ""}</span><span class="cp-por">${esc(c.por || "")}</span></label></li>`;
+  const max = compacta ? 8 : 999;
+  return `<div class="card cp"><div class="card-h"><h2>Lista de la compra</h2>${compacta ? `<a class="link" href="#compra">Abrir →</a>` : ""}</div>
+    <div class="seg mini" style="margin-bottom:12px">${[["compra", "Comprar"], ["pedidos", "Pedidos de la semana"]].map(([k, t]) => `<button class="${CL === k ? "on" : ""}" data-cl="${k}">${t}${n(k) ? ` · ${n(k)}` : ""}</button>`).join("")}</div>
+    <form class="cp-add" id="cpf"><input class="input" id="cpi" placeholder="${CL === "pedidos" ? "Apunta algo para pedir al proveedor…" : "Apunta algo que falte…"}" autocomplete="off" aria-label="Producto"><button class="btn sm outline" type="submit">${I("plus")} Añadir</button></form>
+    ${pend.length ? `<ul class="cp-list">${pend.slice(0, max).map(fila).join("")}</ul>${pend.length > max ? `<a class="link small" href="#compra" style="display:block;margin-top:6px">y ${pend.length - max} más →</a>` : ""}` : `<p class="small muted" style="margin:10px 0">${CL === "pedidos" ? "No hay nada pendiente de pedir esta semana." : "No falta nada."}</p>`}
+    ${!compacta && hechos.length ? `<div class="between" style="margin-top:14px"><span class="eyebrow">${CL === "pedidos" ? "Ya pedido" : "Comprado"} · ${hechos.length}</span>${CL === "compra" ? `<button class="link small" id="cpclean">Quitar lo comprado</button>` : ""}</div><ul class="cp-list">${hechos.map(fila).join("")}</ul>` : ""}
+    <button class="btn block outline cp-wa" id="cpwa" ${pend.length ? "" : "disabled"}>${I("wa")} Enviar por WhatsApp</button>
+    <p class="tiny muted" style="margin:8px 0 0">La apunta el equipo desde el móvil, en «Compra». Al enviarla, eliges a quién en WhatsApp.</p></div>`;
+}
+function compraBind() {
+  if (!$("#cpf")) return;
+  $$("[data-cl]").forEach((b) => (b.onclick = () => { CL = b.dataset.cl; render(); }));
+  $$("[data-cp]").forEach((b) => (b.onchange = () => { const c = S.compra.find((x) => x.id === b.dataset.cp); c.hecho = b.checked; save(); render(); }));
+  $("#cpf").onsubmit = (e) => { e.preventDefault(); const t = $("#cpi").value.trim(); if (!t) return; const lun = lunesDe(today()); const ya = S.compra.find((c) => (c.lista || "compra") === CL && c.producto.toLowerCase() === t.toLowerCase() && (CL === "compra" ? !c.hecho : lunesDe(c.creado ? iso(new Date(c.creado)) : today()) === lun)); if (ya) return toast(`«${ya.producto}» ya está apuntado`); S.compra.push({ id: uid(), producto: t, cantidad: "", por: "Dueño", hecho: false, lista: CL, creado: Date.now() }); save(); render(); setTimeout(() => $("#cpi") && $("#cpi").focus(), 30); };
+  const cl = $("#cpclean"); if (cl) cl.onclick = () => { S.compra = S.compra.filter((c) => !((c.lista || "compra") === "compra" && c.hecho)); save(); render(); };
+  $("#cpwa").onclick = () => {
+    const lun = lunesDe(today()); const pend = S.compra.filter((c) => (c.lista || "compra") === CL && !c.hecho && (CL === "compra" || lunesDe(c.creado ? iso(new Date(c.creado)) : today()) === lun));
+    const t = `${CL === "pedidos" ? "Pedido de la semana" : "Lista de la compra"} · ${R.nombre}\n${fechaLarga(today())}\n\n` + pend.map((c) => `• ${c.producto}${c.cantidad && c.cantidad !== "—" ? " — " + c.cantidad : ""}`).join("\n");
+    window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener");
+  };
+}
+
 function vAnuncios() {
   if (!Array.isArray(S.anuncios)) S.anuncios = [];
   const fotosCarta = [...(Array.isArray(S.sugerencias) ? S.sugerencias : []).map((x) => [x.n, x.img, x.d || "", x.p]), ...(R.destacados || []).map(([n, img, p, d]) => [n, img, d, p])].filter((x, i, l) => x[1] && l.findIndex((y) => y[1] === x[1]) === i);
@@ -1049,7 +1082,7 @@ function render() {
   if (!conectado()) return vLogin();
   if (NUBE && !NUBE.listo()) { root.innerHTML = `<div class="login"><div class="ph"></div><div class="box"><div class="login-logo">${logoHTML("light")}</div><p style="color:rgba(255,255,255,.7)">Cargando los datos del restaurante…</p></div></div>`; return; }
   const [sec, qs] = (location.hash.slice(1) || "resumen").split("?"); const q = new URLSearchParams(qs || "");
-  ({ resumen: vResumen, reservas: vReservas, personal: () => vPersonal(q), compras: () => vCompras(q), costes: () => vCostes(q), menu: vMenu, clientes: vAnuncios, caja: () => vCaja(q) }[sec] || vResumen)();
+  ({ resumen: vResumen, reservas: vReservas, personal: () => vPersonal(q), compras: () => vCompras(q), costes: () => vCostes(q), menu: vMenu, clientes: vAnuncios, compra: () => shell("compra", "Lista de la compra", `<div style="max-width:720px">${compraHTML(false)}</div>`, "") || compraBind(), caja: () => vCaja(q) }[sec] || vResumen)();
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", render);
