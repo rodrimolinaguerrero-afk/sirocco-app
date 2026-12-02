@@ -298,9 +298,26 @@ textarea.cell-in{resize:none;min-height:0;line-height:1.35;font-family:var(--san
 .esc-prog{font-size:14px;margin-top:4px}
 .esc-prog .bar{height:8px;border-radius:9px;background:#EFE8DA;margin-top:8px;overflow:hidden}
 .esc-prog .bar i{display:block;height:100%;background:var(--olive,#4F7A3A);border-radius:9px}
-.esc-list{display:flex;flex-direction:column}
-.esc-it{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 20px;border:0;border-top:1px solid #F0EADD;background:none;font:inherit;color:inherit;cursor:pointer;min-height:56px}
-.esc-it.falta{cursor:default}
-.esc-it:not(.falta):hover,.esc-it.on{background:var(--teal-soft,#E3EEEE)}
-.esc-it .grow{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.esc-it b{font-size:14.5px}
+.esc-t{font-size:14px}
+.esc-t th,.esc-t td{padding:9px 14px}
+.esc-t th:first-child,.esc-t td:first-child{padding-left:20px}
+.esc-t th:last-child,.esc-t td:last-child{padding-right:20px}
+.esc-t tr.esc-cat th{background:#F7F3EA;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--teal);padding-top:8px;padding-bottom:8px;text-align:left}
+.esc-t tr.click{cursor:pointer}
+.esc-t tr.click:hover td{background:#F7F3EA}
+.esc-t tr.on td{background:var(--teal-soft,#E3EEEE)}
+.esc-t tr.on td:first-child{box-shadow:inset 3px 0 0 var(--teal)}
+.esc-t td:first-child{font-weight:500}
+.esc-sin{display:block;font-size:12px;color:var(--red);font-weight:400}
+.esc-falta td{color:var(--muted,#6B7173)}
+.esc-falta td:first-child{color:var(--ink)}
+.esc-hacer{display:block;margin-top:2px;padding:0;border:0;background:none;font:500 12.5px inherit;color:var(--teal);text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.esc-hacer:hover{color:var(--ink)}
+.esc-pc{font-weight:600}
+.esc-pc.ok{color:#2F6B3A}.esc-pc.warn{color:#8A5E17}.esc-pc.bad{color:var(--red)}
+
+.esc-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+.esc-grid.con-sel>:last-child{order:-1}
+@media (min-width:1500px){.esc-grid{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.esc-grid.con-sel>:last-child{order:0}}
+.esc-n{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.esc-n .esc-hacer{display:inline;margin:0}
