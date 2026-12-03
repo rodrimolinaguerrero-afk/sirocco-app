@@ -867,7 +867,7 @@ function albaranSheet() {
     ${window.IA || NUBE ? `<button class="btn olive block mt-s" id="a-ia" disabled>${I("sparkle")} Leer el albarán con IA</button><div id="ia-res"></div>` : ""}</div>
     <div class="grid2"><label class="field"><span>Proveedor</span><select class="input" id="a-p">${S.proveedores.map((p) => `<option>${esc(p)}</option>`).join("")}</select></label><label class="field"><span>Fecha</span><input class="input" type="date" id="a-f" value="${today()}"></label></div>
     <div class="field"><span>Productos (cantidad · unidad · precio por unidad)</span><div id="lin"></div><button class="link" id="a-add" style="text-align:left">+ Añadir línea</button></div>
-    <datalist id="prods">${productos().map((p) => `<option value="${esc(p.nombre)}">`).join("")}</datalist>
+    <datalist id="prods">${productos().map((p) => `<option value="${esc(p.nombre)}">${sa(p.nombre) !== p.nombre.toLowerCase() ? esc(sa(p.nombre)) : ""}</option>`).join("")}</datalist>
     <div class="between card flat" style="padding:12px 16px"><span class="muted">Total albarán</span><b class="price num" id="tot">0,00 €</b></div>
     <button class="btn block" id="a-ok">${I("check")} Guardar albarán</button></div>`, (sh) => {
     pintar(sh);
@@ -919,7 +919,7 @@ function albaranSheet() {
       if (numAlb && !dupOk && S.albaranes.some((x) => x.numero && x.proveedor === prov && x.numero.replace(/\s/g, "").toLowerCase() === numAlb.replace(/\s/g, "").toLowerCase())) { dupOk = true; return toast("Ya hay un albarán de este proveedor con ese número. Si no es repetido, pulsa Guardar otra vez"); }
       const a = { id: uid(), proveedor: prov, fecha: $("#a-f", sh).value, por: me().nombre, lineas: ls, fotos: fs, foto: fs[0] || null, numero: numAlb || "" };
       // Aviso al jefe si algún producto llega más de un 10 % más caro que la última vez
-      const antes = productos(); const subidas = ls.map(([n, , u, pr]) => { const p0 = antes.find((x) => x.nombre.toLowerCase() === n.toLowerCase() && x.ud === u); return p0 && p0.precio > 0 && pr > p0.precio * 1.1 && a.fecha >= p0.fecha ? { n, u, p0: p0.precio, pr, pc: Math.round((pr / p0.precio - 1) * 100), platos: S.recetas.filter((r) => r.ingredientes.some((g) => g[0].toLowerCase() === n.toLowerCase())).map((r) => r.plato) } : null; }).filter(Boolean);
+      const antes = productos(); const subidas = ls.map(([n, , u, pr]) => { const p0 = antes.find((x) => sa(x.nombre) === sa(n) && x.ud === u); return p0 && p0.precio > 0 && pr > p0.precio * 1.1 && a.fecha >= p0.fecha ? { n, u, p0: p0.precio, pr, pc: Math.round((pr / p0.precio - 1) * 100), platos: S.recetas.filter((r) => r.ingredientes.some((g) => g[0].toLowerCase() === n.toLowerCase())).map((r) => r.plato) } : null; }).filter(Boolean);
       S.albaranes.push(a); aviso(`${me().nombre} subió un albarán de ${a.proveedor}`, "dueno", "#/d/compras");
       subidas.forEach((s) => aviso(`Sube el precio: ${s.n} de ${eur(s.p0)} a ${eur(s.pr)}/${s.u} (+${s.pc} %) · ${a.proveedor}${s.platos.length ? ` · afecta a ${s.platos.join(", ")}` : ""}`, "dueno", "#/d/costes")); save(); closeSheet(); toast("Albarán guardado"); render();
     };
@@ -1177,9 +1177,11 @@ function cuadre(mes) {
     return { p, al, sum, f, dif, estado: !f ? "falta" : Math.abs(dif) < 0.05 ? "ok" : "mal" };
   }).sort((a, b) => ({ mal: 0, falta: 1, ok: 2 }[a.estado] - { mal: 0, falta: 1, ok: 2 }[b.estado]));
 }
+// Para buscar sin importar acentos ni mayúsculas ("melon" encuentra "Melón")
+const sa = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
 function productos() {
   const m = {};
-  S.albaranes.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((a) => a.lineas.forEach(([n, q, u, p]) => { const k = n.toLowerCase(); const prev = m[k]; m[k] = { nombre: n, ud: u, precio: p, prov: a.proveedor, fecha: a.fecha, antes: prev ? prev.precio : null }; }));
+  S.albaranes.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).forEach((a) => a.lineas.forEach(([n, q, u, p]) => { const k = sa(n); const prev = m[k]; m[k] = { nombre: n, ud: u, precio: p, prov: a.proveedor, fecha: a.fecha, antes: prev ? prev.precio : null }; }));
   return Object.values(m).sort((a, b) => a.nombre.localeCompare(b.nombre));
 }
 let CQ = "";
@@ -1202,7 +1204,7 @@ function vCompras(q) {
     body = `<div class="list">${al.map((a) => `<button class="li" data-al="${a.id}">${a.foto ? `<img ${fsrc(a.foto)} alt="" style="width:44px;height:44px;border-radius:10px;object-fit:cover">` : `<span class="ava" style="font-family:var(--sans);font-size:13px">${fechaCorta(a.fecha).split(" ")[0]}</span>`}<div class="grow"><div class="t">${esc(a.proveedor)}</div><div class="s">${fechaCorta(a.fecha)} · ${a.lineas.length} productos · subió ${esc(a.por)}</div></div><b class="num">${eur(totAlb(a))}</b></button>`).join("")}</div>
     <button class="btn block mt" data-act="albaran">${I("camera")} Subir albarán</button>`;
   } else {
-    const ps = productos().filter((p) => p.nombre.toLowerCase().includes(CQ.toLowerCase()));
+    const ps = productos().filter((p) => sa(p.nombre).includes(sa(CQ)));
     body = `<label class="field"><span class="hidden">Buscar</span><div style="position:relative"><input class="input" id="pq" placeholder="Busca un producto: ¿cuánto sale el kilo?" value="${esc(CQ)}" style="padding-left:42px"><span style="position:absolute;left:14px;top:15px;color:var(--muted)">${I("search").replace("<svg", '<svg width="18" height="18"')}</span></div></label>
     <div class="list mt-s">${ps.map((p) => { const d = p.antes ? (p.precio - p.antes) / p.antes * 100 : 0; return `<button class="li" data-pr="${esc(p.nombre)}"><div class="grow"><div class="t">${esc(p.nombre)}</div><div class="s">${esc(p.prov)} · ${fechaCorta(p.fecha)}</div></div><div class="right"><b class="num">${eur(p.precio)}/${p.ud}</b>${p.antes && Math.abs(d) >= 0.5 ? `<div class="tiny" style="color:${d > 0 ? "var(--red)" : "var(--olive)"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d).toFixed(1).replace(".", ",")} %</div>` : ""}</div></button>`; }).join("") || `<div class="empty">No encuentro ese producto en los albaranes.</div>`}</div>
     <p class="tiny muted" style="text-align:center">Los precios salen solos de los albaranes que sube el equipo.</p>`;
@@ -1243,7 +1245,7 @@ function racionSheet(p) {
 /* ----- Costes / escandallos ----- */
 function costeReceta(r) {
   const ps = productos(); let coste = 0; const filas = r.ingredientes.map(([n, q, merma, pm, um]) => {
-    const p = ps.find((x) => x.nombre.toLowerCase() === n.toLowerCase()) || (pm ? { nombre: n, precio: pm, ud: um || "kg", manual: true } : null);
+    const p = ps.find((x) => sa(x.nombre) === sa(n)) || (pm ? { nombre: n, precio: pm, ud: um || "kg", manual: true } : null);
     const c = p ? ((p.ud === "kg" || p.ud === "l") ? q / 1000 : q) * p.precio / (1 - (merma || 0) / 100) : 0; coste += c;
     return { n, q, merma, p, c };
   });
