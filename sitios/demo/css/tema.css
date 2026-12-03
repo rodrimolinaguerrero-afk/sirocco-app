@@ -1,17 +1,18 @@
 /* ===========================================================
-   Tu Restaurante (BETA) · Tema verde botella y latón, con profundidad
+   Tu Restaurante (BETA) · Tema Sirocco (colores de su web), con profundidad
    Solo cambia colores, sombras y texturas: la estructura es la común.
    =========================================================== */
 :root{
-  --teal:#24402F; --teal-2:#2F5240; --teal-soft:#E6EDE6; --teal-rgb:36,64,47;
-  --teal-dk:#1D3328; --teal-dk-rgb:29,51,40;
-  --sand:#A8864F; --sand-soft:#F1E9D8;
-  --cream:#F2EEE5; --line:#E1DBCD; --line-2:#EBE6DA;
-  --ink:#17221C; --ink-2:#2B3A31; --muted:#5F6A63;
-  --night:#13221A; --night-2:#1A2E23; --acento-nav:#E2CB97;
-  --oro:linear-gradient(135deg,#E2CB97 0%,#A8864F 45%,#8A6A3C 55%,#E2CB97 100%);
-  --oro-claro:#E2CB97; --sobre-oro:#1D3328;
-  --sh:0 1px 0 rgba(29,51,40,.04),0 18px 30px -18px rgba(29,51,40,.35);
+  /* Colores de la web de Sirocco (siroccotorrevieja.com) */
+  --teal:#35712B; --teal-2:#2B5E23; --teal-soft:#E9F1E4; --teal-rgb:53,113,43;
+  --teal-dk:#2B2B2B; --teal-dk-rgb:43,43,43;
+  --sand:#6E9A5E; --sand-soft:#EEF3E6;
+  --cream:#FFFCF3; --line:#E8E3D5; --line-2:#F0ECE0;
+  --ink:#2B2B2B; --ink-2:#3B373E; --muted:#54595F;
+  --night:#212121; --night-2:#2B2B2B; --acento-nav:#A8C98F;
+  --oro:linear-gradient(135deg,#D6E8C6 0%,#A8C98F 60%,#D6E8C6 100%);
+  --oro-claro:#B9D7A3; --sobre-oro:#2B2B2B;
+  --sh:0 1px 0 rgba(43,43,43,.04),0 18px 30px -18px rgba(43,43,43,.32);
 }
 /* Papel con grano fino */
 #app,.main{background-color:var(--cream);background-image:radial-gradient(rgba(60,40,20,.05) 1px,transparent 1.2px);background-size:4px 4px}
@@ -21,22 +22,20 @@ html,body{background:#E7DED3}
 .card{border-color:var(--line)}
 /* Menú del día con foto de fondo y precio en oro */
 .p2-menu{background:var(--teal-dk) url(../img/paella.jpg) center/cover}
-.p2-menu::before{background:linear-gradient(160deg,rgba(29,51,40,.8),rgba(29,51,40,.95))}
+.p2-menu::before{background:linear-gradient(160deg,rgba(43,43,43,.8),rgba(43,43,43,.95))}
 .p2-precio{background:var(--oro);-webkit-background-clip:text;background-clip:text;color:transparent}
 .p2-menu .eyebrow,.p2-cols .eyebrow{color:var(--oro-claro)!important}
 /* Portada: botón principal crema sobre burdeos */
 .cv{background:var(--teal-dk)}
 .cv-cta{color:var(--teal-dk)}
-.cv-frame{border-color:rgba(226,203,151,.35)}
-.cv-shade{background:linear-gradient(180deg,rgba(14,30,22,.55) 0%,rgba(14,30,22,.06) 26%,rgba(14,30,22,.14) 48%,rgba(14,30,22,.8) 74%,rgba(14,30,22,.95) 100%)}
+.cv-frame{border-color:rgba(185,215,163,.35)}
+.cv-shade{background:linear-gradient(180deg,rgba(22,22,22,.55) 0%,rgba(22,22,22,.06) 26%,rgba(22,22,22,.14) 48%,rgba(22,22,22,.8) 74%,rgba(22,22,22,.95) 100%)}
 /* Botones principales con un poco de relieve */
-.btn:not(.outline):not(.light):not(.ghost):not(.olive){box-shadow:0 10px 22px -12px rgba(29,51,40,.6),inset 0 1px 0 rgba(255,255,255,.12)}
+.btn:not(.outline):not(.light):not(.ghost):not(.olive){box-shadow:0 10px 22px -12px rgba(43,43,43,.6),inset 0 1px 0 rgba(255,255,255,.12)}
 /* Panel: barra lateral burdeos noche */
-.side{background:linear-gradient(180deg,#1D3328,#122119)}
-.side nav a.on{background:rgba(226,203,151,.12)}
-.topbar{background:rgba(242,238,229,.92)}
-/* Azulejo de "Grupos" con velo verde botella */
-.card.tight > div[style*="azulejo"]{background:linear-gradient(rgba(29,51,40,.78),rgba(29,51,40,.78)),url(../img/azulejo.jpg) center/cover!important}
+.side{background:linear-gradient(180deg,#2B2B2B,#1A1A1A)}
+.side nav a.on{background:rgba(185,215,163,.12)}
+.topbar{background:rgba(255,252,243,.92)}
 
 /* ===========================================================
    Movimiento: entradas suaves, aparición al bajar y respuesta al tocar
@@ -55,9 +54,9 @@ html,body{background:#E7DED3}
 .btn:active,.cv-cta:active,.cta-oro:active,.sg-big:active,.sg-mini:active,.p2-sug:active,.p2-anu:active,a.card:active,.tile:active{transform:scale(.975)}
 /* Ratón (ordenador y panel): las tarjetas se elevan un poco */
 @media (hover:hover){
-  .sg-big:hover,.sg-mini:hover,a.card:hover,.p2-anu:hover{transform:translateY(-3px);box-shadow:0 26px 44px -20px rgba(29,51,40,.55)}
+  .sg-big:hover,.sg-mini:hover,a.card:hover,.p2-anu:hover{transform:translateY(-3px);box-shadow:0 26px 44px -20px rgba(43,43,43,.55)}
   .content .card{transition:transform .25s ease,box-shadow .3s ease}
-  .content .card:hover{transform:translateY(-2px);box-shadow:0 1px 0 rgba(29,51,40,.04),0 26px 40px -22px rgba(29,51,40,.45)}
+  .content .card:hover{transform:translateY(-2px);box-shadow:0 1px 0 rgba(43,43,43,.04),0 26px 40px -22px rgba(43,43,43,.45)}
   .btn:hover{filter:brightness(1.06)}
 }
 /* Barra de abajo: aparece deslizando */
@@ -79,8 +78,15 @@ html,body{background:#E7DED3}
 }
 
 /* Botón "Reservar mesa": verde botella con letras doradas y filete de latón */
-.cta-oro{background:var(--teal-dk);color:var(--oro-claro);outline:1px solid var(--sand);outline-offset:-5px;box-shadow:0 14px 28px -14px rgba(29,51,40,.7)}
+.cta-oro{background:var(--teal);color:#FFFCF3;outline:1px solid rgba(255,252,243,.45);outline-offset:-5px;box-shadow:0 14px 28px -14px rgba(53,113,43,.7)}
 /* Portada con foto propia (mesa con el nombre grabado): la foto ocupa la parte de arriba
    para que se vea la tabla, y abajo funde con el verde */
 .cv-img.propia{height:51%;bottom:auto;object-position:60% 100%;-webkit-mask-image:linear-gradient(180deg,#000 80%,transparent 100%);mask-image:linear-gradient(180deg,#000 80%,transparent 100%)}
-.cv-img.propia ~ .cv-shade{background:linear-gradient(180deg,rgba(14,30,22,.62) 0%,rgba(14,30,22,.12) 22%,rgba(14,30,22,0) 38%,rgba(14,30,22,.35) 50%,rgba(14,30,22,.95) 58%,#13221A 100%)}
+.cv-img.propia ~ .cv-shade{background:linear-gradient(180deg,rgba(22,22,22,.62) 0%,rgba(22,22,22,.12) 22%,rgba(22,22,22,0) 38%,rgba(22,22,22,.35) 50%,rgba(22,22,22,.95) 58%,#1E1E1E 100%)}
+
+/* Logo de Sirocco en la portada */
+.cv-name.cv-logo img{height:62px;width:auto;margin:0 auto;filter:drop-shadow(0 2px 10px rgba(0,0,0,.35))}
+/* Letra de la web de Sirocco para los títulos pequeños */
+.eyebrow,.cv-tag,.cv-est,.hoy-fecha,.sg-e{font-family:"Pathway Gothic One","Arial Narrow",sans-serif}
+.cv-rule{background:#A8C98F}
+.cv-frame{border-color:rgba(185,215,163,.35)}

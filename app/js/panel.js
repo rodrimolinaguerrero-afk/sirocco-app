@@ -193,7 +193,7 @@ function vLogin() {
 }
 
 /* ---------- Estructura ---------- */
-const NAV = [["resumen", "home", "Mi negocio"], ["reservas", "cal", "Reservas"], ["personal", "users", "Personal"], ["compras", "receipt", "Gastos y facturas"], ["caja", "cash", "Caja"], ["costes", "chart", "Costes de platos"], ["menu", "coffee", "Menú del día"], ["compra", "cart", "Lista de la compra"], ["clientes", "bell", "Avisos a clientes"]];
+const NAV = [["resumen", "home", "Mi negocio"], ["reservas", "cal", "Reservas"], ["personal", "users", "Personal"], ["compras", "receipt", "Gastos y facturas"], ["caja", "cash", "Caja"], ["costes", "chart", "Costes de platos"], ["menu", R.menuDia === false ? "camera" : "coffee", R.menuDia === false ? "Sugerencias" : "Menú del día"], ["compra", "cart", "Lista de la compra"], ["clientes", "bell", "Avisos a clientes"]];
 function shell(sec, title, body, actions = "") {
   const cnt = { compra: S.compra.filter((c) => (c.lista || "compra") === "compra" && !c.hecho && semDe(c) <= lunesDe(today())).length, reservas: pendientes().length, personal: solicitudes().length, compras: cuadre(mesActivo()).filter((c) => c.estado === "mal").length };
   root.innerHTML = `<div class="shell"><aside class="side">
@@ -1178,7 +1178,8 @@ function vAnuncios() {
 
 function vMenu() {
   const m = S.menuDia; if (!Array.isArray(S.sugerencias)) S.sugerencias = []; const sugs = S.sugerencias;
-  shell("menu", "Menú del día", `<div class="g g2"><div class="card">
+  const sinMenu = R.menuDia === false;
+  shell("menu", sinMenu ? "Sugerencias" : "Menú del día", `${sinMenu ? "" : `<div class="g g2"><div class="card">
     <div class="card-h"><h2>Editar</h2>${m.fecha === today() ? '<span class="badge ok">Publicado hoy</span>' : `<span class="badge warn">Último: ${fechaCorta(m.fecha)}</span>`}</div>
     <div class="g g3"><label class="field"><span>Primeros (uno por línea)</span><textarea class="input" id="m1" rows="5">${esc(m.primeros.join("\n"))}</textarea></label><label class="field"><span>Segundos</span><textarea class="input" id="m2" rows="5">${esc(m.segundos.join("\n"))}</textarea></label><label class="field"><span>Postres</span><textarea class="input" id="m3" rows="5">${esc(m.postres.join("\n"))}</textarea></label></div>
     <div class="g g2 mt"><label class="field"><span>Precio (€)</span><input class="input" id="mp" value="${String(m.precio).replace(".", ",")}"></label><label class="field"><span>Incluye</span><input class="input" id="mi" value="${esc(m.incluye)}"></label></div>
@@ -1187,8 +1188,8 @@ function vMenu() {
     <div class="card" style="background:var(--teal) url(img/azulejo.jpg) center/cover;padding:40px"><div style="background:#F4EFE4;border-radius:16px;padding:28px;text-align:center;border:3px solid var(--teal-dk)">
       <div style="width:140px;margin:0 auto 10px">${logoHTML("dark")}</div><div class="eyebrow" style="color:var(--sand)">${fechaLarga(m.fecha)}</div>
       ${[["Primeros", m.primeros], ["Segundos", m.segundos], ["Postres", m.postres]].map(([t, a]) => a.length ? `<div style="margin-top:12px"><div class="eyebrow" style="font-size:12px;color:var(--sand)">${t}</div>${a.map((x) => `<div style="font-family:var(--serif);font-size:19px">${esc(x)}</div>`).join("")}</div>` : "").join("")}
-      <div style="font-family:var(--serif);font-size:30px;font-weight:600;color:var(--teal);margin-top:14px">${eur(m.precio)}</div><div class="tiny muted">${esc(m.incluye)}</div></div><p class="tiny" style="color:rgba(255,255,255,.8);text-align:center;margin:12px 0 0">Así lo ven los clientes en la app</p></div></div>
-    ${R.portada === "v2" ? `<div class="card mt"><div class="card-h"><h2>Sugerencias de hoy</h2><button class="btn small" id="sadd">${I("plus")} Añadir sugerencia</button></div>
+      <div style="font-family:var(--serif);font-size:30px;font-weight:600;color:var(--teal);margin-top:14px">${eur(m.precio)}</div><div class="tiny muted">${esc(m.incluye)}</div></div><p class="tiny" style="color:rgba(255,255,255,.8);text-align:center;margin:12px 0 0">Así lo ven los clientes en la app</p></div></div>`}
+    ${R.portada === "v2" ? `<div class="card ${sinMenu ? "" : "mt"}"><div class="card-h"><h2>Sugerencias de hoy</h2><button class="btn small" id="sadd">${I("plus")} Añadir sugerencia</button></div>
       <p class="small muted" style="margin-top:-6px">Platos fuera de carta con su foto. Salen en la portada de la app de clientes; el cliente toca y ve la foto grande. Las ocultas no se ven.</p>
       ${sugs.length ? `<div class="g g4">${sugs.map((x) => `<div class="card tight" style="overflow:hidden;${x.on === false ? "opacity:.55" : ""}"><img src="${x.img}" alt="" style="width:100%;height:150px;object-fit:cover;display:block"><div style="padding:12px"><div class="between" style="align-items:flex-start;gap:8px"><b style="font-family:var(--serif);font-size:19px;line-height:1.1">${esc(x.n)}</b><b style="white-space:nowrap">${eur(x.p)}</b></div><div class="tiny muted" style="min-height:16px">${esc(x.d || "")}</div><div class="row mt" style="gap:6px"><button class="btn small outline" data-sv="${x.id}">${x.on === false ? "Mostrar" : "Ocultar"}</button><button class="btn small outline" data-se="${x.id}">${I("edit")} Editar</button></div></div></div>`).join("")}</div>` : `<div class="empty">Aún no hay sugerencias. Añade la primera con una foto del plato.</div>`}
     </div>` : ""}`);
@@ -1196,7 +1197,7 @@ function vMenu() {
   const sa = $("#sadd"); if (sa) sa.onclick = () => { if (sugs.length >= 8) return toast("Máximo 8 sugerencias. Quita alguna antigua"); sugModal(null); };
   $$("[data-sv]").forEach((b) => (b.onclick = () => { const x = sugs.find((y) => y.id === b.dataset.sv); x.on = x.on === false; save(); render(); }));
   $$("[data-se]").forEach((b) => (b.onclick = () => sugModal(sugs.find((y) => y.id === b.dataset.se))));
-  $("#mok").onclick = () => { S.menuDia = { fecha: today(), primeros: ls("#m1"), segundos: ls("#m2"), postres: ls("#m3"), precio: num($("#mp").value), incluye: $("#mi").value.trim() }; traducirMenu(S.menuDia); save(); toast("Menú publicado en la app de clientes"); render(); };
+  if ($("#mok")) $("#mok").onclick = () => { S.menuDia = { fecha: today(), primeros: ls("#m1"), segundos: ls("#m2"), postres: ls("#m3"), precio: num($("#mp").value), incluye: $("#mi").value.trim() }; traducirMenu(S.menuDia); save(); toast("Menú publicado en la app de clientes"); render(); };
 }
 
 function sugModal(x) {

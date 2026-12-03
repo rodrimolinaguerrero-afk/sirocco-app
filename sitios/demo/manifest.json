@@ -1,6 +1,6 @@
 {
-  "name": "Tu Restaurante",
-  "short_name": "Tu Restaurante",
+  "name": "Sirocco · Gastronomía mediterránea",
+  "short_name": "Sirocco",
   "description": "App de demostración para restaurantes: reservas, carta, equipo y panel del dueño.",
   "start_url": "./",
   "scope": "./",

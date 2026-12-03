@@ -124,6 +124,7 @@ function bindPhoto(sh, cb) {
 }
 
 /* ---------- Estructura común ---------- */
+const SIN_MENU = () => R.menuDia === false; // restaurante sin menú del día (Sirocco)
 const TABS = {
   cliente: [["#/", "home", "Inicio"], ["#/carta", "book", "Carta"], ["#/reservar", "cal", "Reservar"], ["#/info", "pin", "Contacto"]],
   equipo: [["#/e", "clock", "Hoy"], ["#/e/reservas", "cal", "Reservas"], ["#/e/compra", "cart", "Compra"], ["#/e/yo", "user", "Yo"]],
@@ -231,33 +232,40 @@ function vInicio2() {
     <div class="cv-bottom">
       ${est ? `<span class="cv-estado ${est.on ? "on" : ""}"><i></i>${est.txt}</span>` : ""}
       <span class="cv-rule" aria-hidden="true"></span>
-      <h1 class="cv-name">${esc(R.nombre)}</h1>
-      <span class="cv-tag">${esc(R.lema || "")}</span>
+      <h1 class="cv-name${R.logoLight ? " cv-logo" : ""}">${R.logoLight ? `<img src="${R.logoLight}" alt="${esc(R.nombre)}">` : esc(R.nombre)}</h1>
+      ${R.logoLight ? "" : `<span class="cv-tag">${esc(R.lema || "")}</span>`}
       <a class="cv-addr" href="${R.mapa}" target="_blank" rel="noopener">${esc(R.calle)} · ${esc(R.localidad)}</a>
       <div class="cv-btns"><a class="cv-cta" href="#/reservar">Reservar mesa</a>
-        <div class="cv-row"><a class="cv-cta ghost" href="#/menu">Menú del día</a><a class="cv-cta ghost" href="${tel}">Llamar</a></div></div>
-      <nav class="cv-links" aria-label="Secciones"><a href="#/carta">Carta</a>${R.pedidos ? `<a href="#/llevar">Para llevar</a>` : ""}<a href="#/info">Contacto</a></nav>
+        <div class="cv-row">${SIN_MENU() ? `<a class="cv-cta ghost" href="${R.pedidos ? "#/llevar" : "#/carta"}">Para llevar</a>` : `<a class="cv-cta ghost" href="#/menu">Menú del día</a>`}<a class="cv-cta ghost" href="${tel}">Llamar</a></div></div>
+      <nav class="cv-links" aria-label="Secciones"><a href="#/carta">Carta</a>${SIN_MENU() ? `<a href="${R.mapa}" target="_blank" rel="noopener">Ubicación</a>` : R.pedidos ? `<a href="#/llevar">Para llevar</a>` : ""}<a href="#/info">Contacto</a></nav>
       <a class="cv-mas" href="#hoy" id="cv-mas"><span>Hoy en la casa</span>${I("chevd")}</a>
     </div>
   </section>
-  <section class="hoy-cab" id="hoy" style="--foto:url(${R.hero})"><div class="hoy-cab-in"><span class="hoy-fecha">${esc(fechaLarga(today()))}</span><h2>Hoy en la casa</h2></div></section>
+  <section class="hoy-cab" id="hoy" style="--foto:url(${R.hero})"><div class="hoy-cab-in"><span class="hoy-fecha">${esc(fechaLarga(today()))}</span><h2>${SIN_MENU() ? "Sugerencias" : "Hoy en la casa"}</h2>${SIN_MENU() ? `<span class="hoy-sub">Fuera de carta · las cambia la cocina cada día</span>` : ""}</div></section>
   <div class="wrap hoy-wrap">
-    ${m.primeros.length || m.segundos.length ? `<a href="#/menu" class="p2-menu">
+    ${SIN_MENU() ? `<div class="sug-arriba">${(() => { const sug = sugVisibles(); return sug.length ? `${SIN_MENU() ? "" : `<div class="sec-title"><h2>Sugerencias de hoy</h2><a href="#/carta">Toda la carta</a></div>
+    <p class="small muted" style="margin:-6px 0 10px">Fuera de carta · las cambia la cocina cada día</p>`}
+    <div class="p2-sugs">${sug.map((x, i) => i === 0 ? `<button class="sg-big" data-sug="${i}"><img src="${x.img}" alt="" loading="lazy"><span class="sg-sombra"></span><span class="sg-precio">${eur0(x.p)}</span><span class="sg-txt"><span class="sg-e">Fuera de carta</span><b>${esc(x.n)}</b>${x.d ? `<span>${esc(x.d)}</span>` : ""}</span></button>` : "").join("")}
+    ${sug.length > 1 ? `<div class="sg-grid">${sug.slice(1).map((x, k) => `<button class="sg-mini" data-sug="${k + 1}"><img src="${x.img}" alt="" loading="lazy"><span class="sg-mini-bd"><b>${esc(x.n)}</b><span>${eur0(x.p)}${x.d ? " · " + esc(x.d) : ""}</span></span></button>`).join("")}</div>` : ""}</div>`
+    : `<div class="sec-title"><h2>De nuestra cocina</h2><a href="#/carta">Carta</a></div>
+    <div class="rail">${R.destacados.map(([n, img, p, d]) => `<a class="dish" href="#/carta" style="text-decoration:none;color:inherit"><div class="ph" style="background-image:url(${img})"></div><div class="bd"><div class="between" style="align-items:flex-start"><b>${n}</b><span class="price">${eur0(p)}</span></div><div class="small muted">${d}</div></div></a>`).join("")}</div>`; })()}</div>` : ""}
+    ${!SIN_MENU() && (m.primeros.length || m.segundos.length) ? `<a href="#/menu" class="p2-menu">
       <div class="between" style="align-items:flex-start"><div><div class="eyebrow" style="color:#E3C48E">Menú del día</div><div class="small" style="opacity:.8;margin-top:2px">${m.fecha === today() ? "Hoy" : "Último publicado: " + esc(fechaLarga(m.fecha))}</div></div><b class="p2-precio">${eur(m.precio)}</b></div>
       <div class="p2-cols">${lista("Primeros", m.primeros)}${lista("Segundos", m.segundos)}</div>
       ${m.incluye ? `<div class="p2-incl">${esc(m.incluye)}</div>` : ""}
     </a>` : ""}
+    ${SIN_MENU() ? "" : `${(() => { const sug = sugVisibles(); return sug.length ? `${SIN_MENU() ? "" : `<div class="sec-title"><h2>Sugerencias de hoy</h2><a href="#/carta">Toda la carta</a></div>
+    <p class="small muted" style="margin:-6px 0 10px">Fuera de carta · las cambia la cocina cada día</p>`}
+    <div class="p2-sugs">${sug.map((x, i) => i === 0 ? `<button class="sg-big" data-sug="${i}"><img src="${x.img}" alt="" loading="lazy"><span class="sg-sombra"></span><span class="sg-precio">${eur0(x.p)}</span><span class="sg-txt"><span class="sg-e">Fuera de carta</span><b>${esc(x.n)}</b>${x.d ? `<span>${esc(x.d)}</span>` : ""}</span></button>` : "").join("")}
+    ${sug.length > 1 ? `<div class="sg-grid">${sug.slice(1).map((x, k) => `<button class="sg-mini" data-sug="${k + 1}"><img src="${x.img}" alt="" loading="lazy"><span class="sg-mini-bd"><b>${esc(x.n)}</b><span>${eur0(x.p)}${x.d ? " · " + esc(x.d) : ""}</span></span></button>`).join("")}</div>` : ""}</div>`
+    : `<div class="sec-title"><h2>De nuestra cocina</h2><a href="#/carta">Carta</a></div>
+    <div class="rail">${R.destacados.map(([n, img, p, d]) => `<a class="dish" href="#/carta" style="text-decoration:none;color:inherit"><div class="ph" style="background-image:url(${img})"></div><div class="bd"><div class="between" style="align-items:flex-start"><b>${n}</b><span class="price">${eur0(p)}</span></div><div class="small muted">${d}</div></div></a>`).join("")}</div>`; })()}`}
     <div id="install"></div>
     ${misReservas().map((r) => `<a href="#/reservar" class="card mt" style="display:block;text-decoration:none;color:inherit"><div class="between"><div class="eyebrow">Tu reserva</div>${estadoReserva(r)}</div><h3 style="margin-top:6px">${esc(fechaLarga(r.fecha))} · ${r.hora}</h3><div class="small muted">${r.pax} ${r.pax === 1 ? "persona" : "personas"} · ${r.zona === "terraza" ? "Terraza" : "Salón"}${r.estado === "pendiente" ? " · Te avisaremos por WhatsApp" : ""}</div></a>`).join("")}
 
     ${anuncioActivo() ? (() => { const x = anuncioActivo(); return `<button class="p2-anu mt" id="anu-ver">${x.img ? `<img src="${x.img}" alt="">` : ""}<span class="grow"><span class="p2-anu-e">${TIPO_ANU[x.tipo] || "Aviso"}</span><b>${esc(x.titulo)}</b></span>${I("chev")}</button>`; })() : ""}
 
-    ${sug.length ? `<div class="sec-title"><h2>Sugerencias de hoy</h2><a href="#/carta">Toda la carta</a></div>
-    <p class="small muted" style="margin:-6px 0 10px">Fuera de carta · las cambia la cocina cada día</p>
-    <div class="p2-sugs">${sug.map((x, i) => i === 0 ? `<button class="sg-big" data-sug="${i}"><img src="${x.img}" alt="" loading="lazy"><span class="sg-sombra"></span><span class="sg-precio">${eur0(x.p)}</span><span class="sg-txt"><span class="sg-e">Fuera de carta</span><b>${esc(x.n)}</b>${x.d ? `<span>${esc(x.d)}</span>` : ""}</span></button>` : "").join("")}
-    ${sug.length > 1 ? `<div class="sg-grid">${sug.slice(1).map((x, k) => `<button class="sg-mini" data-sug="${k + 1}"><img src="${x.img}" alt="" loading="lazy"><span class="sg-mini-bd"><b>${esc(x.n)}</b><span>${eur0(x.p)}${x.d ? " · " + esc(x.d) : ""}</span></span></button>`).join("")}</div>` : ""}</div>`
-    : `<div class="sec-title"><h2>De nuestra cocina</h2><a href="#/carta">Carta</a></div>
-    <div class="rail">${R.destacados.map(([n, img, p, d]) => `<a class="dish" href="#/carta" style="text-decoration:none;color:inherit"><div class="ph" style="background-image:url(${img})"></div><div class="bd"><div class="between" style="align-items:flex-start"><b>${n}</b><span class="price">${eur0(p)}</span></div><div class="small muted">${d}</div></div></a>`).join("")}</div>`}
+
 
     ${H ? `<div class="card mt p2-hor"><div class="between"><h2 class="serif" style="font-size:24px;margin:0">Horario</h2>${est ? `<span class="badge ${est.on ? "ok" : ""}">${est.on ? "Abierto ahora" : "Cerrado ahora"}</span>` : ""}</div>
       <div class="p2-hl">${H.dias ? `<div class="between"><span>${esc(H.dias)}</span><span></span></div>` : ""}${H.tramos.map(([a, b], i) => `<div class="between"><span class="muted">${H.tramos.length === 2 ? (i ? "Noche" : "Mediodía") : "Horario"}</span><b class="num">${a}–${b}</b></div>`).join("")}${(H.cerrado || []).length ? `<div class="between"><span class="muted">Cerrado</span><b>${H.cerrado.map((d) => DIAS_L[d]).join(", ")}</b></div>` : ""}</div></div>` : ""}
@@ -1077,7 +1085,7 @@ function vPanel() {
       <a class="stat" href="#/d/compras" style="text-decoration:none;color:inherit"><small>Facturas</small><b class="num" style="color:${mal ? "var(--red)" : "inherit"}">${mal}</b><div class="tiny muted" style="margin-top:6px">${mal ? "No cuadran o faltan" : "Todo cuadra"}</div></a>
     </div>
     <div class="grid3 mt-s">
-      <button class="tile" style="min-height:96px;padding:12px" data-act="menu-edit"><span class="ic">${I("coffee")}</span><b style="font-size:13.5px">Menú del día</b></button>
+      ${SIN_MENU() ? `<button class="tile" style="min-height:96px;padding:12px" data-act="sug-edit"><span class="ic">${I("camera")}</span><b style="font-size:13.5px">Sugerencias</b></button>` : `<button class="tile" style="min-height:96px;padding:12px" data-act="menu-edit"><span class="ic">${I("coffee")}</span><b style="font-size:13.5px">Menú del día</b></button>`}
       <button class="tile" style="min-height:96px;padding:12px" data-act="albaran"><span class="ic">${I("camera")}</span><b style="font-size:13.5px">Albarán</b></button>
       <a class="tile" style="min-height:96px;padding:12px" href="#/e/compra"><span class="ic">${I("cart")}</span><b style="font-size:13.5px">Compra</b></a>
     </div>
@@ -1338,6 +1346,7 @@ document.addEventListener("click", (e) => {
   else if (a === "compra-add") compraSheet();
   else if (a === "albaran") albaranSheet();
   else if (a === "menu-edit") menuSheet();
+  else if (a === "sug-edit") sugSheet();
   else if (a === "vacaciones") ausenciaSheet("vacaciones");
   else if (a === "pedir-dia") ausenciaSheet("dia");
   else if (a === "csv") descargarCSV();
@@ -1394,7 +1403,7 @@ function render() {
   }
   if (path === "/d" && u) { /* marcar como vistos al entrar en otra pantalla */ }
   const routes = {
-    "/": vInicio, "/carta": vCarta, "/menu": vMenu, "/reservar": vReservar, "/info": vInfo, "/llevar": vLlevar, "/pedido": vPedido, "/acceso": vAcceso,
+    "/": vInicio, "/carta": vCarta, "/menu": () => (SIN_MENU() ? vCarta() : vMenu()), "/reservar": vReservar, "/info": vInfo, "/llevar": vLlevar, "/pedido": vPedido, "/acceso": vAcceso,
     "/e": () => (u.rol === "dueno" ? go("#/d") : vEquipoHoy()), "/e/reservas": vReservasEquipo, "/e/compra": () => { if (q.get("l")) { LC = q.get("l"); PW = 0; } vCompra(); }, "/e/yo": () => (u.rol === "dueno" ? go("#/d") : vYo()),
     "/d": vPanel, "/d/personal": () => vPersonal(q), "/d/compras": () => vCompras(q), "/d/costes": () => vCostes(q)
   };

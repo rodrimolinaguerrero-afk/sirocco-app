@@ -1,18 +1,18 @@
 /* ===========================================================
-   DEMO GENÉRICA · "Tu Restaurante"
+   BETA · Sirocco (antes la demo genérica "Tu Restaurante")
    App de ejemplo para enseñar a otros negocios. Todos los datos son inventados.
    =========================================================== */
 window.SIROCCO = {
-  nombre: "Tu Restaurante",
-  lema: "Cocina mediterránea",
-  direccion: "Calle Mayor 1, 03181 Torrevieja",
-  telefonos: ["600 000 000"],
-  whatsapp: "",
-  instagram: "",
-  localidad: "Torrevieja", calle: "Calle Mayor 1", cp: "03181", provincia: "Alicante",
-  logoLight: "", logoDark: "", hero: "img/terraza.jpg",
-  grupos: "COMIDAS Y CENAS DE GRUPO",
-  agencia: "tu agencia de marketing",
+  nombre: "Sirocco",
+  lema: "Gastronomía mediterránea",
+  direccion: "Av. de los Marineros 1, 03182 Torrevieja",
+  telefonos: ["966 700 987", "602 601 484"],
+  whatsapp: "34602601484",
+  instagram: "siroccotorrevieja",
+  localidad: "Torrevieja", calle: "Av. de los Marineros 1", cp: "03182", provincia: "Alicante",
+  logoLight: "img/logo-light.png", logoDark: "img/logo-dark.png", hero: "img/terraza.jpg",
+  grupos: "CENAS DE EMPRESA · NAVIDAD",
+  agencia: "ClickNoise",
   // Conexión a la nube (Firebase, proyecto tu-restaurante-beta-rm). Mientras sea null, la app funciona en modo local.
   firebase: {
     apiKey: "AIzaSyApYiaxc7-GqaobRO0ggvp_a6dDG-kpyK4",
@@ -24,7 +24,7 @@ window.SIROCCO = {
   },
   cuentas: { dueno: "dueno@demo.app", equipo: "equipo@demo.app" },
   recaptcha: "6LcYLjouAAAAADDda6_23WBE_UYYFXm2gH-CN2Ws",
-  destacados: [["Paella de marisco", "img/paella.jpg", 18.5, "Por persona · mínimo 2"], ["Pescado del día a la sal", "img/pescado.jpg", 21.0, "Con verduras de temporada"], ["Burrata", "img/burrata.jpg", 13.5, "Tomate cherry y albahaca"]],
+  destacados: [["Paella de marisco", "img/paella.jpg", 17.9, "Por persona · mínimo 2"], ["Pata de pulpo a la brasa", "img/pulpo.jpg", 18.9, "Con patata"], ["Burrata", "img/burrata.jpg", 12.9, "Cherry y pesto de albahaca"], ["Calamar de la bahía", "img/calamar.jpg", 17.9, "A la plancha"]],
   marketing: {
     seguidores: 3480, publicaciones: 412, crecimiento: 3.1,
     alcance: [9800, 11200, 10400, 12900, 14100, 15600, 17300], alcanceMes: 17300, alcanceAntes: 15600,
@@ -33,12 +33,13 @@ window.SIROCCO = {
     proximas: [["Mañana", "Reel · Menú de grupo"], ["Jueves", "Historia · Menú del día"], ["Sábado", "Post · La terraza de noche"]],
     cita: "Sesión de fotos de la nueva carta"
   },
-  mapa: "https://maps.google.com/?q=Torrevieja",
-  paraLlevar: "De 13:00 a 16:00 y de 20:00 a 23:00", paraLlevarCorto: "13–16 h · 20–23 h",
+  mapa: "https://maps.google.com/?q=Sirocco+Av.+de+los+Marineros+1+Torrevieja",
+  paraLlevar: "De 13:00 a 16:00 y de 19:00 a 22:30", paraLlevarCorto: "13–16 h · 19–22:30 h",
   pedidos: true,
   turnos: { comida: ["13:00", "15:30"], cena: ["19:00", "22:30"] },
   // Portada nueva (clásica mejorada + sugerencias con foto) y horario de apertura (0 = domingo, 1 = lunes…)
   portada: "v2",
+  menuDia: false, // Sirocco no tiene menú del día
   portadaFoto: "img/portada.jpg", // foto de la portada a pantalla completa
   animado: true, // transiciones y movimiento suaves (solo la BETA)
   horarioLocal: { dias: "De martes a domingo", tramos: [["13:00", "16:00"], ["20:00", "23:30"]], cerrado: [1] }
@@ -46,38 +47,95 @@ window.SIROCCO = {
 
 /* ---------- CARTA DE EJEMPLO ---------- [nombre, descripción, precio, foto] */
 window.CARTA = [
-  { id: "entrantes", nombre: "Para compartir", platos: [
-    ["Croquetas caseras de jamón", "Precio por unidad", 2.2, null, "/ud."],
-    ["Ensaladilla de la casa", "Con ventresca de atún", 9.5],
-    ["Burrata", "Con tomate cherry, albahaca y aceite de oliva virgen", 13.5, "img/burrata.jpg"],
-    ["Calamares a la andaluza", "Con alioli de lima", 14.0],
-    ["Pulpo a la brasa", "Sobre parmentier de patata y pimentón", 19.0],
-    ["Gambas al ajillo", "", 15.0]
+  { id: "entrantes", nombre: "Entrantes", ilu: "img/ilu-entrantes.png", platos: [
+    ["Bruschetta", "Dos tostas de pan con tomate fresco, ajo, alcaparras y albahaca, aliñadas con balsámico de Módena", 8.5],
+    ["Ensaladilla rusa", "Nuestra ensaladilla de la casa", 7.9],
+    ["Jamón ibérico con queso curado manchego", "", 17.9],
+    ["Carpaccio de buey", "Con rúcula y virutas de parmesano", 14.9],
+    ["Croquetas de ibéricos", "Precio por unidad", 2.3, null, "/ud."],
+    ["Huevos rotos", "Sobre patata a lo pobre y jamón ibérico", 12.9],
+    ["Calamares a la andaluza", "Con salsa tártara", 14.9],
+    ["Queso brie frito", "Con confitura de tomate", 8.9],
+    ["Pan de ajo con queso al horno", "", 9.9],
+    ["Gambas al ajillo", "", 14.9],
+    ["Pata de pulpo a la brasa", "Con patata", 18.9, "img/pulpo.jpg"],
+    ["Panera sin gluten", "", 2.0]
   ]},
   { id: "ensaladas", nombre: "Ensaladas", platos: [
-    ["Mediterránea", "Tomate, cebolla morada, aceitunas, atún y huevo", 12.0],
-    ["De queso de cabra", "Mezclum, nueces, frutos rojos y vinagreta de miel", 13.5]
+    ["Mediterránea", "Lechuga, tomate, cebolla, pepino, zanahoria, espárragos, huevo, atún y maíz", 12.5],
+    ["Ensalada templada", "Mezcla de lechugas, cherry, crujiente de ibérico, confitura de frambuesa, nueces y queso de cabra flambeado", 14.9],
+    ["Burrata", "Con tomate cherry y pesto de albahaca", 12.9, "img/burrata.jpg"],
+    ["Sirocco", "Mezcla de lechugas, cherry, gambas, salmón ahumado, aguacate y surimi", 14.5],
+    ["César", "Mezcla de lechugas, cherry, pollo, bacon, picatostes, parmesano y salsa césar", 12.9]
+  ]},
+  { id: "pasta", nombre: "Pasta", ilu: "img/ilu-pasta.png", platos: [
+    ["Spaghetti boloñesa", "Ternera con salsa especial de tomate", 12.9],
+    ["Spaghetti carbonara", "Bacon, cebolla, nata y huevo", 12.9],
+    ["Tagliatelle al salmón", "Nata, gambas y salmón", 15.9],
+    ["Tagliatelle fiorentina", "Solomillo de ternera, champiñón, cebolla y nata", 15.9],
+    ["Lasaña a la boloñesa", "Ternera con salsa especial de tomate", 12.9],
+    ["Rigatoni Sirocco", "Nuestra carbonara tradicional con guanciale, huevo y parmesano", 14.9],
+    ["Spaghetti frutti di mare", "Gambas, mejillones, calamar, vino blanco, ajo y perejil", 15.9],
+    ["Spaghetti al pesto de pistacho y gambas", "Albahaca, pistacho, gambas, aceite y ajo", 15.5]
+  ]},
+  { id: "pasta-fresca", nombre: "Pasta fresca", platos: [
+    ["Ravioli verdi", "Rellenos de espinaca y grana padano, con salsa de gorgonzola", 15.5],
+    ["Ravioli al ragú", "Rellenos de vaca madurada estofada en su jugo", 15.9],
+    ["Ravioli tartufo", "Rellenos de trufa, champiñón, cebolla y nata", 15.9],
+    ["Ravioli al salmón", "Salmón, gambas, tomate fresco y nata", 15.9],
+    ["Gnocchi fiorentina", "Rellenos de gorgonzola, con solomillo, champiñón, cebolla y nata", 15.5]
+  ]},
+  { id: "pizzas", nombre: "Pizzas", nota: "Todas llevan tomate y mozzarella. Masa sin gluten disponible. Queso sin lactosa +1,50 €", platos: [
+    ["Margarita", "Orégano", 12.5],
+    ["Prosciutto", "Jamón york", 12.9],
+    ["Prosciutto e funghi", "Jamón york y champiñón", 12.9],
+    ["Carbonara", "Nata, bacon y cebolla", 12.9],
+    ["Neptuno", "Cebolla y atún", 12.9],
+    ["Sofía Loren", "Bacon, cebolla y huevo", 12.9],
+    ["Hawai", "Jamón york y piña", 12.9],
+    ["Diavola", "Pepperoni y guindilla", 12.9],
+    ["Quattro formaggi", "Mozzarella, queso de cabra, parmesano y roquefort", 12.5],
+    ["Quattro stagioni", "Jamón york, champiñón, salami y alcachofas", 12.9],
+    ["Calzone", "Jamón york y champiñón", 12.9],
+    ["Frutti di mare", "Calamar, mejillón y gambas", 14.0],
+    ["Napoletana", "Anchoas, aceituna negra y albahaca", 12.9],
+    ["Parma", "Jamón, parmesano, rúcula y balsámico", 14.0],
+    ["Nórdica", "Salmón, cebolla, alcaparras y aceitunas negras", 14.0],
+    ["Barbacoa", "Pollo, ternera, cebolla y salsa barbacoa", 14.0],
+    ["Vegetal", "Berenjena, calabacín, cebolla, champiñón y espárragos", 12.9],
+    ["Sirocco", "Aceite de trufa, pepperoni, bacon y queso de cabra", 14.5]
+  ]},
+  { id: "carnes", nombre: "Carnes", nota: "Salsas caseras a elegir (+2 €): pimienta verde, roquefort, bearnesa, champiñón o Pedro Ximénez", platos: [
+    ["Hamburguesa de Black Angus", "Con cheddar, bacon, cebolla caramelizada y patatas fritas (200 g). Pan sin gluten +1 €", 14.9],
+    ["Pollo al curry", "Servido con arroz y piña", 16.9],
+    ["Secreto ibérico al mojo picón", "", 17.9],
+    ["Magret de pato al foie", "Con patatas, piña y manzana", 20.9],
+    ["Bife de lomo bajo argentino", "A la parrilla con patata panadera", 19.9],
+    ["Entrecot de vaca nacional madurado", "Lomo alto, con patatas", 25.0],
+    ["Solomillo de ternera a la plancha", "Con patatas y verduras", 21.9],
+    ["Solomillo al foie gras", "", 25.9]
+  ]},
+  { id: "pescados", nombre: "Pescados", ilu: "img/ilu-pescado.png", platos: [
+    ["Salmón fresco al grill", "", 18.9],
+    ["Salmón fresco en salsa de eneldo", "", 18.9],
+    ["Calamar de la bahía a la plancha", "", 17.9, "img/calamar.jpg"],
+    ["Rodaballo al grill", "Con patatas y verduras", 22.9],
+    ["Lubina a la espalda", "", 18.5],
+    ["Milhojas de bacalao y berenjena", "Con salsa de piquillo", 18.5]
   ]},
   { id: "arroces", nombre: "Arroces", nota: "Precio por persona, mínimo 2 personas", platos: [
-    ["Paella de marisco", "", 18.5, "img/paella.jpg"],
-    ["Arroz del señoret", "Todo pelado, listo para comer", 17.5],
-    ["Arroz negro", "Con sepia y alioli", 17.0],
-    ["Paella de verduras", "", 15.5]
+    ["Paella de pollo campero", "", 15.9],
+    ["Paella de marisco", "", 17.9, "img/paella.jpg"],
+    ["Arroz del señoret", "", 16.9],
+    ["Arroz de costilla ibérica", "Con boletus y alcachofa", 15.9]
   ]},
-  { id: "pescados", nombre: "Pescados", platos: [
-    ["Pescado del día a la sal", "Con verduras de temporada", 21.0, "img/pescado.jpg"],
-    ["Lubina a la espalda", "", 19.5],
-    ["Bacalao confitado", "Sobre pisto casero", 19.0]
-  ]},
-  { id: "carnes", nombre: "Carnes", platos: [
-    ["Entrecot de vaca madurada", "Con patatas y pimientos de padrón", 24.0],
-    ["Secreto ibérico", "Con mojo verde", 18.0],
-    ["Hamburguesa de la casa", "Cheddar, cebolla caramelizada y patatas", 14.5]
-  ]},
-  { id: "postres", nombre: "Postres caseros", platos: [
-    ["Tarta de queso", "", 6.5],
-    ["Tiramisú", "", 6.0],
-    ["Coulant de chocolate", "Con helado de vainilla", 6.5]
+  { id: "postres", nombre: "Postres caseros", ilu: "img/ilu-postre.png", platos: [
+    ["Pan de Calatrava de la región", "", 5.9],
+    ["Tiramisú de la casa", "", 5.9],
+    ["Panacota con frutas del bosque", "", 5.9],
+    ["Tarta de queso americana con frambuesa", "", 6.5],
+    ["Crepes de chocolate", "", 6.5],
+    ["Brownie casero", "Con helado de turrón", 6.5]
   ]}
 ];
 
@@ -147,9 +205,9 @@ window.SEED = function () {
     ajustes: { resenas: "" },
     // Sugerencias de hoy (fuera de carta, con foto) que salen en la portada
     sugerencias: [
-      { id: "sg1", n: "Lubina salvaje a la sal", d: "Del mercado de Torrevieja · para 2", p: 21, img: "img/pescado.jpg", on: true },
-      { id: "sg2", n: "Arroz meloso de bogavante", d: "Por persona · mínimo 2", p: 24, img: "img/paella.jpg", on: true },
-      { id: "sg3", n: "Burrata con tomate raf", d: "Albahaca y aceite de la Vega Baja", p: 13.5, img: "img/burrata.jpg", on: true }
+      { id: "sg1", n: "Paella de costilla ibérica", d: "Con boletus y alcachofas · mínimo 2", p: 18.9, img: "img/paella.jpg", on: true },
+      { id: "sg2", n: "Pata de pulpo a la brasa", d: "Con patata y pimentón", p: 18.9, img: "img/pulpo.jpg", on: true },
+      { id: "sg3", n: "Burrata", d: "Cherry y pesto de albahaca", p: 12.9, img: "img/burrata.jpg", on: true }
     ],
     habituales: {
       "servilletas": { nombre: "Servilletas", n: 9, ultima: ts(-6, 11, 0) }, "papel film": { nombre: "Papel film", n: 6, ultima: ts(-6, 11, 0) },
