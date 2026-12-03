@@ -100,7 +100,7 @@ const TIPO = { entrada: "Entrada", pausa: "Pausa", vuelta: "Vuelta", salida: "Sa
 const totAlb = (a) => a.lineas.reduce((s, l) => s + l[1] * l[3], 0);
 let FMES = null; // mes que se mira en Facturas
 function mesActivo() { if (FMES) return FMES; const ms = S.albaranes.map((a) => a.fecha.slice(0, 7)).sort(); return ms.slice(-1)[0] || today().slice(0, 7); }
-const facturasReales = () => S.facturas.filter((f) => f.tipo !== "gasto");
+const facturasReales = () => S.facturas.filter((f) => f.tipo !== "gasto" && f.tipo !== "fijo");
 const gastosMano = ([a, b]) => S.facturas.filter((f) => f.tipo === "gasto" && f.fecha >= a && f.fecha <= b);
 const normN = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^0+/, "");
 const leerArchivo = (f) => new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
@@ -504,9 +504,12 @@ function descargarCSV() {
 let PQ = "";
 function vCompras(q) {
   const t = q.get("t") || "gastos"; const mes = mesActivo(); const cs = cuadre(mes); const total = cs.reduce((a, c) => a + c.sum, 0);
-  const seg = `<div class="seg">${[["gastos", "Gastos"], ["facturas", "Facturas del mes"], ["albaranes", "Albaranes"], ["precios", "Precios de productos"]].map(([k, n]) => `<button class="${t === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("")}</div>`;
+  const seg = `<div class="seg">${[["gastos", "Resumen"], ["fijos", "Gastos fijos"], ["diarios", "Gastos del día"], ["facturas", "Facturas"], ["iva", "IVA trimestral"], ["albaranes", "Albaranes"], ["precios", "Precios"]].map(([k, n]) => `<button class="${t === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("")}</div>`;
   let body = "";
-  if (t === "gastos") body = gastos();
+  if (t === "gastos") body = kpiGastos() + gastos();
+  else if (t === "fijos") body = vFijos();
+  else if (t === "diarios") body = vDiarios();
+  else if (t === "iva") body = vIva();
   else if (t === "facturas") {
     const maxS = Math.max(...cs.map((c) => c.sum), 1);
     const mm = (n) => { const d = new Date(mes + "-15T12:00"); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 7); };
@@ -533,6 +536,11 @@ function vCompras(q) {
   $$("[data-gs]").forEach((b) => (b.onclick = () => { GP.ref = +b.dataset.gs ? mover(GP.ref, +b.dataset.gs) : today(); render(); }));
   $$("[data-gp]").forEach((b) => (b.onclick = () => { GP.ref = b.dataset.gp; render(); }));
   $$("[data-t]").forEach((b) => (b.onclick = () => (location.hash = "#compras?t=" + b.dataset.t)));
+  $$("[data-fjn]").forEach((b) => (b.onclick = () => fijoModal(null)));
+  $$("[data-fj]").forEach((tr) => (tr.onclick = () => fijoModal(S.facturas.find((x) => x.id === tr.dataset.fj))));
+  $$("[data-dm]").forEach((b) => (b.onclick = () => { DMES = b.dataset.dm; render(); }));
+  $$("[data-iy]").forEach((b) => (b.onclick = () => { IVAQ.y += +b.dataset.iy; render(); }));
+  $$("[data-iq]").forEach((b) => (b.onclick = () => { IVAQ.q = +b.dataset.iq; render(); }));
   $$("[data-pv]").forEach((tr) => (tr.onclick = () => facturaModal(tr.dataset.pv, mes)));
   $$("[data-fm]").forEach((b) => (b.onclick = () => { FMES = b.dataset.fm; render(); }));
   $$("[data-fnew]").forEach((b) => (b.onclick = () => subirFactura(b.dataset.fnew)));
@@ -707,11 +715,12 @@ function gastoModal(g) {
   const nuevo = !g; g = g || { fecha: today(), concepto: "", categoria: "Otros", importe: "", nota: "" };
   modal(`<h2>${nuevo ? "Añadir gasto" : "Gasto"}</h2>
     <div class="g g2"><label class="field"><span>Concepto</span><input class="input" id="gc" value="${esc(g.concepto)}" placeholder="Ej. Recibo de la luz"></label><label class="field"><span>Tipo</span><select class="input" id="gt">${CAT_GASTO.map((c) => `<option ${c === g.categoria ? "selected" : ""}>${c}</option>`).join("")}</select></label>
-    <label class="field"><span>Fecha</span><input class="input" type="date" id="gf" value="${g.fecha}"></label><label class="field"><span>Importe €</span><input class="input" id="gi" inputmode="decimal" value="${g.importe === "" ? "" : String(g.importe).replace(".", ",")}" placeholder="0,00"></label></div>
+    <label class="field"><span>Fecha</span><input class="input" type="date" id="gf" value="${g.fecha}"></label><label class="field"><span>Importe pagado (con IVA) €</span><input class="input" id="gi" inputmode="decimal" value="${g.importe === "" ? "" : String(g.importe).replace(".", ",")}" placeholder="0,00"></label>
+    <label class="field"><span>IVA incluido</span><select class="input" id="gv">${[[21, "21 %"], [10, "10 %"], [4, "4 %"], [0, "Sin IVA / sin factura"]].map(([v, n]) => `<option value="${v}" ${(g.iva ?? 21) === v ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>
     <label class="field mt"><span>Nota (opcional)</span><input class="input" id="gn" value="${esc(g.nota || "")}"></label>
     <div class="row mt" style="justify-content:flex-end">${nuevo ? "" : `<button class="btn outline" id="gdel" style="color:var(--red);margin-right:auto">Borrar</button>`}<button class="btn outline" data-close>Cancelar</button><button class="btn" id="gok">Guardar</button></div>`, (m) => {
     $("#gc", m).focus();
-    $("#gok", m).onclick = () => { const o = { concepto: $("#gc", m).value.trim(), categoria: $("#gt", m).value, fecha: $("#gf", m).value, importe: num($("#gi", m).value), nota: $("#gn", m).value.trim() }; if (!o.concepto) return toast("Escribe el concepto"); if (!o.importe) return toast("Pon el importe"); if (!o.fecha) return toast("Pon la fecha");
+    $("#gok", m).onclick = () => { const o = { concepto: $("#gc", m).value.trim(), categoria: $("#gt", m).value, fecha: $("#gf", m).value, importe: num($("#gi", m).value), iva: +$("#gv", m).value, nota: $("#gn", m).value.trim() }; if (!o.concepto) return toast("Escribe el concepto"); if (!o.importe) return toast("Pon el importe"); if (!o.fecha) return toast("Pon la fecha");
       if (nuevo) S.facturas.push({ id: uid(), tipo: "gasto", proveedor: o.categoria, mes: o.fecha.slice(0, 7), ...o }); else Object.assign(g, o, { proveedor: o.categoria, mes: o.fecha.slice(0, 7) }); save(); closeModal(); toast("Gasto guardado"); render(); };
     const d = $("#gdel", m); if (d) d.onclick = () => { if (!d.dataset.s) { d.dataset.s = 1; d.textContent = "¿Seguro?"; return; } S.facturas = S.facturas.filter((x) => x.id !== g.id); save(); closeModal(); render(); };
   });
@@ -719,6 +728,132 @@ function gastoModal(g) {
 
 /* ---------- Gastos por día, semana o mes ---------- */
 const GP = { modo: "semana", ref: today() };
+
+/* ---------- Gastos fijos, gastos del día e IVA trimestral ---------- */
+// Importes de gastos fijos y del día: lo que se paga, IVA incluido. Albaranes y facturas de proveedor: base sin IVA.
+let DMES = null; const IVAQ = { y: +today().slice(0, 4), q: Math.floor((+today().slice(5, 7) - 1) / 3) + 1 };
+const CAT_FIJO = ["Alquiler", "Luz", "Agua", "Gas", "Teléfono e internet", "Seguros", "Gestoría", "Programas y licencias", "Préstamo o leasing", "Basuras e impuestos", "Mantenimiento", "Otros"];
+const CADA = { 1: "Cada mes", 3: "Cada trimestre", 12: "Cada año" };
+const IVA_VENTAS = 10; // hostelería: 10 %
+const cuota = (total, iva) => total - total / (1 + (iva || 0) / 100);
+const fijos = () => S.facturas.filter((f) => f.tipo === "fijo");
+const fijoActivo = (f, mes) => (!f.desde || f.desde <= mes) && (!f.hasta || f.hasta >= mes);
+const fijoMes = (f) => (+f.importe || 0) / (+f.cada || 1);
+const fijosMes = (mes) => fijos().filter((f) => fijoActivo(f, mes)).reduce((a, f) => a + fijoMes(f), 0);
+const mesMas = (mes, n) => { const d = new Date(mes + "-15T12:00"); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 7); };
+const nomMes = (mes) => `${MESES[+mes.slice(5) - 1]} ${mes.slice(0, 4)}`;
+const cajaMes = (mes) => (S.caja || []).filter((c) => c.fecha.startsWith(mes)).reduce((a, c) => a + ventasCaja(c), 0);
+function ivaDe(meses) {
+  let rep = 0, ventas = 0, prov = 0, provB = 0, estim = false, fij = 0, dia = 0;
+  meses.forEach((mes) => {
+    const v = cajaMes(mes); ventas += v; rep += cuota(v, IVA_VENTAS);
+    const ps = new Set([...S.albaranes.filter((a) => a.fecha.startsWith(mes)).map((a) => a.proveedor), ...facturasReales().filter((f) => f.mes === mes).map((f) => f.proveedor)]);
+    ps.forEach((p) => {
+      const fs = facturasReales().filter((f) => f.mes === mes && f.proveedor === p);
+      if (fs.length) fs.forEach((f) => { provB += +f.importe || 0; if (f.total) prov += f.total - f.importe; else { prov += (+f.importe || 0) * 0.1; estim = true; } });
+      else { const b = S.albaranes.filter((a) => a.fecha.startsWith(mes) && a.proveedor === p).reduce((a, x) => a + totAlb(x), 0); provB += b; prov += b * 0.1; estim = true; }
+    });
+    fijos().filter((f) => fijoActivo(f, mes)).forEach((f) => (fij += cuota(fijoMes(f), f.iva ?? 21)));
+    S.facturas.filter((g) => g.tipo === "gasto" && g.fecha && g.fecha.startsWith(mes)).forEach((g) => (dia += cuota(+g.importe || 0, g.iva ?? 21)));
+  });
+  const sop = prov + fij + dia;
+  return { rep, sop, res: rep - sop, ventas, prov, provB, fij, dia, estim };
+}
+const mesesQ = (y, q) => [0, 1, 2].map((i) => `${y}-${String((q - 1) * 3 + i + 1).padStart(2, "0")}`);
+const PLAZO = { 1: "20 de abril", 2: "20 de julio", 3: "20 de octubre", 4: "30 de enero" };
+function qActual() { const y = +today().slice(0, 4), q = Math.floor((+today().slice(5, 7) - 1) / 3) + 1; const ini = new Date(`${mesesQ(y, q)[0]}-01T00:00`), fin = new Date(ini); fin.setMonth(fin.getMonth() + 3); const frac = Math.min(1, Math.max(0.02, (Date.now() - ini) / (fin - ini))); return { y, q, frac, ...ivaDe(mesesQ(y, q)) }; }
+
+function kpiGastos() {
+  const mes = today().slice(0, 7), r = [mes + "-01", today()];
+  const v = cajaMes(mes), varb = sumEn([mes + "-01", mes + "-31"]), fm = fijosMes(mes), qa = qActual();
+  const baseGastos = albEn([mes + "-01", mes + "-31"]).reduce((a, x) => a + totAlb(x), 0) + gastosMano([mes + "-01", mes + "-31"]).reduce((a, g) => a + (g.importe - cuota(g.importe, g.iva ?? 21)), 0) + fijos().filter((f) => fijoActivo(f, mes)).reduce((a, f) => a + fijoMes(f) - cuota(fijoMes(f), f.iva ?? 21), 0);
+  // Los fijos se cuentan solo por los días que van de mes, para comparar con las ventas que llevamos
+  const dHoy = +today().slice(8), dMes = new Date(+mes.slice(0, 4), +mes.slice(5), 0).getDate();
+  const fijBase = fijos().filter((f) => fijoActivo(f, mes)).reduce((a, f) => a + fijoMes(f) - cuota(fijoMes(f), f.iva ?? 21), 0);
+  const resul = v / (1 + IVA_VENTAS / 100) - (baseGastos - fijBase + fijBase * dHoy / dMes);
+  const proy = qa.res / qa.frac;
+  void r;
+  return `<div class="kg mt">
+    <div class="kg-i"><small>Ventas de ${MESES[+mes.slice(5) - 1]}</small><b class="num">${eur(v)}</b><span>${v ? "según la caja" : "aún sin cierres de caja"}</span></div>
+    <div class="kg-i"><small>Gastos del mes</small><b class="num">${eur(varb + fm)}</b><span>${eur(varb)} variables · ${eur(fm)} fijos</span></div>
+    <div class="kg-i"><small>Resultado del mes hasta hoy</small><b class="num" style="color:${resul >= 0 ? "#2F6B3A" : "var(--red)"}">${eur(resul)}</b><span>ventas menos gastos (fijos hasta hoy), sin IVA ni nóminas</span></div>
+    <a class="kg-i" href="#compras?t=iva"><small>IVA del ${qa.q}.º trimestre</small><b class="num">${eur(Math.max(0, proy))}</b><span>${proy >= 0 ? "a pagar si sigue así" : "a compensar"} · plazo ${PLAZO[qa.q]}</span></a>
+  </div>`;
+}
+
+function vFijos() {
+  const mes = today().slice(0, 7), fs = fijos().slice().sort((a, b) => fijoMes(b) - fijoMes(a));
+  const act = fs.filter((f) => fijoActivo(f, mes)), alMes = act.reduce((a, f) => a + fijoMes(f), 0);
+  const hoyD = +today().slice(8), prox = act.filter((f) => f.dia).map((f) => { let m = mes; if (+f.dia < hoyD) m = mesMas(mes, 1); return { f, fecha: `${m}-${String(f.dia).padStart(2, "0")}` }; }).filter((x) => { const k = (+x.f.cada || 1); if (k === 1) return true; const d = x.f.desde || mes; const diff = (+x.fecha.slice(0, 4) - +d.slice(0, 4)) * 12 + (+x.fecha.slice(5, 7) - +d.slice(5, 7)); return diff % k === 0; }).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 6);
+  const porCat = {}; act.forEach((f) => (porCat[f.categoria] = (porCat[f.categoria] || 0) + fijoMes(f)));
+  return `<div class="gx-grid mt"><div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>Gastos fijos</h2><button class="btn sm outline" data-fjn="1">${I("plus")} Añadir gasto fijo</button></div>
+    ${fs.length ? `<table class="tbl esc-t"><thead><tr><th>Concepto</th><th>Tipo</th><th>Se paga</th><th class="r">Importe</th><th class="r">IVA</th><th class="r">Al mes</th></tr></thead><tbody>${fs.map((f) => { const on = fijoActivo(f, mes); return `<tr class="click" data-fj="${f.id}" style="${on ? "" : "opacity:.5"}"><td>${esc(f.concepto)}${on ? "" : ' <span class="tiny muted">· de baja</span>'}${f.dia ? `<div class="tiny muted">día ${f.dia}</div>` : ""}</td><td class="muted">${esc(f.categoria)}</td><td class="muted">${CADA[f.cada || 1]}</td><td class="r num">${eur(f.importe)}</td><td class="r num muted">${f.iva ? f.iva + " %" : "—"}</td><td class="r num"><b>${eur(fijoMes(f))}</b></td></tr>`; }).join("")}</tbody><tfoot><tr><td colspan="5">Total al mes</td><td class="r num">${eur(alMes)}</td></tr></tfoot></table>`
+    : `<div class="empty" style="margin:16px 20px 20px">Apunta lo que pagas siempre: alquiler, luz, seguros, gestoría, programas… y se suma solo cada mes.</div>`}</div>
+    <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+      <div class="card"><div class="kg2"><div><small>Al mes</small><b class="num">${eur(alMes)}</b></div><div><small>Al año</small><b class="num">${eur(alMes * 12)}</b></div></div>
+        ${Object.keys(porCat).length ? `<div class="bars" style="margin-top:16px">${Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="barrow"><span>${esc(c)}</span><div class="bar"><i style="width:${(v / alMes) * 100}%"></i></div><b class="num" style="text-align:right">${eur(v)}</b></div>`).join("")}</div>` : ""}</div>
+      <div class="card"><div class="card-h"><h2>Próximos cobros</h2></div>${prox.length ? `<ul class="cp-list">${prox.map((x) => `<li class="between" style="padding:9px 0;border-bottom:1px solid #F0EADD;font-size:14px"><span>${esc(x.f.concepto)} <span class="muted small">· ${fechaCorta(x.fecha)}</span></span><b class="num">${eur(x.f.importe)}</b></li>`).join("")}</ul>` : `<p class="small muted">Pon el día de cobro en cada gasto fijo y aquí verás los próximos.</p>`}</div>
+    </div></div>`;
+}
+function fijoModal(f) {
+  const nuevo = !f; f = f || { concepto: "", categoria: "Alquiler", importe: "", iva: 21, cada: 1, dia: "", desde: today().slice(0, 7), hasta: "" };
+  modal(`<h2>${nuevo ? "Nuevo gasto fijo" : esc(f.concepto)}</h2>
+    <div class="g g2"><label class="field"><span>Concepto</span><input class="input" id="fjc" value="${esc(f.concepto)}" placeholder="Ej. Alquiler del local"></label><label class="field"><span>Tipo</span><select class="input" id="fjt">${CAT_FIJO.map((c) => `<option ${c === f.categoria ? "selected" : ""}>${c}</option>`).join("")}</select></label>
+    <label class="field"><span>Importe de cada pago (con IVA) €</span><input class="input" id="fji" inputmode="decimal" value="${f.importe === "" ? "" : String(f.importe).replace(".", ",")}" placeholder="0,00"></label><label class="field"><span>IVA incluido</span><select class="input" id="fjv">${[[21, "21 %"], [10, "10 %"], [4, "4 %"], [0, "Sin IVA (seguros, préstamos…)"]].map(([v, n]) => `<option value="${v}" ${(f.iva ?? 21) === v ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+    <label class="field"><span>Se paga</span><select class="input" id="fjk">${Object.entries(CADA).map(([k, n]) => `<option value="${k}" ${+k === +(f.cada || 1) ? "selected" : ""}>${n}</option>`).join("")}</select></label><label class="field"><span>Día de cobro (opcional)</span><input class="input" id="fjd" type="number" min="1" max="31" value="${f.dia || ""}" placeholder="1"></label>
+    <label class="field"><span>Desde</span><input class="input" id="fjs" type="month" value="${f.desde || ""}"></label><label class="field"><span>Hasta (si se da de baja)</span><input class="input" id="fjh" type="month" value="${f.hasta || ""}"></label></div>
+    <p class="tiny muted">Si se paga cada trimestre o cada año, la app lo reparte entre los meses para que veas el gasto real de cada mes.</p>
+    <div class="row mt" style="justify-content:flex-end">${nuevo ? "" : `<button class="btn outline" id="fjx" style="color:var(--red);margin-right:auto">Borrar</button>`}<button class="btn outline" data-close>Cancelar</button><button class="btn" id="fjok">Guardar</button></div>`, (m) => {
+    $("#fjok", m).onclick = () => {
+      const o = { concepto: $("#fjc", m).value.trim(), categoria: $("#fjt", m).value, importe: num($("#fji", m).value), iva: +$("#fjv", m).value, cada: +$("#fjk", m).value, dia: +$("#fjd", m).value || "", desde: $("#fjs", m).value || today().slice(0, 7), hasta: $("#fjh", m).value || "" };
+      if (!o.concepto) return toast("Escribe el concepto"); if (!o.importe) return toast("Pon el importe");
+      if (nuevo) S.facturas.push({ id: uid(), tipo: "fijo", proveedor: o.concepto, mes: o.desde, ...o }); else Object.assign(f, o, { proveedor: o.concepto, mes: o.desde });
+      save(); closeModal(); toast("Gasto fijo guardado"); render();
+    };
+    const x = $("#fjx", m); if (x) x.onclick = () => { if (!x.dataset.s) { x.dataset.s = 1; x.textContent = "¿Seguro?"; return; } S.facturas = S.facturas.filter((y) => y.id !== f.id); save(); closeModal(); render(); };
+  });
+}
+
+function vDiarios() {
+  const mes = DMES || today().slice(0, 7), gm = gastosMano([mes + "-01", mes + "-31"]).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const tot = gm.reduce((a, g) => a + g.importe, 0), iv = gm.reduce((a, g) => a + cuota(g.importe, g.iva ?? 21), 0);
+  const porCat = {}; gm.forEach((g) => (porCat[g.categoria] = (porCat[g.categoria] || 0) + g.importe));
+  return `<div class="between mt" style="flex-wrap:wrap;gap:10px"><div class="row"><button class="btn sm outline" data-dm="${mesMas(mes, -1)}" aria-label="Mes anterior">${I("back")}</button><b style="font-size:16px;min-width:170px;text-align:center">${nomMes(mes)}</b><button class="btn sm outline" data-dm="${mesMas(mes, 1)}" aria-label="Mes siguiente" ${mes >= today().slice(0, 7) ? "disabled" : ""}>${I("next")}</button></div><button class="btn sm outline" data-gnew="1">${I("plus")} Añadir gasto</button></div>
+    <div class="gx-grid mt"><div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>Gastos del día</h2><span class="tiny muted">Lo que se paga sin albarán</span></div>
+      ${gm.length ? `<table class="tbl esc-t"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th class="r">IVA</th><th class="r">Importe</th></tr></thead><tbody>${gm.map((g) => `<tr class="click" data-gma="${g.id}"><td class="muted">${fechaCorta(g.fecha)}</td><td>${esc(g.concepto)}${g.nota ? ` <span class="small muted">· ${esc(g.nota)}</span>` : ""}</td><td class="muted">${esc(g.categoria)}</td><td class="r num muted">${(g.iva ?? 21) ? (g.iva ?? 21) + " %" : "—"}</td><td class="r num"><b>${eur(g.importe)}</b></td></tr>`).join("")}</tbody><tfoot><tr><td colspan="4">Total del mes</td><td class="r num">${eur(tot)}</td></tr></tfoot></table>`
+      : `<div class="empty" style="margin:16px 20px 20px">Un arreglo, una compra en el súper sin albarán, la gasolina de la furgoneta… apúntalo aquí.</div>`}</div>
+      <div class="card"><div class="kg2"><div><small>Total del mes</small><b class="num">${eur(tot)}</b></div><div><small>IVA que te puedes deducir</small><b class="num">${eur(iv)}</b></div></div>
+        ${Object.keys(porCat).length ? `<div class="bars" style="margin-top:16px">${Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="barrow"><span>${esc(c)}</span><div class="bar"><i style="width:${(v / tot) * 100}%"></i></div><b class="num" style="text-align:right">${eur(v)}</b></div>`).join("")}</div>` : ""}
+        <p class="tiny muted" style="margin-top:14px">Solo se deduce el IVA si te dan factura a nombre del restaurante; un ticket simple no vale.</p></div></div>`;
+}
+
+function vIva() {
+  const { y, q } = IVAQ, ya = qActual();
+  const cards = [1, 2, 3, 4].map((k) => {
+    const d = ivaDe(mesesQ(y, k)), esActual = y === ya.y && k === ya.q, futuro = y > ya.y || (y === ya.y && k > ya.q);
+    const val = esActual ? d.res / ya.frac : d.res;
+    return `<button class="iva-q ${k === q ? "on" : ""} ${futuro ? "fut" : ""}" data-iq="${k}"><span class="iva-t">${k}.º trimestre <span class="muted">· ${MESES[(k - 1) * 3].slice(0, 3)}–${MESES[(k - 1) * 3 + 2].slice(0, 3)}</span></span>
+      ${futuro ? `<b class="num muted">—</b><span class="small muted">Aún no ha empezado</span>` : `<b class="num">${eur(Math.abs(val))}</b><span class="small ${val >= 0 ? "" : "ok"}">${val >= 0 ? "a pagar" : "a compensar"}${esActual ? " si sigue así" : ""}</span>`}
+      <span class="tiny muted">Plazo: ${PLAZO[k]}${k === 4 ? " de " + (y + 1) : ""}${esActual ? " · en curso" : futuro ? "" : " · cerrado"}</span></button>`;
+  }).join("");
+  const d = ivaDe(mesesQ(y, q)), esActual = y === ya.y && q === ya.q;
+  const semanas = esActual ? Math.max(1, Math.round((1 - ya.frac) * 13)) : 0, proy = esActual ? d.res / ya.frac : d.res;
+  const fila = (t, sub, base, iv, neg) => `<tr><td>${t}${sub ? `<div class="tiny muted">${sub}</div>` : ""}</td><td class="r num muted">${base == null ? "—" : eur(base)}</td><td class="r num">${neg ? "−" : ""}${eur(iv)}</td></tr>`;
+  return `<div class="between mt" style="flex-wrap:wrap;gap:10px"><div class="row"><button class="btn sm outline" data-iy="-1" aria-label="Año anterior">${I("back")}</button><b style="font-size:16px;min-width:90px;text-align:center">${y}</b><button class="btn sm outline" data-iy="1" aria-label="Año siguiente" ${y >= ya.y ? "disabled" : ""}>${I("next")}</button></div><span class="small muted">IVA de las ventas (10 %) menos el IVA de lo que pagas</span></div>
+    <div class="iva-qs mt">${cards}</div>
+    <div class="gx-grid mt"><div class="card pad0"><div class="card-h" style="padding:18px 20px 0"><h2>${q}.º trimestre de ${y}</h2><span class="tiny muted">${mesesQ(y, q).map((m) => MESES[+m.slice(5) - 1]).join(", ")}</span></div>
+      <table class="tbl esc-t"><thead><tr><th>Concepto</th><th class="r">Base</th><th class="r">IVA</th></tr></thead><tbody>
+      ${fila("IVA de las ventas", "Cierres de caja · 10 %", d.ventas / (1 + IVA_VENTAS / 100), d.rep)}
+      ${fila("Compras a proveedores", d.estim ? "Con factura cuando la hay; si no, se estima un 10 % sobre los albaranes" : "Según las facturas", d.provB, d.prov, true)}
+      ${fila("Gastos fijos", "Alquiler, luz, programas…", null, d.fij, true)}
+      ${fila("Gastos del día", "Con factura a nombre del restaurante", null, d.dia, true)}
+      </tbody><tfoot><tr><td>${d.res >= 0 ? "A pagar" : "A compensar"}${esActual ? " hasta hoy" : ""}</td><td></td><td class="r num">${eur(Math.abs(d.res))}</td></tr></tfoot></table>
+      <p class="tiny muted" style="padding:0 20px 16px">Cálculo orientativo con los datos de la app (caja, albaranes, facturas y gastos). El importe exacto lo calcula tu gestoría en el modelo 303.</p></div>
+      <div style="display:flex;flex-direction:column;gap:20px;min-width:0">
+        ${esActual ? `<div class="card"><small class="muted">Si el trimestre sigue igual</small><div class="num" style="font-family:var(--serif);font-size:42px;font-weight:600;line-height:1.1;margin:4px 0">${eur(Math.max(0, proy))}</div><p class="small muted" style="margin:0">${proy > 0 ? `a pagar antes del ${PLAZO[q]}. Para que no te pille, aparta unos <b style="color:var(--ink)">${eur(Math.max(0, proy - d.res) / semanas)}</b> a la semana.` : "No tendrías que pagar: compensas para el siguiente trimestre."}</p></div>` : ""}
+        <div class="card"><div class="card-h"><h2>Mes a mes</h2></div><table class="tbl esc-t"><tbody>${mesesQ(y, q).map((m) => { const x = ivaDe([m]); return `<tr><td>${MESES[+m.slice(5) - 1]}</td><td class="r num muted">ventas ${eur(x.ventas)}</td><td class="r num"><b>${eur(x.res)}</b></td></tr>`; }).join("")}</tbody></table></div>
+      </div></div>`;
+}
 function rango(ref, modo = GP.modo) {
   if (modo === "dia") return [ref, ref];
   if (modo === "semana") { const l = lunesDe(ref); return [l, addDays(l, 6)]; }
@@ -754,7 +889,6 @@ function gastos() {
       <div class="vbars" style="height:200px">${serie.map((s, i) => `<button class="vb ${i === 7 ? "today" : ""}" data-gp="${s.ref}" style="background:none;border:0;padding:0;cursor:pointer"><b class="num" style="font-size:11px">${s.v ? Math.round(s.v).toLocaleString("es-ES") + " €" : ""}</b><i style="height:${Math.max(3, (s.v / mx) * 140)}px"></i><span>${lbl(s)}</span></button>`).join("")}</div></div>
   </div>
   ${comparativaMeses()}
-  <div class="card pad0 mt"><div class="card-h" style="padding:18px 20px 0"><h2>Gastos a mano</h2><button class="btn sm" data-gnew="1">${I("plus")} Añadir gasto</button></div>${gm.length ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th class="r">Importe</th></tr></thead><tbody>${gm.map((g) => `<tr class="click" data-gma="${g.id}"><td>${fechaCorta(g.fecha)}</td><td><b>${esc(g.concepto)}</b>${g.nota ? ` <span class="small muted">· ${esc(g.nota)}</span>` : ""}</td><td>${esc(g.categoria)}</td><td class="r num"><b>${eur(g.importe)}</b></td></tr>`).join("")}</tbody></table>` : `<p class="muted small" style="padding:0 20px 18px">Luz, agua, alquiler, un arreglo, una compra en el súper sin albarán… Lo que no llegue con albarán, apúntalo aquí y se suma al gasto.</p>`}</div>
   <div class="card pad0 mt"><div class="card-h" style="padding:18px 20px 0"><h2>Albaranes del periodo</h2></div>${al.length ? `<table class="tbl"><thead><tr><th>Fecha</th><th>Proveedor</th><th>Productos</th><th>Subido por</th><th class="r">Total</th></tr></thead><tbody>${al.map((a) => `<tr class="click" data-al="${a.id}"><td>${fechaCorta(a.fecha)}</td><td><b>${esc(a.proveedor)}</b></td><td class="small muted">${a.lineas.map((l) => esc(l[0])).join(", ")}</td><td>${esc(a.por)}</td><td class="r num"><b>${eur(totAlb(a))}</b></td></tr>`).join("")}</tbody><tfoot><tr><td colspan="4">Total albaranes</td><td class="r num">${eur(al.reduce((s, x) => s + totAlb(x), 0))}</td></tr></tfoot></table>` : '<div class="empty">Sin albaranes.</div>'}</div>`;
 }
 

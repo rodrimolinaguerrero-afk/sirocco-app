@@ -353,3 +353,25 @@ tr:hover .esc-quitar,.esc-quitar:focus-visible{opacity:1}
 .cp-recordar .grow{flex:1;min-width:0}
 .cp-recordar .cp-viejo{color:#8A5E17;font-weight:600}
 .cp-recordar:hover{background:#FBF8F1}
+
+/* Gastos y facturas */
+.kg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line-2,#E6DECF);border:1px solid var(--line-2,#E6DECF);border-radius:16px;overflow:hidden}
+.kg-i{background:#fff;padding:16px 18px;display:flex;flex-direction:column;gap:4px;text-decoration:none;color:inherit}
+a.kg-i:hover{background:#FBF8F1}
+.kg-i small{font-size:12.5px;color:var(--muted,#6B7173)}
+.kg-i b{font-family:var(--serif);font-size:30px;font-weight:600;line-height:1.1}
+.kg-i span{font-size:12px;color:var(--muted,#6B7173)}
+.kg2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.kg2 small{display:block;font-size:12.5px;color:var(--muted,#6B7173)}
+.kg2 b{font-family:var(--serif);font-size:30px;font-weight:600}
+.iva-qs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.iva-q{display:flex;flex-direction:column;gap:3px;text-align:left;background:#fff;border:1px solid var(--line-2,#E6DECF);border-radius:16px;padding:16px 18px;font:inherit;color:inherit;cursor:pointer}
+.iva-q:hover{background:#FBF8F1}
+.iva-q.on{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal)}
+.iva-q.fut{opacity:.6}
+.iva-t{font-size:13px;font-weight:600}
+.iva-q b{font-family:var(--serif);font-size:28px;font-weight:600;line-height:1.15}
+.iva-q .ok{color:#2F6B3A}
+@media (max-width:1100px){.kg,.iva-qs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gx-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+@media (min-width:1300px){.gx-grid{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}

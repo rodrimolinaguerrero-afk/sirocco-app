@@ -166,7 +166,15 @@ window.SEED = function () {
     ],
     facturas: [
       { id: "fa1", proveedor: "Pescadería", mes: mesRef, importe: 441.3 },
-      { id: "fa2", proveedor: "Italiano", mes: mesRef, importe: 160.7 }
+      { id: "fa2", proveedor: "Italiano", mes: mesRef, importe: 160.7 },
+      // Gastos fijos (importe de cada pago, IVA incluido)
+      { id: "fx1", tipo: "fijo", concepto: "Alquiler del local", proveedor: "Alquiler del local", categoria: "Alquiler", importe: 2178, iva: 21, cada: 1, dia: 1, desde: "2026-01", hasta: "", mes: "2026-01" },
+      { id: "fx2", tipo: "fijo", concepto: "Luz", proveedor: "Luz", categoria: "Luz", importe: 640, iva: 21, cada: 1, dia: 8, desde: "2026-01", hasta: "", mes: "2026-01" },
+      { id: "fx3", tipo: "fijo", concepto: "Gestoría", proveedor: "Gestoría", categoria: "Gestoría", importe: 145.2, iva: 21, cada: 1, dia: 5, desde: "2026-01", hasta: "", mes: "2026-01" },
+      { id: "fx4", tipo: "fijo", concepto: "Seguro del local", proveedor: "Seguro del local", categoria: "Seguros", importe: 1140, iva: 0, cada: 12, dia: 15, desde: "2026-03", hasta: "", mes: "2026-03" },
+      { id: "fx5", tipo: "fijo", concepto: "Programa del TPV", proveedor: "Programa del TPV", categoria: "Programas y licencias", importe: 59.29, iva: 21, cada: 1, dia: 3, desde: "2026-01", hasta: "", mes: "2026-01" },
+      { id: "fx6", tipo: "fijo", concepto: "Teléfono e internet", proveedor: "Teléfono e internet", categoria: "Teléfono e internet", importe: 72.6, iva: 21, cada: 1, dia: 20, desde: "2026-01", hasta: "", mes: "2026-01" },
+      { id: "fx7", tipo: "fijo", concepto: "Basuras", proveedor: "Basuras", categoria: "Basuras e impuestos", importe: 210, iva: 0, cada: 3, dia: 10, desde: "2026-01", hasta: "", mes: "2026-01" }
     ],
     recetas: [
       { id: "e1", plato: "Paella de marisco", precio: 18.5, ingredientes: [["Arroz bomba", 90, 0], ["Gamba roja", 80, 35], ["Mejillón", 60, 45], ["Almeja", 40, 40], ["Fumet de marisco", 300, 0], ["Aceite de oliva virgen extra", 15, 0], ["Pimentón", 2, 0]] },
