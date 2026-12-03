@@ -410,3 +410,29 @@ a.kg-i:hover{background:#FBF8F1}
   .row{flex-wrap:wrap}
 }
 @media (max-width:420px){.kg,.iva-qs,.g4{grid-template-columns:minmax(0,1fr)}}
+/* ===== Móvil: tablas en fichas ===== */
+@media (max-width:700px){
+  .tbl{min-width:0}
+  .card:has(> .tbl.m-fichas),.card:has(> table.m-fichas){overflow-x:visible}
+  .tbl.m-fichas,.tbl.m-fichas tbody,.tbl.m-fichas tfoot{display:block;width:100%}
+  .tbl.m-fichas thead{display:none}
+  .tbl.m-fichas tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;padding:13px 16px;border-bottom:1px solid var(--line-2)}
+  .tbl.m-fichas tr:last-child{border-bottom:0}
+  .tbl.m-fichas td{display:block;padding:0;border:0!important;background:none!important;text-align:left!important;white-space:normal;font-size:13.5px}
+  .tbl.m-fichas td:first-child{flex:1 1 100%;font-size:15px;font-weight:600;margin-bottom:2px}
+  .tbl.m-fichas td[data-l]:not(:first-child)::before{content:attr(data-l);display:block;font-family:var(--label);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:400;margin-bottom:1px}
+  .tbl.m-fichas td.m-vacio{display:none}
+  .tbl.m-fichas td.r:last-child:not([data-l]),.tbl.m-fichas td:last-child:has(> .btn){margin-left:auto}
+  .tbl.m-fichas tbody th{display:block;flex:1 1 100%;padding:0;border:0;background:none;position:static}
+  .tbl.m-fichas tr.m-sec{padding:10px 16px 6px;background:#FCFAF6}
+  .tbl.m-fichas tr.m-sec td{flex:1 1 100%;font-size:11px;margin:0}
+  .tbl.m-fichas tfoot tr{background:#FCFAF6}
+  .tbl.m-fichas tr.click:active{background:#FBF8F2}
+  /* Cuadrante: nombre arriba y los 7 días en rejilla */
+  .tbl.m-cuad tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .tbl.m-cuad td:first-child{grid-column:1/-1}
+  .tbl.m-cuad td{padding:0!important}
+  .tbl.m-cuad .cell-in{width:100%;min-height:68px;font-size:14px!important;field-sizing:content;resize:none}
+  .content{padding:14px 12px 48px}
+  .card .tbl:not(.m-fichas) th,.card .tbl:not(.m-fichas) td{padding:10px 10px}
+}

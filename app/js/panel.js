@@ -1251,6 +1251,26 @@ function render() {
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", render);
+/* Móvil: las tablas anchas se convierten en fichas (cada fila una ficha con sus datos etiquetados) */
+function tablasMovil() {
+  $$(".content table.tbl").forEach((t) => {
+    const ths = [...t.querySelectorAll("thead th")].map((h) => h.textContent.trim());
+    if (ths.length < 5 && !t.classList.contains("esc-t")) return;
+    t.classList.add("m-fichas");
+    if (ths.length === 8 && t.querySelector("textarea.cell-in")) t.classList.add("m-cuad");
+    t.querySelectorAll("tbody tr, tfoot tr").forEach((tr) => {
+      let c = 0;
+      [...tr.children].forEach((td) => {
+        if (td.colSpan > 1 && tr.children.length === 1) { tr.classList.add("m-sec"); return; }
+        const l = ths[c] || ""; c += td.colSpan || 1;
+        if (l && !td.dataset.l) td.dataset.l = l;
+        const tx = td.textContent.trim();
+        td.classList.toggle("m-vacio", (tx === "—" || tx === "") && !td.querySelector("input,textarea,select,button,a,img,svg"));
+      });
+    });
+  });
+}
+if (window.MutationObserver) { let tm; new MutationObserver(() => { clearTimeout(tm); tm = setTimeout(tablasMovil, 30); }).observe(root, { childList: true, subtree: true }); }
 load(); render();
 setInterval(() => { if (!NUBE && !$(".scrim") && !document.activeElement.matches("input,textarea,select")) { const y = window.scrollY; render(); window.scrollTo(0, y); } }, 60000); // refresca cada minuto
 })();
