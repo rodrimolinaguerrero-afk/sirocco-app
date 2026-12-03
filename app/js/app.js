@@ -271,7 +271,12 @@ function vInicio2() {
       <div class="p2-hl">${H.dias ? `<div class="between"><span>${esc(H.dias)}</span><span></span></div>` : ""}${H.tramos.map(([a, b], i) => `<div class="between"><span class="muted">${H.tramos.length === 2 ? (i ? "Noche" : "Mediodía") : "Horario"}</span><b class="num">${a}–${b}</b></div>`).join("")}${(H.cerrado || []).length ? `<div class="between"><span class="muted">Cerrado</span><b>${H.cerrado.map((d) => DIAS_L[d]).join(", ")}</b></div>` : ""}</div></div>` : ""}
 
     <a class="cta-oro mt" href="#/reservar">${I("cal")} Reservar mesa</a>
-    <div class="sec-title"><h2>Grupos y celebraciones</h2></div>
+    ${Array.isArray(R.menusNavidad) && R.menusNavidad.length ? `<div class="sec-title"><h2>Menús de Navidad</h2></div>
+    <div class="nv">
+      <div class="nv-cab" style="background-image:url(img/navidad.jpg)"></div><p class="nv-intro">Cena de empresa, de amigos o de grupo. IVA y bebidas incluidas.</p>
+      ${R.menusNavidad.map((x, i) => `<button class="nv-it" data-nv="${i}"><span class="nv-pr num">${eur0(x.precio)}</span><span class="grow"><b>${esc(x.resumen)}</b><span>${esc(x.secciones[1][1].slice(0, 3).join(" · "))}</span></span>${I("chev")}</button>`).join("")}
+      <div class="nv-pie"><a class="btn block" href="#/reservar">${I("cal")} Reservar</a><a class="btn block outline" href="${tel}">${I("phone")} Llamar</a></div>
+    </div>` : `    <div class="sec-title"><h2>Grupos y celebraciones</h2></div>
     <div class="card tight">
       <div style="background:url(img/azulejo.jpg) center/cover;height:110px;display:flex;align-items:center;justify-content:center"><span style="background:#F4EFE4;border:3px solid var(--teal-dk);border-radius:12px;padding:10px 18px;font-family:var(--label);letter-spacing:.18em;font-size:16px;color:var(--teal)">${esc(R.grupos)}</span></div>
       <div style="padding:16px">
@@ -280,16 +285,35 @@ function vInicio2() {
       </div>
     </div>
 
+`}
     <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a></div>
   </div>`, "cliente", "#/");
   $$("[data-sug]").forEach((b) => (b.onclick = () => fotoSug(+b.dataset.sug)));
   const av = $("#anu-ver"); if (av) av.onclick = () => verAnuncio(anuncioActivo());
+  $$("[data-nv]").forEach((b) => (b.onclick = () => menuNavidad(R.menusNavidad[+b.dataset.nv])));
   document.body.classList.add("en-portada");
   const cv = $("#cv"); if (cv && "IntersectionObserver" in window) { const ob = new IntersectionObserver(([e]) => document.body.classList.toggle("en-portada", e.intersectionRatio > 0.35), { threshold: [0, 0.35, 1] }); ob.observe(cv); }
   $("#cv-mas").onclick = (e) => { e.preventDefault(); $("#hoy").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   installCard();
   // Aviso nuevo del restaurante: sale una sola vez al abrir la app
   const x = anuncioActivo(); if (x && !anuncioVisto(x.id)) setTimeout(() => { if (location.hash.replace("#", "") in { "": 1, "/": 1 } && !$(".p2-fv,.anu-pop")) verAnuncio(x); }, 600);
+}
+
+/* ----- Menús de Navidad ----- */
+function menuNavidad(x) {
+  const tel = "tel:+34" + R.telefonos[0].replace(/ /g, "");
+  sheet(`<div class="nv-carta"><div class="nv-t1">Menú de grupo</div><div class="nv-t2">Navidad</div>
+    ${x.secciones.map(([t, l, nota]) => `<div class="nv-sec"><div class="nv-h">${esc(t)}</div>${l.map((p) => `<div class="nv-p">${esc(p)}</div>`).join("")}${nota ? `<div class="nv-nota">(${esc(nota)})</div>` : ""}</div>`).join("")}
+    <div class="nv-precio num">${eur0(x.precio)}</div><div class="nv-iva">IVA incluido</div></div>
+    <div class="stack mt"><a class="btn block" href="#/reservar">${I("cal")} Reservar para un grupo</a>
+    <div class="grid2"><a class="btn outline" href="${tel}">${I("phone")} Llamar</a><button class="btn outline" id="nv-sh">${I("share")} Compartir</button></div></div>`, (sh) => {
+    $$("a[href^='#/']", sh).forEach((a) => a.addEventListener("click", () => closeSheet()));
+    $("#nv-sh", sh).onclick = () => {
+      const en = window.I18N && I18N.lang() === "en", url = location.origin + location.pathname;
+      const t = `${R.nombre} · Menú de grupo Navidad ${eur0(x.precio)} (IVA y bebidas incluidas)\n\n` + x.secciones.map(([h, l]) => `${h.toUpperCase()}\n` + l.map((p) => "• " + p).join("\n")).join("\n\n") + `\n\nReservas: ${url}`;
+      void en; if (navigator.share) navigator.share({ title: R.nombre, text: t }).catch(() => {}); else window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank");
+    };
+  });
 }
 
 /* ----- Avisos del restaurante a los clientes ----- */

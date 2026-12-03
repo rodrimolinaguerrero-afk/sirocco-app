@@ -3,15 +3,15 @@
    Solo cambia colores, sombras y texturas: la estructura es la común.
    =========================================================== */
 :root{
-  /* Colores de la web de Sirocco (siroccotorrevieja.com) */
-  --teal:#35712B; --teal-2:#2B5E23; --teal-soft:#E9F1E4; --teal-rgb:53,113,43;
+  /* Colores de Sirocco: turquesa del azulejo (botones), crema y gris de su web, oro de sus menús */
+  --teal:#11666B; --teal-2:#0B5559; --teal-soft:#E3EFEF; --teal-rgb:17,102,107;
   --teal-dk:#2B2B2B; --teal-dk-rgb:43,43,43;
-  --sand:#6E9A5E; --sand-soft:#EEF3E6;
+  --sand:#B79C6A; --sand-soft:#F3EDE0;
   --cream:#FFFCF3; --line:#E8E3D5; --line-2:#F0ECE0;
   --ink:#2B2B2B; --ink-2:#3B373E; --muted:#54595F;
-  --night:#212121; --night-2:#2B2B2B; --acento-nav:#A8C98F;
-  --oro:linear-gradient(135deg,#D6E8C6 0%,#A8C98F 60%,#D6E8C6 100%);
-  --oro-claro:#B9D7A3; --sobre-oro:#2B2B2B;
+  --night:#212121; --night-2:#2B2B2B; --acento-nav:#7FC3C6;
+  --oro:linear-gradient(135deg,#EADBB6 0%,#C9AE78 50%,#EADBB6 100%);
+  --oro-claro:#D9C59B; --sobre-oro:#2B2B2B;
   --sh:0 1px 0 rgba(43,43,43,.04),0 18px 30px -18px rgba(43,43,43,.32);
 }
 /* Papel con grano fino */
@@ -28,13 +28,13 @@ html,body{background:#E7DED3}
 /* Portada: botón principal crema sobre burdeos */
 .cv{background:var(--teal-dk)}
 .cv-cta{color:var(--teal-dk)}
-.cv-frame{border-color:rgba(185,215,163,.35)}
+.cv-frame{border-color:rgba(217,197,155,.35)}
 .cv-shade{background:linear-gradient(180deg,rgba(22,22,22,.55) 0%,rgba(22,22,22,.06) 26%,rgba(22,22,22,.14) 48%,rgba(22,22,22,.8) 74%,rgba(22,22,22,.95) 100%)}
 /* Botones principales con un poco de relieve */
 .btn:not(.outline):not(.light):not(.ghost):not(.olive){box-shadow:0 10px 22px -12px rgba(43,43,43,.6),inset 0 1px 0 rgba(255,255,255,.12)}
 /* Panel: barra lateral burdeos noche */
 .side{background:linear-gradient(180deg,#2B2B2B,#1A1A1A)}
-.side nav a.on{background:rgba(185,215,163,.12)}
+.side nav a.on{background:rgba(217,197,155,.12)}
 .topbar{background:rgba(255,252,243,.92)}
 
 /* ===========================================================
@@ -78,7 +78,7 @@ html,body{background:#E7DED3}
 }
 
 /* Botón "Reservar mesa": verde botella con letras doradas y filete de latón */
-.cta-oro{background:var(--teal);color:#FFFCF3;outline:1px solid rgba(255,252,243,.45);outline-offset:-5px;box-shadow:0 14px 28px -14px rgba(53,113,43,.7)}
+.cta-oro{background:var(--teal);color:#FFFCF3;outline:1px solid #D9C59B;outline-offset:-5px;box-shadow:0 14px 28px -14px rgba(17,102,107,.7)}
 /* Portada con foto propia (mesa con el nombre grabado): la foto ocupa la parte de arriba
    para que se vea la tabla, y abajo funde con el verde */
 .cv-img.propia{height:51%;bottom:auto;object-position:60% 100%;-webkit-mask-image:linear-gradient(180deg,#000 80%,transparent 100%);mask-image:linear-gradient(180deg,#000 80%,transparent 100%)}
@@ -88,5 +88,5 @@ html,body{background:#E7DED3}
 .cv-name.cv-logo img{height:62px;width:auto;margin:0 auto;filter:drop-shadow(0 2px 10px rgba(0,0,0,.35))}
 /* Letra de la web de Sirocco para los títulos pequeños */
 .eyebrow,.cv-tag,.cv-est,.hoy-fecha,.sg-e{font-family:"Pathway Gothic One","Arial Narrow",sans-serif}
-.cv-rule{background:#A8C98F}
-.cv-frame{border-color:rgba(185,215,163,.35)}
+.cv-rule{background:#D9C59B}
+.cv-frame{border-color:rgba(217,197,155,.35)}
