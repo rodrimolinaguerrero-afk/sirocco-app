@@ -1044,8 +1044,11 @@ function vPanel() {
   const mal = cuadre(mesActivo()).filter((c) => c.estado !== "ok").length;
   const avisos = S.avisos.filter((a) => a.para === "dueno" || a.para === "todos").slice(0, 6);
   const hr = new Date().getHours();
+  const lunH = addDays(today(), -weekdayIdx(today())), semC = (c) => { const d = c.creado ? iso(new Date(c.creado)) : today(); return addDays(d, -weekdayIdx(d)); };
+  const cpN = (l) => S.compra.filter((c) => (c.lista || "compra") === l && !c.hecho && semC(c) <= lunH).length, cpViejo = S.compra.filter((c) => !c.hecho && semC(c) < lunH).length;
   page(`${demoBar()}${top(hr < 14 ? "Buenos días" : hr < 21 ? "Buenas tardes" : "Buenas noches", fechaLarga(today()), { right: `<button class="icon-btn" data-act="logout" aria-label="Cerrar sesión">${I("logout")}</button>` })}
   <div class="wrap">
+    ${cpN("compra") + cpN("pedidos") ? `<a class="card" href="#/e/compra${cpN("compra") ? "" : "?l=pedidos"}" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;border-left:3px solid #B98A3A;margin-bottom:12px;padding:14px 16px"><span style="color:#8A5E17;display:flex">${I("cart")}</span><span style="flex:1;min-width:0"><b>Lista de la compra</b><span class="small muted" style="display:block">${[cpN("compra") ? `${cpN("compra")} por comprar` : "", cpN("pedidos") ? `${cpN("pedidos")} por pedir` : ""].filter(Boolean).join(" · ")}${cpViejo ? ` · <b style="color:#8A5E17">${cpViejo} de semanas anteriores</b>` : ""}</span></span>${I("chev")}</a>` : ""}
     <div class="grid2">
       <a class="stat teal" href="#/e/reservas" style="text-decoration:none"><small>Reservas hoy</small><b class="num">${rs.length}</b><div class="tiny" style="opacity:.8;margin-top:6px">${rs.reduce((a, r) => a + r.pax, 0)} comensales</div></a>
       <a class="stat" href="#/d/personal" style="text-decoration:none;color:inherit"><small>Trabajando ahora</small><b class="num">${dentro.length}</b><div class="tiny muted" style="margin-top:6px">${dentro.map((u) => esc(u.nombre)).join(", ") || "Nadie ha fichado"}</div></a>

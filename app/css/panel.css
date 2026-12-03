@@ -348,3 +348,8 @@ tr:hover .esc-quitar,.esc-quitar:focus-visible{opacity:1}
 .cp-flecha:disabled{opacity:.3;cursor:default}
 .cp-atras{margin:12px 0 2px;font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8A5E17}
 .cp-atras.neutro{color:var(--muted,#6B7173)}
+.cp-recordar{display:flex;align-items:center;gap:14px;padding:14px 18px;margin-bottom:20px;border-radius:14px;background:#fff;border:1px solid var(--line-2,#E6DECF);border-left:3px solid #B98A3A;text-decoration:none;color:var(--ink);font-size:14.5px}
+.cp-recordar svg{width:20px;height:20px;color:#8A5E17;flex:none}
+.cp-recordar .grow{flex:1;min-width:0}
+.cp-recordar .cp-viejo{color:#8A5E17;font-weight:600}
+.cp-recordar:hover{background:#FBF8F1}

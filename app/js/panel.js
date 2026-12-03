@@ -219,7 +219,9 @@ function vResumen() {
   const maxP = Math.max(8, ...paxDia);
   const recs = S.recetas.map((r) => ({ r, c: costeReceta(r) })).sort((a, b) => b.c.fc - a.c.fc);
   const avisos = S.avisos.slice(0, 6);
+  const cpC = compraDatosHoy("compra"), cpP = compraDatosHoy("pedidos");
   shell("resumen", "Mi negocio", `
+  ${cpC.n + cpP.n ? `<a class="cp-recordar" href="#compra">${I("cart")}<span class="grow"><b>Tienes cosas en la lista de la compra.</b> ${[cpC.n ? `${cpC.n} por comprar` : "", cpP.n ? `${cpP.n} por pedir` : ""].filter(Boolean).join(" · ")}${cpC.atras + cpP.atras ? ` · <span class="cp-viejo">${cpC.atras + cpP.atras} de semanas anteriores</span>` : ""}</span><span class="link">Ver la lista →</span></a>` : ""}
   <div class="g g4">
     <a class="card kpi teal" href="#reservas" style="text-decoration:none"><span class="ic">${I("cal")}</span><small>Reservas hoy</small><b class="num">${rs.length}</b><div class="sub">${pax} comensales${pendientes().length ? ` · ${pendientes().length} por confirmar` : ""}</div></a>
     <a class="card kpi" href="#personal" style="text-decoration:none;color:inherit"><span class="ic">${I("clock")}</span><small>Trabajando ahora</small><b class="num">${dentro.length}<span style="font-size:22px;color:var(--muted)"> / ${equipo().length}</span></b><div class="sub">${dentro.map((u) => esc(u.nombre)).join(", ") || "Nadie ha fichado aún"}</div></a>
@@ -941,6 +943,8 @@ function compraDatos(l = CL) {
   const atras = CW ? [] : S.compra.filter((c) => (c.lista || "compra") === l && !c.hecho && semDe(c) < lun).sort((a, b) => (a.creado || 0) - (b.creado || 0));
   return { lun, dom, atras, pend: S.compra.filter((c) => deL(c) && !c.hecho).reverse(), hechos: S.compra.filter((c) => deL(c) && c.hecho) };
 }
+// Para el recordatorio de "Mi negocio": lo pendiente de esta semana y lo que se quedó de semanas anteriores
+function compraDatosHoy(l) { const w = CW; CW = 0; const d = compraDatos(l); CW = w; return { n: d.pend.length + d.atras.length, atras: d.atras.length }; }
 function compraHTML(compacta) {
   const { lun, dom, atras, pend, hechos } = compraDatos();
   const n = (l) => { const d = compraDatos(l); return CW ? d.pend.length : d.pend.length + d.atras.length; };
