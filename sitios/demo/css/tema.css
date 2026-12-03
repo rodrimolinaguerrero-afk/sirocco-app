@@ -80,3 +80,7 @@ html,body{background:#E7DED3}
 
 /* Botón "Reservar mesa": verde botella con letras doradas y filete de latón */
 .cta-oro{background:var(--teal-dk);color:var(--oro-claro);outline:1px solid var(--sand);outline-offset:-5px;box-shadow:0 14px 28px -14px rgba(29,51,40,.7)}
+/* Portada con foto propia (mesa con el nombre grabado): la foto ocupa la parte de arriba
+   para que se vea la tabla, y abajo funde con el verde */
+.cv-img.propia{height:51%;bottom:auto;object-position:60% 100%;-webkit-mask-image:linear-gradient(180deg,#000 80%,transparent 100%);mask-image:linear-gradient(180deg,#000 80%,transparent 100%)}
+.cv-img.propia ~ .cv-shade{background:linear-gradient(180deg,rgba(14,30,22,.62) 0%,rgba(14,30,22,.12) 22%,rgba(14,30,22,0) 38%,rgba(14,30,22,.35) 50%,rgba(14,30,22,.95) 58%,#13221A 100%)}

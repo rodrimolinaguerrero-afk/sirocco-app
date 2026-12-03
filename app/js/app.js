@@ -225,7 +225,7 @@ function vInicio2() {
   const lista = (t, a) => a.length ? `<div><div class="eyebrow">${t}</div>${a.map((x) => `<div class="p2-plato">${esc(x)}</div>`).join("")}</div>` : "";
   page(`
   <section class="cv" id="cv">
-    <img class="cv-img" src="${R.hero}" alt="" draggable="false">
+    <img class="cv-img${R.portadaFoto ? " propia" : ""}" src="${R.portadaFoto || R.hero}" alt="" draggable="false">
     <div class="cv-shade" aria-hidden="true"></div><div class="cv-frame" aria-hidden="true"></div>
     <div class="cv-top hero-top"><span class="cv-est">${esc(R.localidad)}</span></div>
     <div class="cv-bottom">
