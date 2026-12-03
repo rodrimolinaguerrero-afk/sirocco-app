@@ -375,3 +375,38 @@ a.kg-i:hover{background:#FBF8F1}
 @media (max-width:1100px){.kg,.iva-qs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .gx-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
 @media (min-width:1300px){.gx-grid{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}}
+
+/* ---------- Panel en el móvil ---------- */
+.mbar,.side-scrim{display:none}
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr}
+  .side{position:fixed;left:0;top:0;bottom:0;width:min(300px,84vw);height:100%;z-index:60;transform:translateX(-102%);transition:transform .28s ease;overflow-y:auto;box-shadow:0 0 40px rgba(0,0,0,.3)}
+  .shell.side-open .side{transform:none}
+  .shell.side-open .side-scrim{display:block;position:fixed;inset:0;z-index:55;background:rgba(10,18,18,.45)}
+  .mbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;padding-top:calc(10px + env(safe-area-inset-top));background:var(--paper,#fff);border-bottom:1px solid var(--line)}
+  .mbar-logo .wordmark span{font-size:22px}.mbar-logo .wordmark small{display:none}.mbar-logo img{height:30px;width:auto}
+  .mbar-btn{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:#fff;font:600 14px inherit;color:var(--ink)}
+  .mbar-btn svg{width:20px;height:20px}
+  .demo{padding:8px 16px;flex-wrap:wrap;gap:6px}
+  .topbar{position:static;padding:14px 16px;flex-wrap:wrap}
+  .topbar h1{font-size:26px}
+  .topbar .date{display:none}
+  .content{padding:16px 16px 48px}
+  .g2,.g3,.g21,.g12,.esc-grid,.gx-grid{grid-template-columns:minmax(0,1fr)!important}
+  .g4,.kg,.iva-qs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .seg{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .seg::-webkit-scrollbar{display:none}
+  .seg button{flex:none;white-space:nowrap}
+  .card{min-width:0}
+  .card:has(> .tbl),.card:has(> table){overflow-x:auto}
+  .tbl{min-width:520px}
+  .esc-t{min-width:0}
+  .scrim{align-items:flex-end;padding:0}
+  .modal{width:100%;max-height:92vh;border-radius:20px 20px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+  .modal .g2{grid-template-columns:minmax(0,1fr)}
+  .al-lin{grid-template-columns:minmax(0,1fr) 64px 72px 72px 36px}
+  input,select,textarea{font-size:16px!important}
+  .kg-i b,.kg2 b,.iva-q b{font-size:24px}
+  .row{flex-wrap:wrap}
+}
+@media (max-width:420px){.kg,.iva-qs,.g4{grid-template-columns:minmax(0,1fr)}}

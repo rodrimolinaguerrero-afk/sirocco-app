@@ -70,7 +70,7 @@ const P = {
   chart: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/>',
   bag: '<path d="M5 8h14l-1 13H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
   insta: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".9" fill="currentColor"/>',
-  chev: '<path d="m9 5 7 7-7 7"/>', back: '<path d="M15 5 8 12l7 7"/>',
+  chev: '<path d="m9 5 7 7-7 7"/>', chevd: '<path d="m6 9 6 6 6-6"/>', back: '<path d="M15 5 8 12l7 7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   share: '<path d="M12 3v12M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>',
@@ -139,6 +139,7 @@ function top(title, sub = "", { back = "", right = "" } = {}) {
 }
 if (window.I18N) I18N.extra = () => { const o = Object.assign({}, (S && S.menuDia && S.menuDia.tr) || {}); ((S && Array.isArray(S.sugerencias) && S.sugerencias) || []).concat((S && Array.isArray(S.anuncios) && S.anuncios) || []).forEach((x) => x.tr && Object.assign(o, x.tr)); return o; }; // traducción del menú del día y sugerencias
 function page(html, kind, active) {
+  document.body.classList.remove("en-portada");
   app.innerHTML = `<div class="view">${html}</div>${kind ? tabbar(kind, active) : ""}`; window.scrollTo(0, 0);
   // Idioma (solo en la parte del cliente): botón ES/EN arriba y traducción de la pantalla
   if (window.I18N && I18N.activo()) {
@@ -212,22 +213,26 @@ function vInicio2() {
   const m = S.menuDia, est = estadoLocal(), H = R.horarioLocal, sug = sugVisibles();
   const tel = "tel:+34" + R.telefonos[0].replace(/ /g, "");
   const lista = (t, a) => a.length ? `<div><div class="eyebrow">${t}</div>${a.map((x) => `<div class="p2-plato">${esc(x)}</div>`).join("")}</div>` : "";
-  const acc = [[tel, "phone", "Llamar", ""], [R.mapa, "pin", "Ubicación", ' target="_blank" rel="noopener"'], [R.pedidos ? "#/llevar" : "#/info", "bag", "Para llevar", ""],
-    R.instagram ? [`https://instagram.com/${R.instagram}`, "insta", "Instagram", ' target="_blank" rel="noopener"'] : ["", "share", "Compartir", ' data-act="share-app"']];
   page(`
-  <section class="hero p2-hero" style="background-image:url(${R.hero})">
-    <div class="hero-top"><span class="pill">${I("pin").replace("<svg", '<svg width="14" height="14"')} ${esc(R.localidad)}</span></div>
-    <div class="hero-body">
-      ${est ? `<span class="p2-estado ${est.on ? "on" : ""}"><i></i>${est.txt}</span>` : ""}
-      <div class="hero-logo">${logoHTML("light")}</div>
-      <p>${esc(R.calle)} · ${esc(R.localidad)}</p>
-      <div class="grid2"><a class="btn light" href="#/reservar">${I("cal")} Reservar</a><a class="btn outline on-dark" href="#/carta">${I("book")} Ver la carta</a></div>
+  <section class="cv" id="cv">
+    <img class="cv-img" src="${R.hero}" alt="" draggable="false">
+    <div class="cv-shade" aria-hidden="true"></div><div class="cv-frame" aria-hidden="true"></div>
+    <div class="cv-top hero-top"><span class="cv-est">${esc(R.localidad)}</span></div>
+    <div class="cv-bottom">
+      ${est ? `<span class="cv-estado ${est.on ? "on" : ""}"><i></i>${est.txt}</span>` : ""}
+      <span class="cv-rule" aria-hidden="true"></span>
+      <h1 class="cv-name">${esc(R.nombre)}</h1>
+      <span class="cv-tag">${esc(R.lema || "")}</span>
+      <a class="cv-addr" href="${R.mapa}" target="_blank" rel="noopener">${esc(R.calle)} · ${esc(R.localidad)}</a>
+      <div class="cv-btns"><a class="cv-cta" href="#/reservar">Reservar mesa</a>
+        <div class="cv-row"><a class="cv-cta ghost" href="#/menu">Menú del día</a><a class="cv-cta ghost" href="${tel}">Llamar</a></div></div>
+      <nav class="cv-links" aria-label="Secciones"><a href="#/carta">Carta</a>${R.pedidos ? `<a href="#/llevar">Para llevar</a>` : ""}<a href="#/info">Contacto</a></nav>
+      <a class="cv-mas" href="#hoy" id="cv-mas"><span>Hoy en la casa</span>${I("chevd")}</a>
     </div>
   </section>
-  <div class="wrap">
+  <div class="wrap" id="hoy">
     <div id="install"></div>
     ${misReservas().map((r) => `<a href="#/reservar" class="card mt" style="display:block;text-decoration:none;color:inherit"><div class="between"><div class="eyebrow">Tu reserva</div>${estadoReserva(r)}</div><h3 style="margin-top:6px">${esc(fechaLarga(r.fecha))} · ${r.hora}</h3><div class="small muted">${r.pax} ${r.pax === 1 ? "persona" : "personas"} · ${r.zona === "terraza" ? "Terraza" : "Salón"}${r.estado === "pendiente" ? " · Te avisaremos por WhatsApp" : ""}</div></a>`).join("")}
-    <div class="p2-acc mt">${acc.map(([h, ic, t, x]) => h ? `<a href="${h}"${x}><span class="ic">${I(ic)}</span><span>${t}</span></a>` : `<button${x}><span class="ic">${I(ic)}</span><span>${t}</span></button>`).join("")}</div>
 
     ${anuncioActivo() ? (() => { const x = anuncioActivo(); return `<button class="p2-anu mt" id="anu-ver">${x.img ? `<img src="${x.img}" alt="">` : ""}<span class="grow"><span class="p2-anu-e">${TIPO_ANU[x.tipo] || "Aviso"}</span><b>${esc(x.titulo)}</b></span>${I("chev")}</button>`; })() : ""}
     ${m.primeros.length || m.segundos.length ? `<a href="#/menu" class="p2-menu mt">
@@ -258,6 +263,9 @@ function vInicio2() {
   </div>`, "cliente", "#/");
   $$("[data-sug]").forEach((b) => (b.onclick = () => fotoSug(+b.dataset.sug)));
   const av = $("#anu-ver"); if (av) av.onclick = () => verAnuncio(anuncioActivo());
+  document.body.classList.add("en-portada");
+  const cv = $("#cv"); if (cv && "IntersectionObserver" in window) { const ob = new IntersectionObserver(([e]) => document.body.classList.toggle("en-portada", e.intersectionRatio > 0.35), { threshold: [0, 0.35, 1] }); ob.observe(cv); }
+  $("#cv-mas").onclick = (e) => { e.preventDefault(); $("#hoy").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   installCard();
   // Aviso nuevo del restaurante: sale una sola vez al abrir la app
   const x = anuncioActivo(); if (x && !anuncioVisto(x.id)) setTimeout(() => { if (location.hash.replace("#", "") in { "": 1, "/": 1 } && !$(".p2-fv,.anu-pop")) verAnuncio(x); }, 600);

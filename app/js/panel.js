@@ -53,6 +53,7 @@ const equipo = () => S.usuarios.filter((u) => u.rol !== "dueno");
 const num = (v) => parseFloat(String(v).replace(",", ".")) || 0;
 
 const P = {
+  menu2: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   wa: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.8z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1.2-1.4-1.9-1-1 .8a4 4 0 0 1-2.2-2.2l.8-1-1-1.9z"/>', cart: '<path d="M3 4h2.2l2.3 11h10.8L21 7.5H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
   camera: '<path d="M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
@@ -201,7 +202,8 @@ function shell(sec, title, body, actions = "") {
       <div class="sec">Móvil</div>
       <a href="./" target="_blank" rel="noopener">${I("mobile")}Abrir app del móvil</a></nav>
     <div class="foot"><div>Sesión: Dueño</div><button data-act="logout">${I("logout")} Cerrar sesión</button></div>
-  </aside><main class="main">
+  </aside><div class="side-scrim" data-act="menu-cerrar"></div><main class="main">
+    <div class="mbar"><span class="mbar-logo">${logoHTML("dark")}</span><button class="mbar-btn" data-act="menu-abrir" aria-label="Abrir el menú de secciones" aria-expanded="false">${I("menu2")}<span>Menú</span></button></div>
     <div class="demo"><span>${NUBE ? "BETA · conectada en tiempo real con los móviles del equipo" : "Demostración · datos de ejemplo, los mismos que la app del móvil en este navegador"}</span><span class="row" style="gap:8px">${NUBE ? `<button data-act="cero">Empezar de cero</button>` : ""}<button data-act="reset">${NUBE ? "Cargar datos de ejemplo" : "Reiniciar datos"}</button></span></div>
     ${NUBE && !S.usuarios.length ? `<div class="note warn" style="margin:16px 34px 0">${I("info")}<div><b>La base de datos está vacía.</b> Arriba a la derecha: «Empezar de cero» para meter tus datos reales, o «Cargar datos de ejemplo» para enseñarla con datos de prueba.</div></div>` : ""}
     <header class="topbar"><h1>${title}</h1><span class="date">${fechaLarga(today())}</span>${actions}</header>
@@ -1227,6 +1229,7 @@ function vConexiones() {
 /* ---------- Acciones y router ---------- */
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act;
+  if (a === "menu-abrir" || a === "menu-cerrar") { const sh = $(".shell"); const abre = a === "menu-abrir"; sh.classList.toggle("side-open", abre); const mb = $(".mbar-btn"); if (mb) mb.setAttribute("aria-expanded", abre); if (abre) { const f = $(".side nav a"); f && f.focus(); } return; }
   if (a === "logout") { if (NUBE) NUBE.salir(); else localStorage.removeItem(PKEY); render(); }
   else if (a === "cero" && NUBE) { if (b.dataset.s) { b.textContent = "Vaciando…"; const s = vacio(); s.usuarios = [{ id: "u0", nombre: "Dueño", rol: "dueno", puesto: "Dirección", pin: "0000" }]; s.horario = {}; s.completo = {}; s.sugerencias = []; s.anuncios = []; NUBE.cargarEjemplo(s).then(() => { toast("App vacía. Ahora da de alta a tu equipo"); location.hash = "#personal?t=personas"; render(); }).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borran todos los datos de prueba"; } }
   else if (a === "reset" && NUBE) { if (b.dataset.s) { b.textContent = "Cargando datos de ejemplo…"; NUBE.cargarEjemplo(SEED()).then(() => toast("Datos de ejemplo cargados")).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borra todo lo que haya"; } }
