@@ -465,3 +465,17 @@ a.kg-i:hover{background:#FBF8F1}
   .page-num{display:none}
   .flip-next .page.right,.flip-prev .page.left{animation:none}
 }
+@media (max-width:700px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .main{min-width:0;overflow-x:hidden}
+  .tot-bar{gap:8px;margin:4px 0 14px}
+  .tb{padding:12px 10px!important;border-radius:14px}
+  .tb::before{display:none}
+  .tb-t{font-size:10.5px;letter-spacing:.12em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tb-n{font-size:30px}
+  .tb-n span{display:block;font-size:11px}
+  .tb-rows{display:none}
+  .strip{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
+  .strip::-webkit-scrollbar{display:none}
+  .strip button{flex:none;width:56px}
+}
