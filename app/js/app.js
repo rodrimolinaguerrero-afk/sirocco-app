@@ -271,11 +271,10 @@ function vInicio2() {
       <div class="p2-hl">${H.dias ? `<div class="between"><span>${esc(H.dias)}</span><span></span></div>` : ""}${H.tramos.map(([a, b], i) => `<div class="between"><span class="muted">${H.tramos.length === 2 ? (i ? "Noche" : "Mediodía") : "Horario"}</span><b class="num">${a}–${b}</b></div>`).join("")}${(H.cerrado || []).length ? `<div class="between"><span class="muted">Cerrado</span><b>${H.cerrado.map((d) => DIAS_L[d]).join(", ")}</b></div>` : ""}</div></div>` : ""}
 
     <a class="cta-oro mt" href="#/reservar">${I("cal")} Reservar mesa</a>
-    ${Array.isArray(R.menusNavidad) && R.menusNavidad.length ? `<div class="sec-title"><h2>Menús de Navidad</h2></div>
-    <div class="nv">
-      <div class="nv-cab" style="background-image:url(img/navidad.jpg)"></div><p class="nv-intro">Cena de empresa, de amigos o de grupo. IVA y bebidas incluidas.</p>
-      ${R.menusNavidad.map((x, i) => `<button class="nv-it" data-nv="${i}"><span class="nv-pr num">${eur0(x.precio)}</span><span class="grow"><b>${esc(x.resumen)}</b><span>${esc(x.secciones[1][1].slice(0, 3).join(" · "))}</span></span>${I("chev")}</button>`).join("")}
-      <div class="nv-pie"><a class="btn block" href="#/reservar">${I("cal")} Reservar</a><a class="btn block outline" href="${tel}">${I("phone")} Llamar</a></div>
+    ${Array.isArray(R.menusNavidad) && R.menusNavidad.length ? `<div class="nv" style="margin-top:28px">
+      <div class="nv-cab"><div class="nv-marco"><span class="nv-ey">Cenas de grupo</span><h2>Menús de Navidad</h2><span class="nv-sub">IVA y bebida incluidos</span></div></div>
+      ${R.menusNavidad.map((x, i) => `<button class="nv-it" data-nv="${i}"><span class="nv-n">${["I", "II", "III", "IV"][i] || i + 1}</span><span class="grow"><b>${esc(x.resumen)}</b><span>${esc(x.sub || x.secciones[1][1].slice(0, 2).join(" · "))}</span></span><span class="nv-pr"><i class="num">${x.precio}</i><small>€ / pers.</small></span></button>`).join("")}
+      <div class="nv-pie"><a class="nv-res" href="#/reservar">Reservar para un grupo ${I("chev")}</a><a class="nv-tel" href="${tel}" aria-label="Llamar">${I("phone")}</a></div>
     </div>` : `    <div class="sec-title"><h2>Grupos y celebraciones</h2></div>
     <div class="card tight">
       <div style="background:url(img/azulejo.jpg) center/cover;height:110px;display:flex;align-items:center;justify-content:center"><span style="background:#F4EFE4;border:3px solid var(--teal-dk);border-radius:12px;padding:10px 18px;font-family:var(--label);letter-spacing:.18em;font-size:16px;color:var(--teal)">${esc(R.grupos)}</span></div>
