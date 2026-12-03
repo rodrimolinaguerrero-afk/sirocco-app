@@ -312,7 +312,7 @@ function vReservas() {
   let body;
   if (RV === "agenda") {
     const tira = Array.from({ length: 14 }, (_, i) => addDays(today(), i - 1));
-    body = `<div class="between" style="margin-bottom:16px;flex-wrap:wrap">${segV}
+    body = `<div class="between ag-ctl" style="margin-bottom:16px;flex-wrap:wrap">${segV}
       <div class="row"><button class="btn sm outline" data-ag="-1" aria-label="Día anterior">${I("back")}</button><input type="date" class="input" id="agd" value="${AG}" style="width:170px;min-height:34px"><button class="btn sm outline" data-ag="1" aria-label="Día siguiente">${I("next")}</button>${AG !== today() ? '<button class="link" data-ag="0">Hoy</button>' : ""}</div></div>
       <div class="full-bar"><span class="small muted">Completo:</span>${[["salon-comida", "Salón mediodía"], ["salon-cena", "Salón noche"], ["terraza-comida", "Terraza mediodía"], ["terraza-cena", "Terraza noche"]].map(([k, t]) => { const [z, tu] = k.split("-"); const on = lleno(AG, z, tu); return `<button class="fchip ${on ? "on" : ""}" data-fk="${k}" aria-pressed="${on}">${on ? I("check").replace("<svg", '<svg width="14" height="14"') + " " : ""}${t}</button>`; }).join("")}</div>
       <div class="agenda ${FLIP}">${pagina(AG, "comida")}<div class="rings" aria-hidden="true">${Array.from({ length: 14 }, () => "<i></i>").join("")}</div>${pagina(AG, "cena")}</div>

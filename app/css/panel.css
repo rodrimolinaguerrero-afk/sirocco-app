@@ -479,3 +479,10 @@ a.kg-i:hover{background:#FBF8F1}
   .strip::-webkit-scrollbar{display:none}
   .strip button{flex:none;width:56px}
 }
+@media (max-width:700px){
+  .ag-ctl{flex-direction:column;align-items:center;gap:12px}
+  .ag-ctl .row{justify-content:center;flex-wrap:nowrap}
+  .full-bar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;justify-items:stretch;margin-bottom:14px}
+  .full-bar > span{grid-column:1/-1;text-align:center}
+  .full-bar .fchip{justify-content:center;text-align:center}
+}
