@@ -1,0 +1,39 @@
+/* ===========================================================
+   Tu Restaurante (BETA) · Tema burdeos con profundidad
+   Solo cambia colores, sombras y texturas: la estructura es la común.
+   =========================================================== */
+:root{
+  --teal:#5A1A26; --teal-2:#76283A; --teal-soft:#F4E7E3; --teal-rgb:90,26,38;
+  --teal-dk:#3A121C; --teal-dk-rgb:58,18,28;
+  --sand:#B08A5A; --sand-soft:#F3E8D8;
+  --cream:#F3ECE2; --line:#E5DACE; --line-2:#EDE4D9;
+  --ink:#24161A; --ink-2:#3A2A2E; --muted:#6E6262;
+  --night:#22090F; --night-2:#2E0F17; --acento-nav:#E9D2A6;
+  --oro:linear-gradient(135deg,#E9D2A6 0%,#B08A5A 45%,#8A6A3C 55%,#E9D2A6 100%);
+  --oro-claro:#E9D2A6; --sobre-oro:#3A121C;
+  --sh:0 1px 0 rgba(58,18,28,.04),0 18px 30px -18px rgba(58,18,28,.35);
+}
+/* Papel con grano fino */
+#app,.main{background-color:var(--cream);background-image:radial-gradient(rgba(60,40,20,.05) 1px,transparent 1.2px);background-size:4px 4px}
+html,body{background:#E7DED3}
+/* Tarjetas que flotan */
+.card,.p2-sug,.p2-anu,.li,.kg,.iva-q{box-shadow:var(--sh)}
+.card{border-color:var(--line)}
+/* Menú del día con foto de fondo y precio en oro */
+.p2-menu{background:var(--teal-dk) url(../img/paella.jpg) center/cover}
+.p2-menu::before{background:linear-gradient(160deg,rgba(58,18,28,.8),rgba(58,18,28,.95))}
+.p2-precio{background:var(--oro);-webkit-background-clip:text;background-clip:text;color:transparent}
+.p2-menu .eyebrow,.p2-cols .eyebrow{color:var(--oro-claro)!important}
+/* Portada: botón principal crema sobre burdeos */
+.cv{background:var(--teal-dk)}
+.cv-cta{color:var(--teal-dk)}
+.cv-frame{border-color:rgba(233,210,166,.35)}
+.cv-shade{background:linear-gradient(180deg,rgba(40,10,18,.55) 0%,rgba(40,10,18,.06) 26%,rgba(40,10,18,.14) 48%,rgba(40,10,18,.8) 74%,rgba(40,10,18,.95) 100%)}
+/* Botones principales con un poco de relieve */
+.btn:not(.outline):not(.light):not(.ghost):not(.olive){box-shadow:0 10px 22px -12px rgba(58,18,28,.6),inset 0 1px 0 rgba(255,255,255,.12)}
+/* Panel: barra lateral burdeos noche */
+.side{background:linear-gradient(180deg,#2B0B13,#1C060B)}
+.side nav a.on{background:rgba(233,210,166,.12)}
+.topbar{background:rgba(243,236,226,.92)}
+/* Azulejo de "Grupos" con velo burdeos para que no salga verde */
+.card.tight > div[style*="azulejo"]{background:linear-gradient(rgba(58,18,28,.78),rgba(58,18,28,.78)),url(../img/azulejo.jpg) center/cover!important}

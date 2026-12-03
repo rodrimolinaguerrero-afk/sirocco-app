@@ -187,7 +187,7 @@ function vInicio() {
 
     <div class="sec-title"><h2>Menús de grupo</h2></div>
     <div class="card tight">
-      <div style="background:url(img/azulejo.jpg) center/cover;height:120px;display:flex;align-items:center;justify-content:center"><span style="background:#F4EFE4;border:3px solid #0B4246;border-radius:12px;padding:10px 18px;font-family:var(--label);letter-spacing:.18em;font-size:17px;color:var(--teal)">${esc(R.grupos)}</span></div>
+      <div style="background:url(img/azulejo.jpg) center/cover;height:120px;display:flex;align-items:center;justify-content:center"><span style="background:#F4EFE4;border:3px solid var(--teal-dk);border-radius:12px;padding:10px 18px;font-family:var(--label);letter-spacing:.18em;font-size:17px;color:var(--teal)">${esc(R.grupos)}</span></div>
       <div style="padding:16px">
         <p class="small muted" style="margin:0 0 12px">Comidas y cenas para grupos. Pregúntanos por los menús y las fechas libres.</p>
         <div class="grid2"><a class="btn small outline" href="tel:+34${R.telefonos[0].replace(/ /g, "")}">${I("phone")} Pedir info</a><button class="btn small" data-act="share-grupo">${I("share")} Compartir</button></div>
@@ -230,29 +230,32 @@ function vInicio2() {
       <a class="cv-mas" href="#hoy" id="cv-mas"><span>Hoy en la casa</span>${I("chevd")}</a>
     </div>
   </section>
-  <div class="wrap" id="hoy">
-    <div id="install"></div>
-    ${misReservas().map((r) => `<a href="#/reservar" class="card mt" style="display:block;text-decoration:none;color:inherit"><div class="between"><div class="eyebrow">Tu reserva</div>${estadoReserva(r)}</div><h3 style="margin-top:6px">${esc(fechaLarga(r.fecha))} · ${r.hora}</h3><div class="small muted">${r.pax} ${r.pax === 1 ? "persona" : "personas"} · ${r.zona === "terraza" ? "Terraza" : "Salón"}${r.estado === "pendiente" ? " · Te avisaremos por WhatsApp" : ""}</div></a>`).join("")}
-
-    ${anuncioActivo() ? (() => { const x = anuncioActivo(); return `<button class="p2-anu mt" id="anu-ver">${x.img ? `<img src="${x.img}" alt="">` : ""}<span class="grow"><span class="p2-anu-e">${TIPO_ANU[x.tipo] || "Aviso"}</span><b>${esc(x.titulo)}</b></span>${I("chev")}</button>`; })() : ""}
-    ${m.primeros.length || m.segundos.length ? `<a href="#/menu" class="p2-menu mt">
+  <section class="hoy-cab" id="hoy" style="--foto:url(${R.hero})"><div class="hoy-cab-in"><span class="hoy-fecha">${esc(fechaLarga(today()))}</span><h2>Hoy en la casa</h2></div></section>
+  <div class="wrap hoy-wrap">
+    ${m.primeros.length || m.segundos.length ? `<a href="#/menu" class="p2-menu">
       <div class="between" style="align-items:flex-start"><div><div class="eyebrow" style="color:#E3C48E">Menú del día</div><div class="small" style="opacity:.8;margin-top:2px">${m.fecha === today() ? "Hoy" : "Último publicado: " + esc(fechaLarga(m.fecha))}</div></div><b class="p2-precio">${eur(m.precio)}</b></div>
       <div class="p2-cols">${lista("Primeros", m.primeros)}${lista("Segundos", m.segundos)}</div>
       ${m.incluye ? `<div class="p2-incl">${esc(m.incluye)}</div>` : ""}
     </a>` : ""}
+    <div id="install"></div>
+    ${misReservas().map((r) => `<a href="#/reservar" class="card mt" style="display:block;text-decoration:none;color:inherit"><div class="between"><div class="eyebrow">Tu reserva</div>${estadoReserva(r)}</div><h3 style="margin-top:6px">${esc(fechaLarga(r.fecha))} · ${r.hora}</h3><div class="small muted">${r.pax} ${r.pax === 1 ? "persona" : "personas"} · ${r.zona === "terraza" ? "Terraza" : "Salón"}${r.estado === "pendiente" ? " · Te avisaremos por WhatsApp" : ""}</div></a>`).join("")}
+
+    ${anuncioActivo() ? (() => { const x = anuncioActivo(); return `<button class="p2-anu mt" id="anu-ver">${x.img ? `<img src="${x.img}" alt="">` : ""}<span class="grow"><span class="p2-anu-e">${TIPO_ANU[x.tipo] || "Aviso"}</span><b>${esc(x.titulo)}</b></span>${I("chev")}</button>`; })() : ""}
 
     ${sug.length ? `<div class="sec-title"><h2>Sugerencias de hoy</h2><a href="#/carta">Toda la carta</a></div>
     <p class="small muted" style="margin:-6px 0 10px">Fuera de carta · las cambia la cocina cada día</p>
-    <div class="p2-sugs">${sug.map((x, i) => `<button class="p2-sug" data-sug="${i}"><span class="p2-th"><img src="${x.img}" alt="" loading="lazy"><em>Foto</em></span><span class="grow"><b>${esc(x.n)}</b>${x.d ? `<span class="small muted">${esc(x.d)}</span>` : ""}<span class="p2-ver">Ver foto ›</span></span><b class="p2-p">${eur0(x.p)}</b></button>`).join("")}</div>`
+    <div class="p2-sugs">${sug.map((x, i) => i === 0 ? `<button class="sg-big" data-sug="${i}"><img src="${x.img}" alt="" loading="lazy"><span class="sg-sombra"></span><span class="sg-precio">${eur0(x.p)}</span><span class="sg-txt"><span class="sg-e">Fuera de carta</span><b>${esc(x.n)}</b>${x.d ? `<span>${esc(x.d)}</span>` : ""}</span></button>` : "").join("")}
+    ${sug.length > 1 ? `<div class="sg-grid">${sug.slice(1).map((x, k) => `<button class="sg-mini" data-sug="${k + 1}"><img src="${x.img}" alt="" loading="lazy"><span class="sg-mini-bd"><b>${esc(x.n)}</b><span>${eur0(x.p)}${x.d ? " · " + esc(x.d) : ""}</span></span></button>`).join("")}</div>` : ""}</div>`
     : `<div class="sec-title"><h2>De nuestra cocina</h2><a href="#/carta">Carta</a></div>
     <div class="rail">${R.destacados.map(([n, img, p, d]) => `<a class="dish" href="#/carta" style="text-decoration:none;color:inherit"><div class="ph" style="background-image:url(${img})"></div><div class="bd"><div class="between" style="align-items:flex-start"><b>${n}</b><span class="price">${eur0(p)}</span></div><div class="small muted">${d}</div></div></a>`).join("")}</div>`}
 
     ${H ? `<div class="card mt p2-hor"><div class="between"><h2 class="serif" style="font-size:24px;margin:0">Horario</h2>${est ? `<span class="badge ${est.on ? "ok" : ""}">${est.on ? "Abierto ahora" : "Cerrado ahora"}</span>` : ""}</div>
       <div class="p2-hl">${H.dias ? `<div class="between"><span>${esc(H.dias)}</span><span></span></div>` : ""}${H.tramos.map(([a, b], i) => `<div class="between"><span class="muted">${H.tramos.length === 2 ? (i ? "Noche" : "Mediodía") : "Horario"}</span><b class="num">${a}–${b}</b></div>`).join("")}${(H.cerrado || []).length ? `<div class="between"><span class="muted">Cerrado</span><b>${H.cerrado.map((d) => DIAS_L[d]).join(", ")}</b></div>` : ""}</div></div>` : ""}
 
+    <a class="cta-oro mt" href="#/reservar">${I("cal")} Reservar mesa</a>
     <div class="sec-title"><h2>Grupos y celebraciones</h2></div>
     <div class="card tight">
-      <div style="background:url(img/azulejo.jpg) center/cover;height:110px;display:flex;align-items:center;justify-content:center"><span style="background:#F4EFE4;border:3px solid #0B4246;border-radius:12px;padding:10px 18px;font-family:var(--label);letter-spacing:.18em;font-size:16px;color:var(--teal)">${esc(R.grupos)}</span></div>
+      <div style="background:url(img/azulejo.jpg) center/cover;height:110px;display:flex;align-items:center;justify-content:center"><span style="background:#F4EFE4;border:3px solid var(--teal-dk);border-radius:12px;padding:10px 18px;font-family:var(--label);letter-spacing:.18em;font-size:16px;color:var(--teal)">${esc(R.grupos)}</span></div>
       <div style="padding:16px">
         <p class="small muted" style="margin:0 0 12px">Comidas y cenas para grupos. Pregúntanos por los menús y las fechas libres.</p>
         <div class="grid2"><a class="btn small outline" href="${tel}">${I("phone")} Pedir info</a><button class="btn small" data-act="share-grupo">${I("share")} Compartir</button></div>
@@ -542,7 +545,7 @@ const totalPed = () => lineasPed().reduce((a, l) => a + l.t, 0);
 const unidadesPed = () => lineasPed().reduce((a, l) => a + l.q, 0);
 function cartBar() {
   const n = unidadesPed(); const b = $("#cartbar"); if (!b) return;
-  b.innerHTML = n ? `<a class="btn block" href="#/pedido" style="justify-content:space-between;padding:0 22px;box-shadow:0 10px 30px rgba(14,79,84,.35)"><span>${I("bag")} Ver pedido · ${n} ${n === 1 ? "plato" : "platos"}</span><b class="num">${eur(totalPed())}</b></a>` : "";
+  b.innerHTML = n ? `<a class="btn block" href="#/pedido" style="justify-content:space-between;padding:0 22px;box-shadow:0 10px 30px rgba(var(--teal-rgb),.35)"><span>${I("bag")} Ver pedido · ${n} ${n === 1 ? "plato" : "platos"}</span><b class="num">${eur(totalPed())}</b></a>` : "";
 }
 function vLlevar() {
   if (!R.pedidos) return go("#/info");

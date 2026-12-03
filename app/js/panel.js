@@ -1183,7 +1183,7 @@ function vMenu() {
     <div class="g g2 mt"><label class="field"><span>Precio (€)</span><input class="input" id="mp" value="${String(m.precio).replace(".", ",")}"></label><label class="field"><span>Incluye</span><input class="input" id="mi" value="${esc(m.incluye)}"></label></div>
     <button class="btn olive mt" id="mok">${I("check")} Publicar menú de hoy</button>
     <p class="tiny muted">Se publica en la app de clientes. Cuando conectemos la app al servidor, también les llegará como notificación al móvil.</p></div>
-    <div class="card" style="background:var(--teal) url(img/azulejo.jpg) center/cover;padding:40px"><div style="background:#F4EFE4;border-radius:16px;padding:28px;text-align:center;border:3px solid #0B4246">
+    <div class="card" style="background:var(--teal) url(img/azulejo.jpg) center/cover;padding:40px"><div style="background:#F4EFE4;border-radius:16px;padding:28px;text-align:center;border:3px solid var(--teal-dk)">
       <div style="width:140px;margin:0 auto 10px">${logoHTML("dark")}</div><div class="eyebrow" style="color:var(--sand)">${fechaLarga(m.fecha)}</div>
       ${[["Primeros", m.primeros], ["Segundos", m.segundos], ["Postres", m.postres]].map(([t, a]) => a.length ? `<div style="margin-top:12px"><div class="eyebrow" style="font-size:12px;color:var(--sand)">${t}</div>${a.map((x) => `<div style="font-family:var(--serif);font-size:19px">${esc(x)}</div>`).join("")}</div>` : "").join("")}
       <div style="font-family:var(--serif);font-size:30px;font-weight:600;color:var(--teal);margin-top:14px">${eur(m.precio)}</div><div class="tiny muted">${esc(m.incluye)}</div></div><p class="tiny" style="color:rgba(255,255,255,.8);text-align:center;margin:12px 0 0">Así lo ven los clientes en la app</p></div></div>
