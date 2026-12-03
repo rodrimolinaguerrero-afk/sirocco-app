@@ -536,6 +536,7 @@ function vCompras(q) {
   $$("[data-gs]").forEach((b) => (b.onclick = () => { GP.ref = +b.dataset.gs ? mover(GP.ref, +b.dataset.gs) : today(); render(); }));
   $$("[data-gp]").forEach((b) => (b.onclick = () => { GP.ref = b.dataset.gp; render(); }));
   $$("[data-t]").forEach((b) => (b.onclick = () => (location.hash = "#compras?t=" + b.dataset.t)));
+  $$("[data-km]").forEach((b) => (b.onclick = () => { KMES = b.dataset.km || null; render(); }));
   $$("[data-fjn]").forEach((b) => (b.onclick = () => fijoModal(null)));
   $$("[data-fj]").forEach((tr) => (tr.onclick = () => fijoModal(S.facturas.find((x) => x.id === tr.dataset.fj))));
   $$("[data-dm]").forEach((b) => (b.onclick = () => { DMES = b.dataset.dm; render(); }));
@@ -763,21 +764,27 @@ const mesesQ = (y, q) => [0, 1, 2].map((i) => `${y}-${String((q - 1) * 3 + i + 1
 const PLAZO = { 1: "20 de abril", 2: "20 de julio", 3: "20 de octubre", 4: "30 de enero" };
 function qActual() { const y = +today().slice(0, 4), q = Math.floor((+today().slice(5, 7) - 1) / 3) + 1; const ini = new Date(`${mesesQ(y, q)[0]}-01T00:00`), fin = new Date(ini); fin.setMonth(fin.getMonth() + 3); const frac = Math.min(1, Math.max(0.02, (Date.now() - ini) / (fin - ini))); return { y, q, frac, ...ivaDe(mesesQ(y, q)) }; }
 
-function kpiGastos() {
-  const mes = today().slice(0, 7), r = [mes + "-01", today()];
-  const v = cajaMes(mes), varb = sumEn([mes + "-01", mes + "-31"]), fm = fijosMes(mes), qa = qActual();
-  const baseGastos = albEn([mes + "-01", mes + "-31"]).reduce((a, x) => a + totAlb(x), 0) + gastosMano([mes + "-01", mes + "-31"]).reduce((a, g) => a + (g.importe - cuota(g.importe, g.iva ?? 21)), 0) + fijos().filter((f) => fijoActivo(f, mes)).reduce((a, f) => a + fijoMes(f) - cuota(fijoMes(f), f.iva ?? 21), 0);
-  // Los fijos se cuentan solo por los días que van de mes, para comparar con las ventas que llevamos
-  const dHoy = +today().slice(8), dMes = new Date(+mes.slice(0, 4), +mes.slice(5), 0).getDate();
+let KMES = null; // mes que se mira en el resumen de Gastos
+function datosMes(mes, hasta) { // hasta = día del mes hasta el que se cuenta (para comparar lo mismo)
+  const dMes = new Date(+mes.slice(0, 4), +mes.slice(5), 0).getDate(), h = Math.min(hasta || dMes, dMes), r = [mes + "-01", mes + "-" + String(h).padStart(2, "0")], parte = h / dMes;
+  const v = (S.caja || []).filter((c) => c.fecha >= r[0] && c.fecha <= r[1]).reduce((a, c) => a + ventasCaja(c), 0), varb = sumEn(r), fm = fijosMes(mes);
   const fijBase = fijos().filter((f) => fijoActivo(f, mes)).reduce((a, f) => a + fijoMes(f) - cuota(fijoMes(f), f.iva ?? 21), 0);
-  const resul = v / (1 + IVA_VENTAS / 100) - (baseGastos - fijBase + fijBase * dHoy / dMes);
-  const proy = qa.res / qa.frac;
-  void r;
-  return `<div class="kg mt">
-    <div class="kg-i"><small>Ventas de ${MESES[+mes.slice(5) - 1]}</small><b class="num">${eur(v)}</b><span>${v ? "según la caja" : "aún sin cierres de caja"}</span></div>
-    <div class="kg-i"><small>Gastos del mes</small><b class="num">${eur(varb + fm)}</b><span>${eur(varb)} variables · ${eur(fm)} fijos</span></div>
-    <div class="kg-i"><small>Resultado del mes hasta hoy</small><b class="num" style="color:${resul >= 0 ? "#2F6B3A" : "var(--red)"}">${eur(resul)}</b><span>ventas menos gastos (fijos hasta hoy), sin IVA ni nóminas</span></div>
-    <a class="kg-i" href="#compras?t=iva"><small>IVA del ${qa.q}.º trimestre</small><b class="num">${eur(Math.max(0, proy))}</b><span>${proy >= 0 ? "a pagar si sigue así" : "a compensar"} · plazo ${PLAZO[qa.q]}</span></a>
+  const varBase = albEn(r).reduce((a, x) => a + totAlb(x), 0) + gastosMano(r).reduce((a, g) => a + (g.importe - cuota(g.importe, g.iva ?? 21)), 0);
+  return { v, varb, fm, gastos: varb + fm * parte, resul: v / (1 + IVA_VENTAS / 100) - varBase - fijBase * parte };
+}
+function kpiGastos() {
+  const mes = KMES || today().slice(0, 7), ant = mesMas(mes, -1), esHoy = mes === today().slice(0, 7), hd = esHoy ? +today().slice(8) : 0;
+  const d = Object.assign(datosMes(mes, hd), { esHoy }), a = datosMes(ant, hd), full = datosMes(mes);
+  const tramo = esHoy ? `${hd === 1 ? "1" : "1–" + hd} ${MESES[+ant.slice(5) - 1].slice(0, 3)}` : MESES[+ant.slice(5) - 1];
+  const y = +mes.slice(0, 4), q = Math.floor((+mes.slice(5) - 1) / 3) + 1, qa = qActual(), esQa = y === qa.y && q === qa.q;
+  const iq = esQa ? qa.res / qa.frac : ivaDe(mesesQ(y, q)).res;
+  const cmp = (x, y2, maloSiSube) => { if (!y2) return `<span class="muted">${tramo}: sin datos</span>`; const p2 = (x - y2) / Math.abs(y2) * 100, sube = p2 > 0, malo = maloSiSube ? sube : !sube; return `<span style="color:${Math.abs(p2) < 0.5 ? "inherit" : malo ? "var(--red)" : "#2F6B3A"}">${sube ? "▲" : "▼"} ${Math.abs(Math.round(p2))} %</span> <span class="muted">vs ${tramo} (${eur(y2)})</span>`; };
+  return `<div class="between mt" style="flex-wrap:wrap;gap:10px"><div class="row"><button class="btn sm outline" data-km="${ant}" aria-label="Mes anterior">${I("back")}</button><b style="font-size:16px;min-width:170px;text-align:center">${nomMes(mes)}</b><button class="btn sm outline" data-km="${mesMas(mes, 1)}" aria-label="Mes siguiente" ${d.esHoy ? "disabled" : ""}>${I("next")}</button>${d.esHoy ? "" : `<button class="link small" data-km="">Volver a este mes</button>`}</div><span class="small muted">${d.esHoy ? `Mes en curso: se compara con los mismos días de ${MESES[+ant.slice(5) - 1]}` : "Mes cerrado"}</span></div>
+  <div class="kg mt-s">
+    <div class="kg-i"><small>Ventas${d.esHoy ? " hasta hoy" : ""}</small><b class="num">${eur(d.v)}</b><span>${d.v || a.v ? cmp(d.v, a.v, false) : "sin cierres de caja"}</span></div>
+    <div class="kg-i"><small>Gastos${d.esHoy ? " hasta hoy" : ""}</small><b class="num">${eur(d.gastos)}</b><span>${eur(d.varb)} variables · ${eur(d.gastos - d.varb)} fijos${d.esHoy ? ` (de ${eur(full.fm)} del mes)` : ""}</span><span>${d.gastos || a.gastos ? cmp(d.gastos, a.gastos, true) : ""}</span></div>
+    <div class="kg-i"><small>Resultado${d.esHoy ? " hasta hoy" : ""}</small><b class="num" style="color:${d.resul >= 0 ? "#2F6B3A" : "var(--red)"}">${eur(d.resul)}</b><span>ventas menos gastos, sin IVA ni nóminas</span><span>${d.v || a.v ? cmp(d.resul, a.resul, false) : ""}</span></div>
+    <a class="kg-i" href="#compras?t=iva"><small>IVA del ${q}.º trimestre${esQa ? "" : " de " + y}</small><b class="num">${eur(Math.abs(iq))}</b><span>${iq >= 0 ? "a pagar" : "a compensar"}${esQa ? " si sigue así" : ""} · plazo ${PLAZO[q]}</span></a>
   </div>`;
 }
 
