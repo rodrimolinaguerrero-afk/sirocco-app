@@ -142,7 +142,7 @@ function top(title, sub = "", { back = "", right = "" } = {}) {
 if (window.I18N) I18N.extra = () => { const o = Object.assign({}, (S && S.menuDia && S.menuDia.tr) || {}); ((S && Array.isArray(S.sugerencias) && S.sugerencias) || []).concat((S && Array.isArray(S.anuncios) && S.anuncios) || []).forEach((x) => x.tr && Object.assign(o, x.tr)); return o; }; // traducción del menú del día y sugerencias
 // Hasta que cargan las letras elegantes no se enseña el texto de la portada (evita el salto de letra)
 if (document.fonts && document.fonts.status !== "loaded") { document.documentElement.classList.add("sin-letra"); const fin = () => document.documentElement.classList.remove("sin-letra"); document.fonts.ready.then(fin); setTimeout(fin, 900); }
-let obsRv = null;
+let obsRv = null, obsCv = null, ultimaVista = "";
 function animar() {
   if (!R.animado || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const v = $(".view"); if (!v) return; v.classList.add("entra");
@@ -152,6 +152,10 @@ function animar() {
   $$(".view .card, .view .p2-menu, .view .sg-big, .view .sg-mini, .view .p2-anu, .view .sec-title, .view .cta-oro, .view .dish, .view .list > *").forEach((el, i) => { const r = el.getBoundingClientRect(); if (r.top > innerHeight) { el.classList.add("rv"); obsRv.observe(el); } else el.style.setProperty("--i", Math.min(i, 8)); });
 }
 function page(html, kind, active) {
+  const vista = html + "|" + (kind || "") + "|" + (active || "");
+  if (QUIETO && vista === ultimaVista && $(".view")) return; // llegan datos pero la pantalla no cambia: no se toca nada (sin parpadeos)
+  ultimaVista = vista;
+  if (obsCv && !html.includes('id="cv"')) { obsCv.disconnect(); obsCv = null; }
   document.body.classList.toggle("en-portada", html.includes('id="cv"')); // la barra de abajo ya nace escondida en la portada
   app.innerHTML = `<div class="view${QUIETO ? " quieto" : ""}">${html}</div>${kind ? tabbar(kind, active) : ""}`;
   if (QUIETO) { $$(".view .rv").forEach((e) => e.classList.add("vis")); } else { window.scrollTo(0, 0); requestAnimationFrame(animar); }
@@ -294,7 +298,7 @@ function vInicio2() {
   const av = $("#anu-ver"); if (av) av.onclick = () => verAnuncio(anuncioActivo());
   $$("[data-nv]").forEach((b) => (b.onclick = () => menuNavidad(R.menusNavidad[+b.dataset.nv])));
   document.body.classList.add("en-portada");
-  const cv = $("#cv"); if (cv && "IntersectionObserver" in window) { const ob = new IntersectionObserver(([e]) => document.body.classList.toggle("en-portada", e.intersectionRatio > 0.35), { threshold: [0, 0.35, 1] }); ob.observe(cv); }
+  const cv = $("#cv"); if (obsCv) obsCv.disconnect(); if (cv && "IntersectionObserver" in window) { obsCv = new IntersectionObserver(([e]) => { if (e.target.isConnected) document.body.classList.toggle("en-portada", e.intersectionRatio > 0.35); }, { threshold: [0, 0.35, 1] }); obsCv.observe(cv); }
   $("#cv-mas").onclick = (e) => { e.preventDefault(); $("#hoy").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); };
   installCard();
   // Aviso nuevo del restaurante: sale una sola vez al abrir la app
