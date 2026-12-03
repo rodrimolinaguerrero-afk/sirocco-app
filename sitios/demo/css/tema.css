@@ -90,3 +90,4 @@ html,body{background:#E7DED3}
 .eyebrow,.cv-tag,.cv-est,.hoy-fecha,.sg-e{font-family:"Pathway Gothic One","Arial Narrow",sans-serif}
 .cv-rule{background:#D9C59B}
 .cv-frame{border-color:rgba(217,197,155,.35)}
+html:has(#app:empty),html:has(#app:empty) body{background:#1E1E1E}

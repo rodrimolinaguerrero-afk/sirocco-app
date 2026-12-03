@@ -28,7 +28,8 @@ function alCambiarNube(tipo, err) {
   if (tipo === "error") { console.error(err); return toast("No se ha podido guardar en la nube. Revisa la conexión."); }
   clearTimeout(repT); repT = setTimeout(() => { if ($(".sheet") || (document.activeElement && document.activeElement.matches("input,textarea,select") && document.activeElement.id !== "pw")) { repintarPend = true; return; } repintar(); }, 120);
 }
-function repintar() { repintarPend = false; const y = window.scrollY; render(true); window.scrollTo(0, y); }
+let QUIETO = false; // repintado por datos de la nube: sin animaciones ni fundidos
+function repintar() { repintarPend = false; const y = window.scrollY; QUIETO = true; try { render(true); } finally { QUIETO = false; } window.scrollTo(0, y); }
 const fsrc = (f) => (String(f || "").startsWith("foto:") ? `data-foto="${f}" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="` : `src="${f}"`);
 const uid = () => Math.random().toString(36).slice(2, 9);
 const me = () => { const u = S.usuarios.find((x) => x.id === localStorage.getItem(UKEY)); if (!u || !NUBE) return u; const r = NUBE.rol(); return r === "dueno" || (r === "equipo" && u.rol !== "dueno") ? u : null; };
@@ -139,6 +140,8 @@ function top(title, sub = "", { back = "", right = "" } = {}) {
   return `<header class="top">${back ? `<a class="icon-btn ghost" href="${back}" aria-label="Volver">${I("back")}</a>` : ""}<div style="flex:1;min-width:0">${sub ? `<div class="sub">${esc(sub)}</div>` : ""}<h1>${title}</h1></div>${right}</header>`;
 }
 if (window.I18N) I18N.extra = () => { const o = Object.assign({}, (S && S.menuDia && S.menuDia.tr) || {}); ((S && Array.isArray(S.sugerencias) && S.sugerencias) || []).concat((S && Array.isArray(S.anuncios) && S.anuncios) || []).forEach((x) => x.tr && Object.assign(o, x.tr)); return o; }; // traducción del menú del día y sugerencias
+// Hasta que cargan las letras elegantes no se enseña el texto de la portada (evita el salto de letra)
+if (document.fonts && document.fonts.status !== "loaded") { document.documentElement.classList.add("sin-letra"); const fin = () => document.documentElement.classList.remove("sin-letra"); document.fonts.ready.then(fin); setTimeout(fin, 900); }
 let obsRv = null;
 function animar() {
   if (!R.animado || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -149,9 +152,9 @@ function animar() {
   $$(".view .card, .view .p2-menu, .view .sg-big, .view .sg-mini, .view .p2-anu, .view .sec-title, .view .cta-oro, .view .dish, .view .list > *").forEach((el, i) => { const r = el.getBoundingClientRect(); if (r.top > innerHeight) { el.classList.add("rv"); obsRv.observe(el); } else el.style.setProperty("--i", Math.min(i, 8)); });
 }
 function page(html, kind, active) {
-  document.body.classList.remove("en-portada");
-  app.innerHTML = `<div class="view">${html}</div>${kind ? tabbar(kind, active) : ""}`; window.scrollTo(0, 0);
-  requestAnimationFrame(animar);
+  document.body.classList.toggle("en-portada", html.includes('id="cv"')); // la barra de abajo ya nace escondida en la portada
+  app.innerHTML = `<div class="view${QUIETO ? " quieto" : ""}">${html}</div>${kind ? tabbar(kind, active) : ""}`;
+  if (QUIETO) { $$(".view .rv").forEach((e) => e.classList.add("vis")); } else { window.scrollTo(0, 0); requestAnimationFrame(animar); }
   // Idioma (solo en la parte del cliente): botón ES/EN arriba y traducción de la pantalla
   if (window.I18N && I18N.activo()) {
     const cli = kind === "cliente" || (!kind && !location.hash.startsWith("#/e") && !location.hash.startsWith("#/d") && !location.hash.startsWith("#/acceso"));
