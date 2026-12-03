@@ -39,6 +39,7 @@ window.SIROCCO = {
   turnos: { comida: ["13:00", "15:30"], cena: ["19:00", "22:30"] },
   // Portada nueva (clásica mejorada + sugerencias con foto) y horario de apertura (0 = domingo, 1 = lunes…)
   portada: "v2",
+  animado: true, // transiciones y movimiento suaves (solo la BETA)
   horarioLocal: { dias: "De martes a domingo", tramos: [["13:00", "16:00"], ["20:00", "23:30"]], cerrado: [1] }
 };
 

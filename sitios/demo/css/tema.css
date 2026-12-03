@@ -37,3 +37,43 @@ html,body{background:#E7DED3}
 .topbar{background:rgba(243,236,226,.92)}
 /* Azulejo de "Grupos" con velo burdeos para que no salga verde */
 .card.tight > div[style*="azulejo"]{background:linear-gradient(rgba(58,18,28,.78),rgba(58,18,28,.78)),url(../img/azulejo.jpg) center/cover!important}
+
+/* ===========================================================
+   Movimiento: entradas suaves, aparición al bajar y respuesta al tocar
+   =========================================================== */
+@keyframes entra{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.view.entra > *:not(.cv),.content.entra > *{animation:entra .6s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0) * 60ms)}
+.view.entra .wrap > *:not(.rv){animation:entra .6s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(120ms + var(--i,0) * 55ms)}
+.rv{opacity:0;transform:translateY(22px)}
+.rv.vis{opacity:1;transform:none;transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1)}
+/* Fotos que respiran al aparecer */
+.sg-big img,.sg-mini img,.p2-sug img{transition:transform 1.2s cubic-bezier(.2,.7,.2,1)}
+.sg-big.rv img,.sg-mini.rv img{transform:scale(1.08)}
+.sg-big.vis img,.sg-mini.vis img{transform:scale(1)}
+/* Respuesta al tocar */
+.btn,.cv-cta,.cta-oro,.sg-big,.sg-mini,.p2-sug,.p2-anu,.tile,.card[href],a.card,.chip,.pill{transition:transform .18s ease,box-shadow .25s ease,background-color .2s ease}
+.btn:active,.cv-cta:active,.cta-oro:active,.sg-big:active,.sg-mini:active,.p2-sug:active,.p2-anu:active,a.card:active,.tile:active{transform:scale(.975)}
+/* Ratón (ordenador y panel): las tarjetas se elevan un poco */
+@media (hover:hover){
+  .sg-big:hover,.sg-mini:hover,a.card:hover,.p2-anu:hover{transform:translateY(-3px);box-shadow:0 26px 44px -20px rgba(58,18,28,.55)}
+  .content .card{transition:transform .25s ease,box-shadow .3s ease}
+  .content .card:hover{transform:translateY(-2px);box-shadow:0 1px 0 rgba(58,18,28,.04),0 26px 40px -22px rgba(58,18,28,.45)}
+  .btn:hover{filter:brightness(1.06)}
+}
+/* Barra de abajo: aparece deslizando */
+.tabbar a{transition:color .2s ease}
+.tabbar a.on svg{animation:tabSalto .45s cubic-bezier(.2,.7,.2,1)}
+@keyframes tabSalto{0%{transform:translateY(0)}40%{transform:translateY(-3px)}100%{transform:none}}
+/* Hojas y ventanas: suben con suavidad */
+.modal{animation:sube .38s cubic-bezier(.2,.8,.2,1) both}
+@keyframes sube{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+/* Transición entre pantallas (navegadores que la tienen) */
+::view-transition-old(root){animation:vtSale .25s ease both}
+::view-transition-new(root){animation:vtEntra .45s cubic-bezier(.2,.7,.2,1) both}
+@keyframes vtSale{to{opacity:0}}
+@keyframes vtEntra{from{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){
+  .view.entra > *,.content.entra > *,.view.entra .wrap > *,.modal,.tabbar a.on svg{animation:none!important}
+  .rv{opacity:1;transform:none}
+  ::view-transition-old(root),::view-transition-new(root){animation:none}
+}

@@ -208,6 +208,7 @@ function shell(sec, title, body, actions = "") {
     ${NUBE && !S.usuarios.length ? `<div class="note warn" style="margin:16px 34px 0">${I("info")}<div><b>La base de datos está vacía.</b> Arriba a la derecha: «Empezar de cero» para meter tus datos reales, o «Cargar datos de ejemplo» para enseñarla con datos de prueba.</div></div>` : ""}
     <header class="topbar"><h1>${title}</h1><span class="date">${fechaLarga(today())}</span>${actions}</header>
     <div class="content">${body}</div></main></div>`;
+  if (R.animado && !matchMedia("(prefers-reduced-motion: reduce)").matches) { const c = $(".content"); if (c && c.dataset.sec !== sec) { c.classList.add("entra"); } if (c) c.dataset.sec = sec; if (shell.ult !== sec) { $$(".content > *").forEach((el, i) => el.style.setProperty("--i", Math.min(i, 8))); } else c && c.classList.remove("entra"); shell.ult = sec; }
 }
 
 /* ---------- Resumen ---------- */

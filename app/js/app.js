@@ -138,9 +138,19 @@ function top(title, sub = "", { back = "", right = "" } = {}) {
   return `<header class="top">${back ? `<a class="icon-btn ghost" href="${back}" aria-label="Volver">${I("back")}</a>` : ""}<div style="flex:1;min-width:0">${sub ? `<div class="sub">${esc(sub)}</div>` : ""}<h1>${title}</h1></div>${right}</header>`;
 }
 if (window.I18N) I18N.extra = () => { const o = Object.assign({}, (S && S.menuDia && S.menuDia.tr) || {}); ((S && Array.isArray(S.sugerencias) && S.sugerencias) || []).concat((S && Array.isArray(S.anuncios) && S.anuncios) || []).forEach((x) => x.tr && Object.assign(o, x.tr)); return o; }; // traducción del menú del día y sugerencias
+let obsRv = null;
+function animar() {
+  if (!R.animado || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const v = $(".view"); if (!v) return; v.classList.add("entra");
+  if (!("IntersectionObserver" in window)) return;
+  if (obsRv) obsRv.disconnect();
+  obsRv = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("vis"); obsRv.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
+  $$(".view .card, .view .p2-menu, .view .sg-big, .view .sg-mini, .view .p2-anu, .view .sec-title, .view .cta-oro, .view .dish, .view .list > *").forEach((el, i) => { const r = el.getBoundingClientRect(); if (r.top > innerHeight) { el.classList.add("rv"); obsRv.observe(el); } else el.style.setProperty("--i", Math.min(i, 8)); });
+}
 function page(html, kind, active) {
   document.body.classList.remove("en-portada");
   app.innerHTML = `<div class="view">${html}</div>${kind ? tabbar(kind, active) : ""}`; window.scrollTo(0, 0);
+  requestAnimationFrame(animar);
   // Idioma (solo en la parte del cliente): botón ES/EN arriba y traducción de la pantalla
   if (window.I18N && I18N.activo()) {
     const cli = kind === "cliente" || (!kind && !location.hash.startsWith("#/e") && !location.hash.startsWith("#/d") && !location.hash.startsWith("#/acceso"));
@@ -1391,7 +1401,11 @@ function render() {
   (routes[path] || vInicio)();
   if (path.startsWith("/d/")) { const ruta = "#" + path + (qs ? "?" + qs : ""); let ch = false; S.avisos.forEach((a) => { if (!a.leido && a.ir && a.ir.split("?")[0] === "#" + path) { a.leido = true; ch = true; } }); if (ch) save(); void ruta; }
 }
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange", () => {
+  // Con movimiento (tema de la BETA): la pantalla nueva entra con un fundido suave
+  if (R.animado && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(() => render());
+  else render();
+});
 window.addEventListener("scroll", () => { const t = $(".top"); if (t) t.classList.toggle("scrolled", window.scrollY > 8); }, { passive: true });
 
 load(); render();
