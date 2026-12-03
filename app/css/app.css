@@ -450,14 +450,15 @@ body.en-portada .tabbar{transform:translate(-50%,110%);opacity:0;pointer-events:
 .tabbar{transition:transform .3s ease,opacity .3s ease}
 #hoy{scroll-margin-top:0;padding-top:6px}
 
-/* ---------- "Hoy en la casa" con profundidad ---------- */
-.hoy-cab{position:relative;height:250px;overflow:hidden;color:#fff;text-align:center}
-.hoy-cab::before{content:"";position:absolute;inset:-12px;background:var(--foto) center/cover;filter:blur(3px);transform:scale(1.08)}
-.hoy-cab::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(var(--teal-dk-rgb),.55),rgba(var(--teal-dk-rgb),.93))}
-.hoy-cab-in{position:relative;z-index:1;padding:44px 24px 0;display:flex;flex-direction:column;align-items:center}
-.hoy-fecha{font-family:var(--label);font-size:13px;letter-spacing:.36em;text-transform:uppercase;color:var(--oro-claro,#E3CEA0)}
-.hoy-cab h2{font-family:var(--serif);font-style:italic;font-weight:500;font-size:46px;line-height:1;margin:8px 0 0}
-.hoy-wrap{position:relative;z-index:2;margin-top:-96px}
+/* ---------- "Hoy en la casa": hoja crema que sube sobre la portada ---------- */
+.hoy-cab{position:relative;z-index:2;margin-top:-28px;background:var(--cream);border-radius:28px 28px 0 0;color:var(--ink);text-align:center;box-shadow:0 -18px 40px -20px rgba(0,0,0,.55)}
+.hoy-cab-in{padding:34px 24px 22px;display:flex;flex-direction:column;align-items:center}
+.hoy-cab-in::before{content:"";width:36px;height:1px;background:#C9A867;margin-bottom:16px}
+.hoy-fecha{font-family:var(--label);font-size:13px;letter-spacing:.36em;text-transform:uppercase;color:var(--sand);padding-left:.36em}
+.hoy-cab h2{font-family:var(--serif);font-style:italic;font-weight:500;font-size:46px;line-height:1;margin:8px 0 0;color:var(--ink)}
+.hoy-wrap{position:relative;z-index:2;margin-top:0}
+.cv-frame{bottom:calc(42px + env(safe-area-inset-bottom))}
+.cv-bottom{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
 .p2-menu{box-shadow:0 30px 60px -22px rgba(var(--teal-dk-rgb),.6),0 8px 20px rgba(0,0,0,.12)}
 .sg-big{position:relative;display:block;width:100%;height:220px;border:0;padding:0;border-radius:20px;overflow:hidden;cursor:pointer;text-align:left;box-shadow:0 22px 40px -18px rgba(var(--teal-dk-rgb),.6)}
 .sg-big img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
@@ -476,7 +477,7 @@ body.en-portada .tabbar{transform:translate(-50%,110%);opacity:0;pointer-events:
 .cta-oro{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;border-radius:16px;text-decoration:none;font-size:12.5px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;background:var(--oro,var(--teal));color:var(--sobre-oro,#fff);box-shadow:0 14px 28px -12px var(--sand),inset 0 1px 0 rgba(255,255,255,.45)}
 .cta-oro svg{width:18px;height:18px}
 .p2-hor{outline:1px solid var(--oro-claro,#E3CEA0);outline-offset:-7px}
-.hoy-sub{margin-top:8px;font-size:12.5px;color:rgba(255,255,255,.75)}
+.hoy-sub{margin-top:10px;font-size:12.5px;color:var(--muted)}
 .sug-arriba{margin-bottom:6px}
 
 /* ---------- Menús de Navidad ---------- */

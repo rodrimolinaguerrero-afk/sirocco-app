@@ -250,7 +250,7 @@ function vInicio2() {
       <a class="cv-mas" href="#hoy" id="cv-mas"><span>Hoy en la casa</span>${I("chevd")}</a>
     </div>
   </section>
-  <section class="hoy-cab" id="hoy" style="--foto:url(${R.hero})"><div class="hoy-cab-in"><span class="hoy-fecha">${esc(fechaLarga(today()))}</span><h2>${SIN_MENU() ? "Sugerencias" : "Hoy en la casa"}</h2>${SIN_MENU() ? `<span class="hoy-sub">Fuera de carta · las cambia la cocina cada día</span>` : ""}</div></section>
+  <section class="hoy-cab" id="hoy" ><div class="hoy-cab-in"><span class="hoy-fecha">${esc(fechaLarga(today()))}</span><h2>${SIN_MENU() ? "Sugerencias" : "Hoy en la casa"}</h2>${SIN_MENU() ? `<span class="hoy-sub">Fuera de carta · las cambia la cocina cada día</span>` : ""}</div></section>
   <div class="wrap hoy-wrap">
     ${SIN_MENU() ? `<div class="sug-arriba">${(() => { const sug = sugVisibles(); return sug.length ? `${SIN_MENU() ? "" : `<div class="sec-title"><h2>Sugerencias de hoy</h2><a href="#/carta">Toda la carta</a></div>
     <p class="small muted" style="margin:-6px 0 10px">Fuera de carta · las cambia la cocina cada día</p>`}
