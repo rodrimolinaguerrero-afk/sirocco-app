@@ -446,7 +446,7 @@ textarea.input{min-height:84px;resize:vertical}
 .cv-bottom>:nth-child(1){animation-delay:.2s}.cv-bottom>:nth-child(2){animation-delay:.3s}.cv-bottom>:nth-child(3){animation-delay:.4s}.cv-bottom>:nth-child(4){animation-delay:.5s}.cv-bottom>:nth-child(5){animation-delay:.6s}.cv-bottom>:nth-child(6){animation-delay:.7s}.cv-bottom>:nth-child(7){animation-delay:.8s}.cv-bottom>:nth-child(8){animation-delay:.9s}
 @keyframes cvIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.cv-img,.cv-top,.cv-bottom>*,.cv-mas svg{animation:none}}
-body.en-portada .tabbar{transform:translateY(110%);opacity:0;pointer-events:none}
+body.en-portada .tabbar{transform:translate(-50%,110%);opacity:0;pointer-events:none}
 .tabbar{transition:transform .3s ease,opacity .3s ease}
 #hoy{scroll-margin-top:0;padding-top:6px}
 

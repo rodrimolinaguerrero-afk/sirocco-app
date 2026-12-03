@@ -148,8 +148,10 @@ function animar() {
   const v = $(".view"); if (!v) return; v.classList.add("entra");
   if (!("IntersectionObserver" in window)) return;
   if (obsRv) obsRv.disconnect();
-  obsRv = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("vis"); obsRv.unobserve(e.target); } }), { rootMargin: "0px 0px -8% 0px" });
-  $$(".view .card, .view .p2-menu, .view .sg-big, .view .sg-mini, .view .p2-anu, .view .sec-title, .view .cta-oro, .view .dish, .view .list > *").forEach((el, i) => { const r = el.getBoundingClientRect(); if (r.top > innerHeight) { el.classList.add("rv"); obsRv.observe(el); } else el.style.setProperty("--i", Math.min(i, 8)); });
+  // Lo que va apareciendo al bajar: de arriba a abajo, uno detrás de otro
+  obsRv = new IntersectionObserver((es) => { let k = 0; es.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top).forEach((e) => { e.target.style.transitionDelay = Math.min(k++, 10) * 70 + "ms"; e.target.classList.add("vis"); obsRv.unobserve(e.target); }); }, { rootMargin: "0px 0px -6% 0px" });
+  $$(".view .cat-head, .view .cat-note, .view .plato").forEach((el) => { el.classList.add("rv", "rv-s"); obsRv.observe(el); });
+  $$(".view .card, .view .p2-menu, .view .sg-big, .view .sg-mini, .view .p2-anu, .view .sec-title, .view .cta-oro, .view .dish, .view .list > *, .view .nv").forEach((el, i) => { if (el.classList.contains("rv")) return; const r = el.getBoundingClientRect(); if (r.top > innerHeight) { el.classList.add("rv"); obsRv.observe(el); } else el.style.setProperty("--i", Math.min(i, 8)); });
 }
 function page(html, kind, active) {
   const vista = html + "|" + (kind || "") + "|" + (active || "");

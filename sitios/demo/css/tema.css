@@ -91,3 +91,17 @@ html,body{background:#E7DED3}
 .cv-rule{background:#D9C59B}
 .cv-frame{border-color:rgba(217,197,155,.35)}
 html:has(#app:empty),html:has(#app:empty) body{background:#1E1E1E}
+/* Carta: los platos aparecen uno a uno, de arriba a abajo */
+.view.entra > .cat{animation:none!important}
+.rv-s{transform:translateY(14px)}
+.rv.vis{transition:opacity .75s cubic-bezier(.2,.7,.2,1),transform .75s cubic-bezier(.2,.7,.2,1)}
+/* Barra de abajo: sube despacio con un fundido y los iconos entran uno detrás de otro */
+.tabbar{transition:transform .7s cubic-bezier(.16,.84,.3,1),opacity .6s ease}
+body.en-portada .tabbar{transform:translate(-50%,40px)}
+.tabbar a{transition:color .2s ease,opacity .55s ease,transform .6s cubic-bezier(.16,.84,.3,1)}
+.tabbar a:nth-child(2){transition-delay:0s,.07s,.07s}
+.tabbar a:nth-child(3){transition-delay:0s,.14s,.14s}
+.tabbar a:nth-child(4){transition-delay:0s,.21s,.21s}
+.tabbar a:nth-child(5){transition-delay:0s,.28s,.28s}
+body.en-portada .tabbar a{opacity:0;transform:translateY(10px)}
+@media (prefers-reduced-motion:reduce){.rv-s{transform:none}.tabbar,.tabbar a{transition:none}}
