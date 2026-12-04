@@ -63,6 +63,7 @@ const P = {
   phone: '<path d="M5 4h3.5l1.8 4.6-2.3 1.4a11.5 11.5 0 0 0 6 6l1.4-2.3L20 15.5V19a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
   pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/>',
   cart: '<path d="M3 4h2.2l2.3 11h10.8L21 7.5H7"/><circle cx="9.5" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>',
@@ -214,7 +215,7 @@ function vInicio() {
       </div>
     </div>
 
-    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a></div>
+    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a>${R.selector ? `<br><a href="#/elige" class="link" style="display:inline-block;margin-top:10px">Cambiar de vista</a>` : ""}</div>
   </div>`, "cliente", "#/");
   installCard();
 }
@@ -294,7 +295,7 @@ function vInicio2() {
     </div>
 
 `}
-    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a></div>
+    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a>${R.selector ? `<br><a href="#/elige" class="link" style="display:inline-block;margin-top:10px">Cambiar de vista</a>` : ""}</div>
   </div>`, "cliente", "#/");
   $$("[data-sug]").forEach((b) => (b.onclick = () => fotoSug(+b.dataset.sug)));
   const av = $("#anu-ver"); if (av) av.onclick = () => verAnuncio(anuncioActivo());
@@ -633,6 +634,52 @@ function vPedido() {
   const wa = $("#p-wa"); if (wa) wa.onclick = () => { const t = `Hola, quiero hacer un pedido para llevar:\n${lineasPed().map((l) => `• ${l.q} × ${l.n} — ${eur(l.t)}`).join("\n")}\nTotal: ${eur(totalPed())}`; window.open(`https://wa.me/${R.whatsapp}?text=${encodeURIComponent(t)}`, "_blank"); };
 }
 
+/* ===========================================================
+   ELIGE VISTA (solo BETA): Cliente · Equipo · Panel del restaurante
+   =========================================================== */
+const VISTA_K = "vista-elegida";
+function vElige(paso) {
+  const op = (k, ic, t, d, pin) => `<button class="el-op" data-vista="${k}"><span class="el-ic">${I(ic)}</span><span class="el-tx"><b>${t}${pin ? ` <span class="el-pin">${I("lock")} PIN</span>` : ""}</b><small>${d}</small></span>${I("next")}</button>`;
+  if (!paso) {
+    app.innerHTML = `<div class="login el">
+      <div class="logo">${logoHTML("light")}</div>
+      <p class="el-t">¿Cómo quieres entrar?</p>
+      <div class="el-ops">
+        ${op("cliente", "user", "Cliente", "La app que usan tus clientes: carta, reservas, para llevar", false)}
+        ${op("equipo", "users", "Equipo", "Fichajes, reservas del día y lista de la compra", true)}
+        ${op("panel", "chart", "Panel del restaurante", "Todo el negocio: reservas, personal, gastos, caja…", true)}
+      </div>
+      <p class="el-nota">Versión de prueba · ${esc(R.nombre)}</p></div>`;
+    $$("[data-vista]").forEach((b) => (b.onclick = () => {
+      const v = b.dataset.vista;
+      try { sessionStorage.setItem(VISTA_K, v); } catch (e) {}
+      if (v === "cliente") return go("#/");
+      const quien = v === "panel" ? "dueno" : "equipo";
+      const yaDentro = NUBE && (NUBE.rol() === "dueno" || (quien === "equipo" && NUBE.rol() === "equipo"));
+      if (!NUBE || yaDentro) return v === "panel" ? (location.href = "panel.html") : go("#/acceso");
+      vElige(v);
+    }));
+    return;
+  }
+  const panel = paso === "panel";
+  app.innerHTML = `<div class="login el">
+    <button class="icon-btn ghost" style="color:#fff" id="el-back" aria-label="Volver">${I("back")}</button>
+    <div class="logo">${logoHTML("light")}</div>
+    <p class="el-t">${panel ? "Panel del restaurante" : "Equipo"}</p>
+    <p class="el-sub">Escribe el PIN ${panel ? "del dueño" : "del equipo"}. Este móvil lo recordará.</p>
+    <input class="input el-in" id="el-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN">
+    <button class="btn block mt-s" id="el-ok" style="background:#fff;color:var(--ink)">Entrar</button>
+    <button class="link" id="el-kb" style="color:rgba(255,255,255,.6);margin:16px auto 0;display:block">Usar teclado con letras</button></div>`;
+  const inp = $("#el-pin");
+  $("#el-back").onclick = () => vElige();
+  $("#el-kb").onclick = () => { inp.inputMode = inp.inputMode === "numeric" ? "text" : "numeric"; $("#el-kb").textContent = inp.inputMode === "numeric" ? "Usar teclado con letras" : "Usar teclado numérico"; inp.blur(); inp.focus(); };
+  const ok = async () => {
+    const b = $("#el-ok"); b.disabled = true; b.textContent = "Entrando…";
+    try { await NUBE.entrar(panel ? "dueno" : "equipo", inp.value); document.activeElement.blur(); if (panel) location.href = "panel.html"; else { toast("Conectado"); setTimeout(() => go("#/acceso"), 300); } }
+    catch (e) { b.disabled = false; b.textContent = "Entrar"; inp.value = ""; toast("PIN incorrecto"); }
+  };
+  $("#el-ok").onclick = ok; inp.onkeydown = (e) => { if (e.key === "Enter") ok(); }; inp.focus();
+}
 /* ===========================================================
    ACCESO EQUIPO
    =========================================================== */
@@ -1439,6 +1486,7 @@ function render() {
     "/e": () => (u.rol === "dueno" ? go("#/d") : vEquipoHoy()), "/e/reservas": vReservasEquipo, "/e/compra": () => { if (q.get("l")) { LC = q.get("l"); PW = 0; } vCompra(); }, "/e/yo": () => (u.rol === "dueno" ? go("#/d") : vYo()),
     "/d": vPanel, "/d/personal": () => vPersonal(q), "/d/compras": () => vCompras(q), "/d/costes": () => vCostes(q)
   };
+  if (R.selector && (path === "/elige" || (path === "/" && !location.hash.slice(2) && !(() => { try { return sessionStorage.getItem(VISTA_K); } catch (e) { return "x"; } })()))) return vElige();
   (routes[path] || vInicio)();
   if (path.startsWith("/d/")) { const ruta = "#" + path + (qs ? "?" + qs : ""); let ch = false; S.avisos.forEach((a) => { if (!a.leido && a.ir && a.ir.split("?")[0] === "#" + path) { a.leido = true; ch = true; } }); if (ch) save(); void ruta; }
 }
