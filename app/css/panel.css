@@ -559,3 +559,10 @@ html.con-modal,html.con-modal body{overflow:hidden;overscroll-behavior:none}
 .mbar-volver{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--ink)}
 .mbar-volver svg{width:22px;height:22px}
 .mbar-volver:active{background:rgba(0,0,0,.06)}
+/* Pantalla de carga del panel: todo centrado */
+.cargando-p{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:var(--night,#212121);text-align:center}
+.cargando-logo{width:min(220px,60vw)}.cargando-logo img{width:100%;height:auto;display:block}
+.cargando-p p{margin:0;color:rgba(255,255,255,.7);font-size:15px}
+.cargando-barra{width:120px;height:3px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+.cargando-barra i{display:block;width:40%;height:100%;background:#D9C59B;border-radius:3px;animation:cargaBarra 1.1s ease-in-out infinite}
+@keyframes cargaBarra{0%{transform:translateX(-100%)}100%{transform:translateX(250%)}}

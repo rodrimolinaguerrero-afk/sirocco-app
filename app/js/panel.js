@@ -1248,7 +1248,7 @@ document.addEventListener("click", (e) => {
 function render() {
   closeModal(); load();
   if (!conectado()) return vLogin();
-  if (NUBE && !NUBE.listo()) { root.innerHTML = `<div class="login"><div class="ph"></div><div class="box"><div class="login-logo">${logoHTML("light")}</div><p style="color:rgba(255,255,255,.7)">Cargando los datos del restaurante…</p></div></div>`; return; }
+  if (NUBE && !NUBE.listo()) { root.innerHTML = `<div class="cargando-p"><div class="cargando-logo">${logoHTML("light")}</div><p>Cargando los datos del restaurante…</p><span class="cargando-barra"><i></i></span></div>`; return; }
   const [sec, qs] = (location.hash.slice(1) || "resumen").split("?"); const q = new URLSearchParams(qs || "");
   ({ resumen: vResumen, reservas: vReservas, personal: () => vPersonal(q), compras: () => vCompras(q), costes: () => vCostes(q), menu: vMenu, clientes: vAnuncios, compra: () => shell("compra", "Lista de la compra", `<div style="max-width:720px">${compraHTML(false)}</div>`, "") || compraBind(), caja: () => vCaja(q) }[sec] || vResumen)();
   window.scrollTo(0, 0);
