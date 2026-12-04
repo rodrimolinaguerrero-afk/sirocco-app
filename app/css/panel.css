@@ -515,3 +515,12 @@ a.kg-i:hover{background:#FBF8F1}
   .side nav a.on::before{display:none}
   .shell.side-open .side-scrim{z-index:65}
 }
+/* Cuadrante en el móvil: un día por línea, como una agenda */
+@media (max-width:700px){
+  .tbl.m-cuad tr{display:block;padding:14px 16px 8px}
+  .tbl.m-cuad td:first-child{margin-bottom:8px}
+  .tbl.m-cuad td:not(:first-child){display:grid!important;grid-template-columns:46px minmax(0,1fr);align-items:center;gap:10px;padding:2px 0!important;border-top:1px solid var(--line-2)!important}
+  .tbl.m-cuad td:not(:first-child)::before{margin:0!important;font-size:11px!important;letter-spacing:.14em;color:var(--teal)!important;font-weight:600!important}
+  .tbl.m-cuad .cell-in{min-height:0!important;padding:8px 6px!important;font-size:15px!important;line-height:1.4;font-variant-numeric:tabular-nums;font-weight:500;color:var(--ink)}
+  .tbl.m-cuad .cell-in.libre{color:#A3A8A9;font-weight:400}
+}
