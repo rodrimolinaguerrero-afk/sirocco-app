@@ -486,3 +486,14 @@ a.kg-i:hover{background:#FBF8F1}
   .full-bar > span{grid-column:1/-1;text-align:center}
   .full-bar .fchip{justify-content:center;text-align:center}
 }
+/* Semana de reservas en el móvil: un día debajo de otro (7 columnas no caben) */
+@media (max-width:900px){
+  .week{grid-template-columns:minmax(0,1fr);gap:12px}
+  .dcol{min-height:0}
+  .dcol .dh{display:grid;grid-template-columns:auto auto 1fr;align-items:baseline;column-gap:10px}
+  .dcol .dh>.between{display:contents}
+  .dcol .dh>.between .tiny{display:none}
+  .dcol .dh .tot{text-align:right}
+  .dcol .dh>div:last-child{grid-column:1/-1}
+  .dcol .res{margin-left:12px;margin-right:12px}
+}
