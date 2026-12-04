@@ -537,3 +537,9 @@ body.en-portada .tabbar{transform:translate(-50%,110%);opacity:0;pointer-events:
 .tirar.listo{background:var(--teal);color:#fff}
 .tirar.gira svg{animation:tirarGira .7s linear infinite}
 @keyframes tirarGira{to{transform:rotate(360deg)}}
+/* Flecha para volver a elegir Jefe / Equipo / Cliente (BETA) */
+.cv-volver{position:absolute;left:16px;top:calc(30px + env(safe-area-inset-top));width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:#fff;background:rgba(0,0,0,.25);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.cv-volver svg{width:22px;height:22px}
+.demo-bar{position:relative}
+.demo-volver{display:inline-grid;place-items:center;width:36px;height:36px;margin:-8px 6px -8px -8px;border-radius:50%;color:inherit;vertical-align:middle}
+.demo-volver svg{width:20px;height:20px}
