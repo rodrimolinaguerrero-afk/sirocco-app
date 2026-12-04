@@ -537,3 +537,15 @@ a.kg-i:hover{background:#FBF8F1}
   .side .side-cerrar{display:flex;align-items:center;justify-content:center;gap:6px;align-self:center;margin:-10px auto 12px;min-height:40px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:rgba(255,255,255,.85);font:600 13px var(--sans);cursor:pointer}
   .side-cerrar svg{width:18px;height:18px;transform:rotate(90deg)}
 }
+/* Con una ventana abierta, lo de atrás no se mueve */
+html.con-modal,html.con-modal body{overflow:hidden;overscroll-behavior:none}
+.scrim,.modal{overscroll-behavior:contain}
+/* Subir albarán: dos botones directos, Fotos y PDF */
+.al-dos{display:grid;grid-template-columns:1fr 1fr;gap:10px;cursor:default}
+.al-dos .al-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:84px;border-radius:12px;background:var(--teal-soft);color:var(--teal);cursor:pointer;font-size:15px}
+.al-dos .al-b:hover{background:#d5e7e7}
+.al-dos .al-b svg{width:26px;height:26px}
+.al-dos .al-arr{grid-column:1/-1;text-align:center}
+@media (max-width:900px){.al-dos .al-arr{display:none}}
+.al-drop.al-dos,.al-drop.al-dos:hover{border:0;background:none;padding:0}
+.al-drop.al-dos.on{outline:2px dashed var(--teal);outline-offset:4px;border-radius:12px}

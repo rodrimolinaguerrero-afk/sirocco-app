@@ -85,11 +85,11 @@ function modal(html, mount) {
   closeModal(); const s = document.createElement("div"); s.className = "scrim";
   s.innerHTML = `<div class="modal" role="dialog" aria-modal="true">${html}</div>`;
   s.onclick = (e) => { if (e.target === s) closeModal(); };
-  document.body.appendChild(s); $$("[data-close]", s).forEach((b) => (b.onclick = closeModal));
+  document.body.appendChild(s); document.documentElement.classList.add("con-modal"); $$("[data-close]", s).forEach((b) => (b.onclick = closeModal));
   const f = $("input,select,textarea", s); f && f.focus();
   if (mount) mount(s); return s;
 }
-function closeModal() { const habia = $(".scrim"); $$(".scrim").forEach((e) => e.remove()); if (habia && pend) setTimeout(refrescar, 50); }
+function closeModal() { const habia = $(".scrim"); $$(".scrim").forEach((e) => e.remove()); document.documentElement.classList.remove("con-modal"); if (habia && pend) setTimeout(refrescar, 50); }
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeModal(); });
 
 /* ---------- Cálculos (los mismos que la app) ---------- */
@@ -575,8 +575,8 @@ function facturaModal(p, mes) {
 function albaranModal() {
   const fotos = [], paraIA = [], lineas = [["", "", "kg", ""]]; let numAlb = "", dupOk = false;
   const provs = [...new Set([...S.proveedores, ...S.albaranes.map((a) => a.proveedor)])].sort();
-  modal(`<h2>Subir albarán</h2><p class="muted" style="margin-top:-8px">Elige las fotos o el PDF del albarán (puedes elegir varias hojas a la vez) o arrástralas aquí. La IA lo lee y rellena los productos.</p>
-    <label class="al-drop" id="adrop">${I("camera")}<span><b>Elegir fotos o PDF</b><br><span class="small muted">o arrástralos aquí</span></span><input type="file" id="af" accept="image/*,application/pdf" multiple hidden></label>
+  modal(`<h2>Subir albarán</h2><p class="muted" style="margin-top:-8px">Haz la foto o elige el PDF del albarán (puedes poner varias hojas). La IA lo lee y rellena los productos.</p>
+    <div class="al-drop al-dos" id="adrop"><label class="al-b">${I("camera")}<b>Fotos</b><input type="file" id="af" accept="image/*" multiple hidden></label><label class="al-b">${I("file")}<b>PDF</b><input type="file" id="afp" accept="application/pdf,.pdf" multiple hidden></label><span class="al-arr small muted">o arrástralos aquí</span></div>
     <div class="al-thumbs" id="athumbs"></div>
     ${window.IA || NUBE ? `<button class="btn olive block mt-s" id="aia" disabled>${I("file")} Leer el albarán con IA</button>` : `<p class="tiny muted">La lectura con IA solo está en la app conectada a la nube. Puedes apuntarlo a mano.</p>`}<div id="ares"></div>
     <div class="g g2 mt"><label class="field"><span>Proveedor</span><select class="input" id="ap">${provs.map((x) => `<option>${esc(x)}</option>`).join("")}<option value="__otro">Otro…</option></select></label><label class="field"><span>Fecha</span><input class="input" type="date" id="afe" value="${today()}"></label></div>
@@ -609,7 +609,7 @@ function albaranModal() {
       }
       pintarFotos();
     };
-    $("#af", m).onchange = (e) => { añadir(e.target.files); e.target.value = ""; };
+    ["#af", "#afp"].forEach((id) => ($(id, m).onchange = (e) => { añadir(e.target.files); e.target.value = ""; }));
     const dz = $("#adrop", m);
     dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("on"); }; dz.ondragleave = () => dz.classList.remove("on");
     dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("on"); añadir(e.dataTransfer.files); };
