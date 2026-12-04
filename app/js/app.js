@@ -215,7 +215,7 @@ function vInicio() {
       </div>
     </div>
 
-    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a>${R.selector ? `<br><a href="#/elige" class="link" style="display:inline-block;margin-top:10px">Cambiar de vista</a>` : ""}</div>
+    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a>${R.selector ? `<br><a href="#/vista" class="link" style="display:inline-block;margin-top:10px">Cambiar de vista</a>` : ""}</div>
   </div>`, "cliente", "#/");
   installCard();
 }
@@ -295,7 +295,7 @@ function vInicio2() {
     </div>
 
 `}
-    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a>${R.selector ? `<br><a href="#/elige" class="link" style="display:inline-block;margin-top:10px">Cambiar de vista</a>` : ""}</div>
+    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a>${R.selector ? `<br><a href="#/vista" class="link" style="display:inline-block;margin-top:10px">Cambiar de vista</a>` : ""}</div>
   </div>`, "cliente", "#/");
   $$("[data-sug]").forEach((b) => (b.onclick = () => fotoSug(+b.dataset.sug)));
   const av = $("#anu-ver"); if (av) av.onclick = () => verAnuncio(anuncioActivo());
@@ -652,12 +652,12 @@ function vElige(paso) {
       <p class="el-nota">Versión de prueba · ${esc(R.nombre)}</p></div>`;
     $$("[data-vista]").forEach((b) => (b.onclick = () => {
       const v = b.dataset.vista;
-      try { sessionStorage.setItem(VISTA_K, v); } catch (e) {}
-      if (v === "cliente") return go("#/");
+      const fija = () => { try { sessionStorage.setItem(VISTA_K, v); } catch (e) {} };
+      if (v === "cliente") { fija(); return go("#/"); }
       const quien = v === "panel" ? "dueno" : "equipo";
       const yaDentro = NUBE && (NUBE.rol() === "dueno" || (quien === "equipo" && NUBE.rol() === "equipo"));
-      if (!NUBE || yaDentro) return v === "panel" ? (location.href = "panel.html") : go("#/acceso");
-      vElige(v);
+      if (!NUBE || yaDentro) { fija(); return v === "panel" ? (location.href = "panel.html") : go("#/acceso"); }
+      go("#/vista?p=" + v); // así el botón «atrás» del móvil vuelve a esta pantalla
     }));
     return;
   }
@@ -671,11 +671,11 @@ function vElige(paso) {
     <button class="btn block mt-s" id="el-ok" style="background:#fff;color:var(--ink)">Entrar</button>
     <button class="link" id="el-kb" style="color:rgba(255,255,255,.6);margin:16px auto 0;display:block">Usar teclado con letras</button></div>`;
   const inp = $("#el-pin");
-  $("#el-back").onclick = () => vElige();
+  $("#el-back").onclick = () => go("#/vista");
   $("#el-kb").onclick = () => { inp.inputMode = inp.inputMode === "numeric" ? "text" : "numeric"; $("#el-kb").textContent = inp.inputMode === "numeric" ? "Usar teclado con letras" : "Usar teclado numérico"; inp.blur(); inp.focus(); };
   const ok = async () => {
     const b = $("#el-ok"); b.disabled = true; b.textContent = "Entrando…";
-    try { await NUBE.entrar(panel ? "dueno" : "equipo", inp.value); document.activeElement.blur(); if (panel) location.href = "panel.html"; else { toast("Conectado"); setTimeout(() => go("#/acceso"), 300); } }
+    try { await NUBE.entrar(panel ? "dueno" : "equipo", inp.value); try { sessionStorage.setItem(VISTA_K, paso); } catch (e) {} document.activeElement.blur(); if (panel) location.href = "panel.html"; else { toast("Conectado"); setTimeout(() => go("#/acceso"), 300); } }
     catch (e) { b.disabled = false; b.textContent = "Entrar"; inp.value = ""; toast("PIN incorrecto"); }
   };
   $("#el-ok").onclick = ok; inp.onkeydown = (e) => { if (e.key === "Enter") ok(); }; inp.focus();
@@ -1486,7 +1486,8 @@ function render() {
     "/e": () => (u.rol === "dueno" ? go("#/d") : vEquipoHoy()), "/e/reservas": vReservasEquipo, "/e/compra": () => { if (q.get("l")) { LC = q.get("l"); PW = 0; } vCompra(); }, "/e/yo": () => (u.rol === "dueno" ? go("#/d") : vYo()),
     "/d": vPanel, "/d/personal": () => vPersonal(q), "/d/compras": () => vCompras(q), "/d/costes": () => vCostes(q)
   };
-  if (R.selector && (path === "/elige" || (path === "/" && !location.hash.slice(2) && !(() => { try { return sessionStorage.getItem(VISTA_K); } catch (e) { return "x"; } })()))) return vElige();
+  if (R.selector && path === "/vista" && ["equipo", "panel"].includes(q.get("p"))) return vElige(q.get("p"));
+  if (R.selector && (path === "/vista" || (path === "/" && !location.hash.slice(2) && !(() => { try { return sessionStorage.getItem(VISTA_K); } catch (e) { return "x"; } })()))) return vElige();
   (routes[path] || vInicio)();
   if (path.startsWith("/d/")) { const ruta = "#" + path + (qs ? "?" + qs : ""); let ch = false; S.avisos.forEach((a) => { if (!a.leido && a.ir && a.ir.split("?")[0] === "#" + path) { a.leido = true; ch = true; } }); if (ch) save(); void ruta; }
 }
