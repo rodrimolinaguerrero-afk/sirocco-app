@@ -30,7 +30,7 @@ window.SIROCCO = {
     alcance: [9800, 11200, 10400, 12900, 14100, 15600, 17300], alcanceMes: 17300, alcanceAntes: 15600,
     interacciones: 1420, interAntes: 1190, visitasWeb: 2650, visitasAntes: 2380, clicsReservar: 188, clicsAntes: 149,
     top: [["img/paella.jpg", "Paella de marisco", 8700, 390], ["img/pescado.jpg", "Pescado del día", 6100, 284], ["img/burrata.jpg", "Burrata", 4300, 201]],
-    proximas: [["Mañana", "Reel · Menú de grupo"], ["Jueves", "Historia · Menú del día"], ["Sábado", "Post · La terraza de noche"]],
+    proximas: [["Mañana", "Reel · Menús de Navidad"], ["Jueves", "Historia · Sugerencias de la semana"], ["Sábado", "Post · La terraza de noche"]],
     cita: "Sesión de fotos de la nueva carta"
   },
   mapa: "https://maps.google.com/?q=Sirocco+Av.+de+los+Marineros+1+Torrevieja",
@@ -45,7 +45,7 @@ window.SIROCCO = {
 
   portadaFoto: "img/portada.jpg", // foto de la portada a pantalla completa
   animado: true, // transiciones y movimiento suaves (solo la BETA)
-  horarioLocal: { dias: "De martes a domingo", tramos: [["13:00", "16:00"], ["20:00", "23:30"]], cerrado: [1] }
+  horarioLocal: { dias: "Todos los días", tramos: [["13:00", "16:00"], ["19:00", "22:30"]], cerrado: [] }
 };
 
 /* ---------- CARTA DE EJEMPLO ---------- [nombre, descripción, precio, foto] */

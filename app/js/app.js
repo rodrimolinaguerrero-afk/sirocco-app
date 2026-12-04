@@ -754,7 +754,7 @@ function vEquipoHoy() {
     <div class="between" style="margin:22px 0 10px;align-items:baseline"><h2 class="serif" style="font-size:26px;margin:0">Tu día</h2><span class="tiny muted">${tramos.length ? esc(turno) : "Hoy libras"}</span></div>
     <div class="md-tl">${P.map((x) => `<div class="md-it ${x.clase}"><span class="md-t num">${x.hora}</span><span class="md-dot"></span>${x.html}</div>`).join("")}</div>
     ${extra.length ? `<h2 class="serif" style="font-size:24px;margin:24px 0 10px">Además, hoy</h2><div class="md-list">${extra.map(fila).join("")}</div>` : ""}
-    <div class="grid2 mt"><button class="btn outline" data-act="albaran">${I("camera")} Subir albarán</button><button class="btn outline" data-act="menu-edit">${I("coffee")} Menú del día</button></div>
+    <div class="grid2 mt"><button class="btn outline" data-act="albaran">${I("camera")} Subir albarán</button>${SIN_MENU() ? `<button class="btn outline" data-act="sug-edit">${I("camera")} Sugerencias</button>` : `<button class="btn outline" data-act="menu-edit">${I("coffee")} Menú del día</button>`}</div>
     <p class="tiny muted" style="text-align:center;margin-top:12px">Los fichajes guardan la hora real. Si hay que corregir uno, queda anotado quién y por qué.</p>
   </div>`, "equipo", "#/e");
   $$("[data-f]").forEach((b) => (b.onclick = () => fichar(b.dataset.f)));
@@ -1109,7 +1109,7 @@ function vPanel() {
   const cpN = (l) => S.compra.filter((c) => (c.lista || "compra") === l && !c.hecho && semC(c) <= lunH).length, cpViejo = S.compra.filter((c) => !c.hecho && semC(c) < lunH).length;
   page(`${demoBar()}${top(hr < 14 ? "Buenos días" : hr < 21 ? "Buenas tardes" : "Buenas noches", fechaLarga(today()), { right: `<button class="icon-btn" data-act="logout" aria-label="Cerrar sesión">${I("logout")}</button>` })}
   <div class="wrap">
-    ${cpN("compra") + cpN("pedidos") ? `<a class="card" href="#/e/compra${cpN("compra") ? "" : "?l=pedidos"}" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;border-left:3px solid #B98A3A;margin-bottom:12px;padding:14px 16px"><span style="color:#8A5E17;display:flex">${I("cart")}</span><span style="flex:1;min-width:0"><b>Lista de la compra</b><span class="small muted" style="display:block">${[cpN("compra") ? `${cpN("compra")} por comprar` : "", cpN("pedidos") ? `${cpN("pedidos")} por pedir` : ""].filter(Boolean).join(" · ")}${cpViejo ? ` · <b style="color:#8A5E17">${cpViejo} de semanas anteriores</b>` : ""}</span></span>${I("chev")}</a>` : ""}
+    ${cpN("compra") + cpN("pedidos") ? `<a class="card" href="#/e/compra${cpN("compra") ? "" : "?l=pedidos"}" style="display:flex;align-items:center;gap:12px;text-decoration:none;color:inherit;border-left:3px solid #B98A3A;margin-bottom:12px;padding:14px 16px"><span style="color:#8A5E17;display:flex;flex:none;width:22px;height:22px">${I("cart").replace("<svg", '<svg width="22" height="22"')}</span><span style="flex:1;min-width:0"><b>Lista de la compra</b><span class="small muted" style="display:block">${[cpN("compra") ? `${cpN("compra")} por comprar` : "", cpN("pedidos") ? `${cpN("pedidos")} por pedir` : ""].filter(Boolean).join(" · ")}${cpViejo ? ` · <b style="color:#8A5E17">${cpViejo} de semanas anteriores</b>` : ""}</span></span><span style="flex:none;display:flex;color:var(--muted)">${I("chev").replace("<svg", '<svg width="18" height="18"')}</span></a>` : ""}
     <div class="grid2">
       <a class="stat teal" href="#/e/reservas" style="text-decoration:none"><small>Reservas hoy</small><b class="num">${rs.length}</b><div class="tiny" style="opacity:.8;margin-top:6px">${rs.reduce((a, r) => a + r.pax, 0)} comensales</div></a>
       <a class="stat" href="#/d/personal" style="text-decoration:none;color:inherit"><small>Trabajando ahora</small><b class="num">${dentro.length}</b><div class="tiny muted" style="margin-top:6px">${dentro.map((u) => esc(u.nombre)).join(", ") || "Nadie ha fichado"}</div></a>
@@ -1444,7 +1444,7 @@ function render() {
 }
 window.addEventListener("hashchange", () => {
   // Con movimiento (tema de la BETA): la pantalla nueva entra con un fundido suave
-  if (R.animado && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) document.startViewTransition(() => render());
+  if (R.animado && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) { const vt = document.startViewTransition(() => render()); [vt.ready, vt.finished, vt.updateCallbackDone].forEach((p) => p && p.catch(() => {})); }
   else render();
 });
 window.addEventListener("scroll", () => { const t = $(".top"); if (t) t.classList.toggle("scrolled", window.scrollY > 8); }, { passive: true });
