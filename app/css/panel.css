@@ -496,4 +496,22 @@ a.kg-i:hover{background:#FBF8F1}
   .dcol .dh .tot{text-align:right}
   .dcol .dh>div:last-child{grid-column:1/-1}
   .dcol .res{margin-left:12px;margin-right:12px}
+/* ===== Móvil: barra de abajo con lo más importante y el Menú en el centro ===== */
+.mtab{display:none}
+@media (max-width:900px){
+  .mbar{justify-content:center}
+  .mtab{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;position:fixed;left:0;right:0;bottom:0;z-index:50;padding:6px 8px calc(8px + env(safe-area-inset-bottom));background:rgba(255,253,248,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(22,26,27,.06)}
+  .mtab a,.mtab-menu{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0 2px;min-height:48px;justify-content:flex-end;text-decoration:none;color:var(--muted);font-size:11px;font-weight:600;background:none;border:0;font-family:inherit}
+  .mtab a svg{width:22px;height:22px}
+  .mtab a.on{color:var(--teal)}
+  .mtab a i{position:absolute;top:2px;left:calc(50% + 6px);font-style:normal;background:var(--red);color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:1px 6px;line-height:1.4}
+  .mtab-menu{color:var(--ink)}
+  .mtab-menu svg{width:24px;height:24px;box-sizing:content-box;padding:14px;margin-top:-26px;border-radius:50%;background:var(--teal);color:#fff;box-shadow:0 8px 20px rgba(var(--teal-rgb),.35),0 0 0 5px #FFFDF8}
+  .content{padding-bottom:110px!important}
+  /* El menú completo sube desde abajo */
+  .side{left:0;right:0;top:auto;bottom:0;width:100%;height:auto;max-height:82vh;border-radius:22px 22px 0 0;transform:translateY(105%);transition:transform .32s cubic-bezier(.2,.8,.2,1);padding-bottom:calc(18px + env(safe-area-inset-bottom));z-index:70}
+  .side::before{content:"";display:block;width:42px;height:4px;border-radius:4px;background:rgba(255,255,255,.25);margin:-12px auto 14px}
+  .side .logo{display:none}
+  .side nav a.on::before{display:none}
+  .shell.side-open .side-scrim{z-index:65}
 }
