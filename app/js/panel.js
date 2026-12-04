@@ -269,17 +269,17 @@ function marketing() {
   const mesesN = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setMonth(d.getMonth() - 6 + i); return MESES[d.getMonth()].slice(0, 3); });
   return `<div class="between mt-l" style="margin-bottom:14px"><div class="row"><h2 style="font-size:30px">Marketing</h2><span class="badge grey">Con ${esc(R.agencia)}</span></div><span class="tiny muted">Datos de ejemplo hasta conectar las estadísticas de ${esc(R.agencia)}</span></div>
   <div class="g g4">
-    <div class="card kpi"><span class="ic">${I("insta")}</span><small>Seguidores en Instagram</small><b class="num">${miles(m.seguidores)}</b><div class="sub">${varPct(100 + m.crecimiento, 100)} este mes · ${miles(m.publicaciones)} publicaciones</div></div>
-    <div class="card kpi"><span class="ic">${I("chart")}</span><small>Alcance este mes</small><b class="num">${miles(m.alcanceMes)}</b><div class="sub">${varPct(m.alcanceMes, m.alcanceAntes)} vs mes anterior</div></div>
-    <div class="card kpi"><span class="ic">${I("star")}</span><small>Interacciones</small><b class="num">${miles(m.interacciones)}</b><div class="sub">${varPct(m.interacciones, m.interAntes)} · me gusta, comentarios y guardados</div></div>
-    <div class="card kpi teal"><span class="ic">${I("cal")}</span><small>Clics en «Reservar»</small><b class="num">${miles(m.clicsReservar)}</b><div class="sub">${varPct(m.clicsReservar, m.clicsAntes).replace(/var\(--olive\)/, "#BFE3B5")} · desde redes y web</div></div>
+    <div class="card kpi"><span class="ic">${I("insta")}</span><small>Seguidores en Instagram</small><b class="num">${miles(m.seguidores)}</b><div class="sub">${miles(m.publicaciones)} publicaciones</div></div>
+    <div class="card kpi"><span class="ic">${I("chart")}</span><small>Alcance este mes</small><b class="num">${miles(m.alcanceMes)}</b><div class="sub">personas que han visto tus publicaciones</div></div>
+    <div class="card kpi"><span class="ic">${I("star")}</span><small>Interacciones</small><b class="num">${miles(m.interacciones)}</b><div class="sub">me gusta, comentarios y guardados</div></div>
+    <div class="card kpi teal"><span class="ic">${I("cal")}</span><small>Clics en «Reservar»</small><b class="num">${miles(m.clicsReservar)}</b><div class="sub">desde redes y web</div></div>
   </div>
   <div class="g g3 mt">
     <div class="card"><div class="card-h"><h2>Alcance · 7 meses</h2></div><div class="vbars">${m.alcance.map((v, i) => `<div class="vb ${i === 6 ? "today" : ""}"><b class="num" style="font-size:11px">${(v / 1000).toFixed(1).replace(".", ",")}k</b><i style="height:${(v / mx) * 120}px"></i><span>${mesesN[i]}</span></div>`).join("")}</div></div>
     <div class="card"><div class="card-h"><h2>Lo que mejor funciona</h2></div><div class="list">${m.top.map(([img, t, al, int]) => `<div class="it"><img src="${img}" alt="" style="width:48px;height:48px;border-radius:10px;object-fit:cover"><div style="flex:1"><b>${t}</b><div class="tiny muted">${miles(al)} de alcance · ${int} interacciones</div></div></div>`).join("")}</div></div>
     <div class="card"><div class="card-h"><h2>Próximamente</h2></div><div class="list">${m.proximas.map(([d, t]) => `<div class="it"><span class="badge">${d}</span><div style="flex:1">${t}</div></div>`).join("")}</div>
       <div class="note mt">${I("cal")}<div><b>Próxima cita con ${esc(R.agencia)}</b><br>${m.cita} · <span class="muted">fecha por confirmar</span></div></div>
-      <div class="between mt small"><span class="muted">Visitas a la web este mes</span><b class="num">${miles(m.visitasWeb)} ${varPct(m.visitasWeb, m.visitasAntes)}</b></div></div>
+      <div class="between mt small"><span class="muted">Visitas a la web este mes</span><b class="num">${miles(m.visitasWeb)}</b></div></div>
   </div>`;
 }
 
