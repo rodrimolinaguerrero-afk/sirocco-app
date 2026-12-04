@@ -136,7 +136,7 @@ function tabbar(kind, active) {
   const pend = kind === "dueno" ? S.avisos.filter((a) => !a.leido && a.para === "dueno").length : 0;
   return `<nav class="tabbar" aria-label="Secciones">${TABS[kind].map(([h, ic, t]) => `<a href="${h}" class="${h === active ? "on" : ""}" ${h === active ? 'aria-current="page"' : ""}>${I(ic)}${h === "#/d" && pend ? '<span class="dot"></span>' : ""}<span>${t}</span></a>`).join("")}</nav>`;
 }
-const demoBar = () => `<div class="demo-bar"><span>${I("info", "").replace("<svg", '<svg width="14" height="14" style="vertical-align:-2px;margin-right:4px"')}${NUBE ? "BETA · conectada en tiempo real" : "Demostración · datos de ejemplo"}</span>${!NUBE || NUBE.rol() === "dueno" ? `<button data-act="reset">Reiniciar</button>` : ""}</div>`;
+const demoBar = () => `<div class="demo-bar"><span>${I("info", "").replace("<svg", '<svg width="14" height="14" style="vertical-align:-2px;margin-right:4px"')}${NUBE ? "BETA · conectada en tiempo real" : "Demostración · datos de ejemplo"}</span>${!R.demoAbierto && (!NUBE || NUBE.rol() === "dueno") ? `<button data-act="reset">Reiniciar</button>` : ""}</div>`;
 function top(title, sub = "", { back = "", right = "" } = {}) {
   return `<header class="top">${back ? `<a class="icon-btn ghost" href="${back}" aria-label="Volver">${I("back")}</a>` : ""}<div style="flex:1;min-width:0">${sub ? `<div class="sub">${esc(sub)}</div>` : ""}<h1>${title}</h1></div>${right}</header>`;
 }
