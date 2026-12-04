@@ -198,7 +198,7 @@ function shell(sec, title, body, actions = "") {
   const cnt = { compra: S.compra.filter((c) => (c.lista || "compra") === "compra" && !c.hecho && semDe(c) <= lunesDe(today())).length, reservas: pendientes().length, personal: solicitudes().length, compras: cuadre(mesActivo()).filter((c) => c.estado === "mal").length };
   root.innerHTML = `<div class="shell"><aside class="side">
     <div class="logo">${logoHTML("light")}</div>
-    <nav aria-label="Secciones">${NAV.map(([k, ic, t]) => `<a href="#${k}" class="${k === sec ? "on" : ""}">${I(ic)}${t}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</a>`).join("")}
+    <nav aria-label="Secciones"><button class="nav-rapido" data-act="leer-albaran">${I("camera")}<span><b>Leer albarán</b><small>Foto y se guarda en Albaranes</small></span></button>${NAV.map(([k, ic, t]) => `<a href="#${k}" class="${k === sec ? "on" : ""}">${I(ic)}${t}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</a>`).join("")}
       <div class="sec">Móvil</div>
       <a href="./" target="_blank" rel="noopener">${I("mobile")}Abrir app del móvil</a></nav>
     <div class="foot"><div>Sesión: Dueño</div><button data-act="logout">${I("logout")} Cerrar sesión</button></div>
@@ -1232,6 +1232,7 @@ function vConexiones() {
 /* ---------- Acciones y router ---------- */
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act;
+  if (a === "leer-albaran") { $(".shell") && $(".shell").classList.remove("side-open"); if (location.hash !== "#compras?t=albaranes") location.hash = "#compras?t=albaranes"; setTimeout(albaranModal, 120); return; }
   if (a === "menu-abrir" || a === "menu-cerrar") { const sh = $(".shell"); const abre = a === "menu-abrir"; sh.classList.toggle("side-open", abre); const mb = $(".mtab-menu"); if (mb) mb.setAttribute("aria-expanded", abre); if (abre) { const f = $(".side nav a"); f && f.focus(); } return; }
   if (a === "logout") { if (NUBE) NUBE.salir(); else localStorage.removeItem(PKEY); render(); }
   else if (a === "cero" && NUBE) { if (b.dataset.s) { b.textContent = "Vaciando…"; const s = vacio(); s.usuarios = [{ id: "u0", nombre: "Dueño", rol: "dueno", puesto: "Dirección", pin: "0000" }]; s.horario = {}; s.completo = {}; s.sugerencias = []; s.anuncios = []; NUBE.cargarEjemplo(s).then(() => { toast("App vacía. Ahora da de alta a tu equipo"); location.hash = "#personal?t=personas"; render(); }).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borran todos los datos de prueba"; } }
