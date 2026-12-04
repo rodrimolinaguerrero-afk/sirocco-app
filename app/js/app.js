@@ -679,20 +679,20 @@ function vConectar(msg) {
 }
 function vAcceso() {
   if (me()) return go(me().rol === "dueno" ? "#/d" : "#/e");
-  if (NUBE) {
-    const r = NUBE.rol();
-    if (r !== "equipo" && r !== "dueno") { if (R.demoAbierto && NUBE.ponerRol) { NUBE.ponerRol("equipo"); return; } return vConectar(); }
-    if (!NUBE.listo()) { app.innerHTML = `<div class="login"><div class="logo">${logoHTML("light")}</div><p style="text-align:center;color:rgba(255,255,255,.7)">Cargando el equipo…</p></div>`; return; }
-    if (!S.usuarios.length) return vConectar("Todavía no hay equipo en la base de datos. El dueño tiene que entrar en el panel del ordenador y cargar los datos.");
-  }
   if (R.demoAbierto) { // BETA: sin PIN, se toca el nombre y se entra
     app.innerHTML = `<div class="login el">
     <a href="#/vista" class="icon-btn ghost" style="color:#fff" aria-label="Volver">${I("back")}</a>
     <div class="logo">${logoHTML("light")}</div>
     <p class="el-t">¿Quién eres?</p>
-    <div class="el-ops">${S.usuarios.filter((u) => u.rol !== "dueno").map((u) => `<button class="el-op" data-u="${u.id}"><span class="el-ic" style="font-family:var(--serif);font-size:20px">${ini(u.nombre)}</span><span class="el-tx"><b>${esc(u.nombre)}</b><small>${esc(u.puesto || "Equipo")}</small></span>${I("next")}</button>`).join("")}</div></div>`;
+    ${NUBE && !NUBE.listo() ? `<p class="el-sub">Cargando el equipo…</p>` : !S.usuarios.length ? `<p class="el-sub">Todavía no hay datos del equipo.</p>` : ""}<div class="el-ops">${S.usuarios.filter((u) => u.rol !== "dueno").map((u) => `<button class="el-op" data-u="${u.id}"><span class="el-ic" style="font-family:var(--serif);font-size:20px">${ini(u.nombre)}</span><span class="el-tx"><b>${esc(u.nombre)}</b><small>${esc(u.puesto || "Equipo")}</small></span>${I("next")}</button>`).join("")}</div></div>`;
     $$("[data-u]").forEach((b) => (b.onclick = () => { localStorage.setItem(UKEY, b.dataset.u); go("#/e"); }));
     return;
+  }
+  if (NUBE) {
+    const r = NUBE.rol();
+    if (r !== "equipo" && r !== "dueno") { if (R.demoAbierto && NUBE.ponerRol) { NUBE.ponerRol("equipo"); return; } return vConectar(); }
+    if (!NUBE.listo()) { app.innerHTML = `<div class="login"><div class="logo">${logoHTML("light")}</div><p style="text-align:center;color:rgba(255,255,255,.7)">Cargando el equipo…</p></div>`; return; }
+    if (!S.usuarios.length) return vConectar("Todavía no hay equipo en la base de datos. El dueño tiene que entrar en el panel del ordenador y cargar los datos.");
   }
   app.innerHTML = `<div class="login">
     <a href="#/" class="icon-btn ghost" style="color:#fff" aria-label="Volver">${I("back")}</a>

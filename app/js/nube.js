@@ -32,9 +32,11 @@ const SOLO_DUENO = ["auditoria", "caja"]; // colecciones que solo ve el dueño
 const CONFIG = ["menuDia", "completo", "horario", "proveedores", "habituales", "ajustes", "sugerencias", "anuncios"];
 
 let S = null, aviso = () => {}, unsubs = [], last = {}, listo = false;
+// En la BETA abierta se puede entrar aunque el inicio de sesión anónimo tarde o falle
+const miUid = () => (auth.currentUser && auth.currentUser.uid) || localStorage.getItem("uid-demo") || (localStorage.setItem("uid-demo", "d" + Math.random().toString(36).slice(2, 12)), localStorage.getItem("uid-demo"));
 function rol() {
-  const u = auth.currentUser; if (!u) return null;
   if (R.demoAbierto) { const v = localStorage.getItem("rol-demo"); return v === "dueno" || v === "equipo" ? v : "cliente"; } // BETA: se entra sin contraseña
+  const u = auth.currentUser; if (!u) return null;
   if (u.isAnonymous) return "cliente";
   if (u.email === R.cuentas.dueno) return "dueno"; if (u.email === R.cuentas.equipo) return "equipo"; return null;
 }
@@ -61,7 +63,7 @@ function suscribir() {
     marca("config");
   }, (e) => { console.warn("config", e); marca("config"); }));
   if (r === "cliente") {
-    unsubs.push(db.collection("reservas").where("uid", "==", auth.currentUser.uid).onSnapshot((snap) => {
+    unsubs.push(db.collection("reservas").where("uid", "==", miUid()).onSnapshot((snap) => {
       S.reservas = snap.docs.map((d) => { last["reservas/" + d.id] = d.data().j; return JSON.parse(d.data().j); }); marca("reservas");
     }, (e) => { console.warn("reservas", e); marca("reservas"); }));
     return;
@@ -96,7 +98,7 @@ async function hacerSync() {
     const ahora = {};
     for (const o of S[col] || []) {
       if (!o || !o.id) continue;
-      if (col === "reservas" && r === "cliente" && !o.uid) o.uid = auth.currentUser.uid;
+      if (col === "reservas" && r === "cliente" && !o.uid) o.uid = miUid();
       if (col === "avisos" && !o.ts) o.ts = Date.now();
       const tieneFotos = (Array.isArray(o.fotos) && o.fotos.some((f) => String(f).startsWith("data:"))) || String(o.foto || "").startsWith("data:");
       if (tieneFotos) await sacarFotos(col, o, batch);
@@ -134,13 +136,15 @@ async function cargarEjemplo(seed) {
 }
 
 window.Nube = {
-  start(state, cb) { S = state; aviso = cb; auth.onAuthStateChanged((u) => { if (!u) { auth.signInAnonymously().catch((e) => cb("error", e)); return; } suscribir(); cb("sesion"); }); },
+  start(state, cb) { S = state; aviso = cb;
+    if (R.demoAbierto) { suscribir(); setTimeout(() => cb("sesion"), 0); } // BETA abierta: no espera a la sesión
+    auth.onAuthStateChanged((u) => { if (!u) { auth.signInAnonymously().catch((e) => (R.demoAbierto ? console.warn("anónimo", e) : cb("error", e))); return; } suscribir(); cb("sesion"); }); },
   setState(state) { S = state; },
   rol, sync, pintar, cargarEjemplo,
   listo: () => listo,
   entrar: (quien, pass) => auth.signInWithEmailAndPassword(R.cuentas[quien], pass),
   salir: () => (R.demoAbierto ? (localStorage.setItem("rol-demo", "cliente"), suscribir(), aviso("sesion"), Promise.resolve()) : auth.signOut()),
-  ponerRol(r) { localStorage.setItem("rol-demo", r); if (auth.currentUser) { suscribir(); aviso("sesion"); } },
-  uid: () => auth.currentUser && auth.currentUser.uid
+  ponerRol(r) { localStorage.setItem("rol-demo", r); if (auth.currentUser || R.demoAbierto) { suscribir(); aviso("sesion"); } },
+  uid: () => (R.demoAbierto ? miUid() : auth.currentUser && auth.currentUser.uid)
 };
 })();
