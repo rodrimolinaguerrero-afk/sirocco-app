@@ -215,7 +215,7 @@ function vInicio() {
       </div>
     </div>
 
-    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a>${R.selector ? `<br><a href="#/vista" class="link" style="display:inline-block;margin-top:10px">Cambiar de vista</a>` : ""}</div>
+    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div>${R.selector ? `<a href="#/vista" class="link" style="display:inline-block;margin-top:14px">Cambiar de vista</a>` : `<a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a>`}</div>
   </div>`, "cliente", "#/");
   installCard();
 }
@@ -295,7 +295,7 @@ function vInicio2() {
     </div>
 
 `}
-    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div><a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a>${R.selector ? `<br><a href="#/vista" class="link" style="display:inline-block;margin-top:10px">Cambiar de vista</a>` : ""}</div>
+    <div class="foot"><div class="foot-logo">${logoHTML("dark")}</div><div>${esc(R.direccion)}</div><div>${R.telefonos.join(" · ")}</div>${R.selector ? `<a href="#/vista" class="link" style="display:inline-block;margin-top:14px">Cambiar de vista</a>` : `<a href="#/acceso" class="link" style="display:inline-block;margin-top:14px">Acceso equipo</a>`}</div>
   </div>`, "cliente", "#/");
   $$("[data-sug]").forEach((b) => (b.onclick = () => fotoSug(+b.dataset.sug)));
   const av = $("#anu-ver"); if (av) av.onclick = () => verAnuncio(anuncioActivo());
@@ -638,47 +638,25 @@ function vPedido() {
    ELIGE VISTA (solo BETA): Cliente · Equipo · Panel del restaurante
    =========================================================== */
 const VISTA_K = "vista-elegida";
-function vElige(paso) {
-  const op = (k, ic, t, d, pin) => `<button class="el-op" data-vista="${k}"><span class="el-ic">${I(ic)}</span><span class="el-tx"><b>${t}${pin ? ` <span class="el-pin">${I("lock")} PIN</span>` : ""}</b><small>${d}</small></span>${I("next")}</button>`;
-  if (!paso) {
-    app.innerHTML = `<div class="login el">
-      <div class="logo">${logoHTML("light")}</div>
-      <p class="el-t">¿Cómo quieres entrar?</p>
-      <div class="el-ops">
-        ${op("cliente", "user", "Cliente", "La app que usan tus clientes: carta, reservas, para llevar", false)}
-        ${op("equipo", "users", "Equipo", "Fichajes, reservas del día y lista de la compra", true)}
-        ${op("panel", "chart", "Panel del restaurante", "Todo el negocio: reservas, personal, gastos, caja…", true)}
-      </div>
-      <p class="el-nota">Versión de prueba · ${esc(R.nombre)}</p></div>`;
-    $$("[data-vista]").forEach((b) => (b.onclick = () => {
-      const v = b.dataset.vista;
-      const fija = () => { try { sessionStorage.setItem(VISTA_K, v); } catch (e) {} };
-      if (v === "cliente") { fija(); return go("#/"); }
-      const quien = v === "panel" ? "dueno" : "equipo";
-      const yaDentro = NUBE && (NUBE.rol() === "dueno" || (quien === "equipo" && NUBE.rol() === "equipo"));
-      if (!NUBE || yaDentro) { fija(); return v === "panel" ? (location.href = "panel.html") : go("#/acceso"); }
-      go("#/vista?p=" + v); // así el botón «atrás» del móvil vuelve a esta pantalla
-    }));
-    return;
-  }
-  const panel = paso === "panel";
+function vElige() {
+  const op = (k, ic, t, d) => `<button class="el-op" data-vista="${k}"><span class="el-ic">${I(ic)}</span><span class="el-tx"><b>${t}</b><small>${d}</small></span>${I("next")}</button>`;
   app.innerHTML = `<div class="login el">
-    <button class="icon-btn ghost" style="color:#fff" id="el-back" aria-label="Volver">${I("back")}</button>
     <div class="logo">${logoHTML("light")}</div>
-    <p class="el-t">${panel ? "Panel del restaurante" : "Equipo"}</p>
-    <p class="el-sub">Escribe el PIN ${panel ? "del dueño" : "del equipo"}. Este móvil lo recordará.</p>
-    <input class="input el-in" id="el-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN" aria-label="PIN">
-    <button class="btn block mt-s" id="el-ok" style="background:#fff;color:var(--ink)">Entrar</button>
-    <button class="link" id="el-kb" style="color:rgba(255,255,255,.6);margin:16px auto 0;display:block">Usar teclado con letras</button></div>`;
-  const inp = $("#el-pin");
-  $("#el-back").onclick = () => go("#/vista");
-  $("#el-kb").onclick = () => { inp.inputMode = inp.inputMode === "numeric" ? "text" : "numeric"; $("#el-kb").textContent = inp.inputMode === "numeric" ? "Usar teclado con letras" : "Usar teclado numérico"; inp.blur(); inp.focus(); };
-  const ok = async () => {
-    const b = $("#el-ok"); b.disabled = true; b.textContent = "Entrando…";
-    try { await NUBE.entrar(panel ? "dueno" : "equipo", inp.value); try { sessionStorage.setItem(VISTA_K, paso); } catch (e) {} document.activeElement.blur(); if (panel) location.href = "panel.html"; else { toast("Conectado"); setTimeout(() => go("#/acceso"), 300); } }
-    catch (e) { b.disabled = false; b.textContent = "Entrar"; inp.value = ""; toast("PIN incorrecto"); }
-  };
-  $("#el-ok").onclick = ok; inp.onkeydown = (e) => { if (e.key === "Enter") ok(); }; inp.focus();
+    <p class="el-t">¿Cómo quieres entrar?</p>
+    <div class="el-ops">
+      ${op("jefe", "chart", "Jefe", "El panel con todo el negocio: reservas, personal, gastos, caja…")}
+      ${op("equipo", "users", "Equipo", "Fichajes, reservas del día y lista de la compra")}
+      ${op("cliente", "user", "Cliente", "La app que usan tus clientes: carta, reservas, para llevar")}
+    </div>
+    <p class="el-nota">Versión de prueba · ${esc(R.nombre)}</p></div>`;
+  $$("[data-vista]").forEach((b) => (b.onclick = () => {
+    const v = b.dataset.vista, rol = v === "jefe" ? "dueno" : v;
+    try { sessionStorage.setItem(VISTA_K, v); } catch (e) {}
+    if (NUBE && NUBE.ponerRol) NUBE.ponerRol(rol);
+    if (v === "jefe") return (location.href = "panel.html");
+    if (v === "equipo") { localStorage.removeItem(UKEY); return go("#/acceso"); }
+    localStorage.removeItem(UKEY); go("#/");
+  }));
 }
 /* ===========================================================
    ACCESO EQUIPO
@@ -686,6 +664,7 @@ function vElige(paso) {
 let LG = { uid: "", pin: "" };
 let CONECTAR = "equipo";
 function vConectar(msg) {
+  if (R.demoAbierto) return go("#/vista"); // BETA: no se piden contraseñas
   app.innerHTML = `<div class="login">
     <a href="#/" class="icon-btn ghost" style="color:#fff" aria-label="Volver">${I("back")}</a>
     <div class="logo">${logoHTML("light")}</div>
@@ -702,9 +681,18 @@ function vAcceso() {
   if (me()) return go(me().rol === "dueno" ? "#/d" : "#/e");
   if (NUBE) {
     const r = NUBE.rol();
-    if (r !== "equipo" && r !== "dueno") return vConectar();
+    if (r !== "equipo" && r !== "dueno") { if (R.demoAbierto && NUBE.ponerRol) { NUBE.ponerRol("equipo"); return; } return vConectar(); }
     if (!NUBE.listo()) { app.innerHTML = `<div class="login"><div class="logo">${logoHTML("light")}</div><p style="text-align:center;color:rgba(255,255,255,.7)">Cargando el equipo…</p></div>`; return; }
     if (!S.usuarios.length) return vConectar("Todavía no hay equipo en la base de datos. El dueño tiene que entrar en el panel del ordenador y cargar los datos.");
+  }
+  if (R.demoAbierto) { // BETA: sin PIN, se toca el nombre y se entra
+    app.innerHTML = `<div class="login el">
+    <a href="#/vista" class="icon-btn ghost" style="color:#fff" aria-label="Volver">${I("back")}</a>
+    <div class="logo">${logoHTML("light")}</div>
+    <p class="el-t">¿Quién eres?</p>
+    <div class="el-ops">${S.usuarios.filter((u) => u.rol !== "dueno").map((u) => `<button class="el-op" data-u="${u.id}"><span class="el-ic" style="font-family:var(--serif);font-size:20px">${ini(u.nombre)}</span><span class="el-tx"><b>${esc(u.nombre)}</b><small>${esc(u.puesto || "Equipo")}</small></span>${I("next")}</button>`).join("")}</div></div>`;
+    $$("[data-u]").forEach((b) => (b.onclick = () => { localStorage.setItem(UKEY, b.dataset.u); go("#/e"); }));
+    return;
   }
   app.innerHTML = `<div class="login">
     <a href="#/" class="icon-btn ghost" style="color:#fff" aria-label="Volver">${I("back")}</a>
@@ -1486,7 +1474,6 @@ function render() {
     "/e": () => (u.rol === "dueno" ? go("#/d") : vEquipoHoy()), "/e/reservas": vReservasEquipo, "/e/compra": () => { if (q.get("l")) { LC = q.get("l"); PW = 0; } vCompra(); }, "/e/yo": () => (u.rol === "dueno" ? go("#/d") : vYo()),
     "/d": vPanel, "/d/personal": () => vPersonal(q), "/d/compras": () => vCompras(q), "/d/costes": () => vCostes(q)
   };
-  if (R.selector && path === "/vista" && ["equipo", "panel"].includes(q.get("p"))) return vElige(q.get("p"));
   if (R.selector && (path === "/vista" || (path === "/" && !location.hash.slice(2) && !(() => { try { return sessionStorage.getItem(VISTA_K); } catch (e) { return "x"; } })()))) return vElige();
   (routes[path] || vInicio)();
   if (path.startsWith("/d/")) { const ruta = "#" + path + (qs ? "?" + qs : ""); let ch = false; S.avisos.forEach((a) => { if (!a.leido && a.ir && a.ir.split("?")[0] === "#" + path) { a.leido = true; ch = true; } }); if (ch) save(); void ruta; }

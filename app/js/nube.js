@@ -33,7 +33,9 @@ const CONFIG = ["menuDia", "completo", "horario", "proveedores", "habituales", "
 
 let S = null, aviso = () => {}, unsubs = [], last = {}, listo = false;
 function rol() {
-  const u = auth.currentUser; if (!u) return null; if (u.isAnonymous) return "cliente";
+  const u = auth.currentUser; if (!u) return null;
+  if (R.demoAbierto) { const v = localStorage.getItem("rol-demo"); return v === "dueno" || v === "equipo" ? v : "cliente"; } // BETA: se entra sin contraseña
+  if (u.isAnonymous) return "cliente";
   if (u.email === R.cuentas.dueno) return "dueno"; if (u.email === R.cuentas.equipo) return "equipo"; return null;
 }
 // Campos que van fuera del JSON (para filtrar y para las reglas de seguridad)
@@ -137,7 +139,8 @@ window.Nube = {
   rol, sync, pintar, cargarEjemplo,
   listo: () => listo,
   entrar: (quien, pass) => auth.signInWithEmailAndPassword(R.cuentas[quien], pass),
-  salir: () => auth.signOut(),
+  salir: () => (R.demoAbierto ? (localStorage.setItem("rol-demo", "cliente"), suscribir(), aviso("sesion"), Promise.resolve()) : auth.signOut()),
+  ponerRol(r) { localStorage.setItem("rol-demo", r); if (auth.currentUser) { suscribir(); aviso("sesion"); } },
   uid: () => auth.currentUser && auth.currentUser.uid
 };
 })();

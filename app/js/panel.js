@@ -10,6 +10,7 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const root = $("#panel");
 let S;
 const NUBE = window.Nube;
+if (R.demoAbierto) try { localStorage.setItem("rol-demo", "dueno"); } catch (e) {} // BETA: el panel se abre sin contraseña
 const traducirSug = (x) => { if (!window.IA || !window.IA.traducir || !(window.SIROCCO.en)) return; const l = [x.n, x.d].filter(Boolean); window.IA.traducir(l).then((en) => { if (!en) return; const o = (S.sugerencias || []).find((y) => y.id === x.id); if (!o) return; o.tr = {}; l.forEach((t, i) => (o.tr[t] = en[i])); save(); }).catch((e) => console.warn("[IA] traducción sugerencia", e)); };
 const traducirMenu = (m) => { if (!window.IA || !window.IA.traducir || !(window.SIROCCO.en)) return; const l = [...m.primeros, ...m.segundos, ...m.postres, m.incluye].filter(Boolean); window.IA.traducir(l).then((en) => { if (!en || S.menuDia.fecha !== m.fecha) return; const tr = {}; l.forEach((x, i) => (tr[x] = en[i])); S.menuDia.tr = tr; save(); }).catch((e) => console.warn("[IA] traducción del menú", e)); };
 function vacio() { const s = SEED(); ["usuarios", "fichajes", "ausencias", "reservas", "compra", "albaranes", "facturas", "recetas", "avisos", "auditoria", "caja"].forEach((k) => (s[k] = [])); return s; }
@@ -201,7 +202,7 @@ function shell(sec, title, body, actions = "") {
     <button class="side-cerrar" data-act="menu-cerrar" aria-label="Cerrar el menú">${I("next")}<span>Bajar menú</span></button><nav aria-label="Secciones"><button class="nav-rapido" data-act="leer-albaran">${I("camera")}<span><b>Leer albarán</b><small>Foto y se guarda en Albaranes</small></span></button>${NAV.map(([k, ic, t]) => `<a href="#${k}" class="${k === sec ? "on" : ""}">${I(ic)}${t}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</a>`).join("")}
       <div class="sec">Móvil</div>
       <a href="./" target="_blank" rel="noopener">${I("mobile")}Abrir app del móvil</a></nav>
-    <div class="foot"><div>Sesión: Dueño</div><button data-act="logout">${I("logout")} Cerrar sesión</button></div>
+    <div class="foot"><div>Sesión: Dueño</div><button data-act="logout">${I("logout")} ${R.demoAbierto ? "Cambiar de vista" : "Cerrar sesión"}</button></div>
   </aside><div class="side-scrim" data-act="menu-cerrar"></div>
   <nav class="mtab" aria-label="Accesos rápidos">${[["resumen", "home", "Inicio"], ["reservas", "cal", "Reservas"], null, ["personal", "users", "Personal"], ["compras", "receipt", "Gastos"]].map((x) => x ? `<a href="#${x[0]}" class="${x[0] === sec ? "on" : ""}">${I(x[1])}<span>${x[2]}</span>${cnt[x[0]] ? `<i>${cnt[x[0]]}</i>` : ""}</a>` : `<button class="mtab-menu" data-act="menu-abrir" aria-label="Abrir el menú de secciones" aria-expanded="false">${I("menu2")}<span>Menú</span></button>`).join("")}</nav><main class="main">
     <div class="mbar"><span class="mbar-logo">${logoHTML("dark")}</span></div>
@@ -1234,7 +1235,7 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-act]"); if (!b) return; const a = b.dataset.act;
   if (a === "leer-albaran") { $(".shell") && $(".shell").classList.remove("side-open"); if (location.hash !== "#compras?t=albaranes") location.hash = "#compras?t=albaranes"; setTimeout(albaranModal, 120); return; }
   if (a === "menu-abrir" || a === "menu-cerrar") { const sh = $(".shell"); const abre = a === "menu-abrir"; sh.classList.toggle("side-open", abre); const mb = $(".mtab-menu"); if (mb) mb.setAttribute("aria-expanded", abre); if (abre) { const f = $(".side nav a"); f && f.focus(); } return; }
-  if (a === "logout") { if (NUBE) NUBE.salir(); else localStorage.removeItem(PKEY); render(); }
+  if (a === "logout") { if (R.demoAbierto) { try { sessionStorage.removeItem("vista-elegida"); } catch (e) {} location.href = "./#/vista"; return; } if (NUBE) NUBE.salir(); else localStorage.removeItem(PKEY); render(); }
   else if (a === "cero" && NUBE) { if (b.dataset.s) { b.textContent = "Vaciando…"; const s = vacio(); s.usuarios = [{ id: "u0", nombre: "Dueño", rol: "dueno", puesto: "Dirección", pin: "0000" }]; s.horario = {}; s.completo = {}; s.sugerencias = []; s.anuncios = []; NUBE.cargarEjemplo(s).then(() => { toast("App vacía. Ahora da de alta a tu equipo"); location.hash = "#personal?t=personas"; render(); }).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borran todos los datos de prueba"; } }
   else if (a === "reset" && NUBE) { if (b.dataset.s) { b.textContent = "Cargando datos de ejemplo…"; NUBE.cargarEjemplo(SEED()).then(() => toast("Datos de ejemplo cargados")).catch((e) => toast("No se pudo: " + e.message)); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Se borra todo lo que haya"; } }
   else if (a === "reset") { if (b.dataset.s) { S = SEED(); save(); toast("Datos de ejemplo restaurados"); render(); } else { b.dataset.s = 1; b.textContent = "¿Seguro? Pulsa otra vez"; } }

@@ -45,7 +45,8 @@ window.SIROCCO = {
 
   portadaFoto: "img/portada.jpg", // foto de la portada a pantalla completa
   animado: true, // transiciones y movimiento suaves (solo la BETA)
-  selector: true, // BETA: al abrir el enlace se elige Cliente, Equipo o Panel
+  selector: true, // BETA: al abrir el enlace se elige Jefe, Equipo o Cliente
+  demoAbierto: true, // BETA: sin contraseñas ni PIN (necesita las reglas abiertas de firestore.rules)
   horarioLocal: { dias: "Todos los días", tramos: [["13:00", "16:00"], ["19:00", "22:30"]], cerrado: [] }
 };
 
