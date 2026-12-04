@@ -1474,10 +1474,11 @@ function render() {
     "/e": () => (u.rol === "dueno" ? go("#/d") : vEquipoHoy()), "/e/reservas": vReservasEquipo, "/e/compra": () => { if (q.get("l")) { LC = q.get("l"); PW = 0; } vCompra(); }, "/e/yo": () => (u.rol === "dueno" ? go("#/d") : vYo()),
     "/d": vPanel, "/d/personal": () => vPersonal(q), "/d/compras": () => vCompras(q), "/d/costes": () => vCostes(q)
   };
-  if (R.selector && (path === "/vista" || (path === "/" && !location.hash.slice(2) && !(() => { try { return sessionStorage.getItem(VISTA_K); } catch (e) { return "x"; } })()))) return vElige();
+  if (R.selector && (path === "/vista" || (path === "/" && !location.hash.slice(2) && (() => { try { return sessionStorage.getItem(VISTA_K) !== "cliente"; } catch (e) { return false; } })()))) return vElige();
   (routes[path] || vInicio)();
   if (path.startsWith("/d/")) { const ruta = "#" + path + (qs ? "?" + qs : ""); let ch = false; S.avisos.forEach((a) => { if (!a.leido && a.ir && a.ir.split("?")[0] === "#" + path) { a.leido = true; ch = true; } }); if (ch) save(); void ruta; }
 }
+window.addEventListener("pageshow", (e) => { if (e.persisted && R.selector) render(); });
 window.addEventListener("hashchange", () => {
   // Con movimiento (tema de la BETA): la pantalla nueva entra con un fundido suave
   if (R.animado && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) { const vt = document.startViewTransition(() => render()); [vt.ready, vt.finished, vt.updateCallbackDone].forEach((p) => p && p.catch(() => {})); }
