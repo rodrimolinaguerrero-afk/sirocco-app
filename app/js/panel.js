@@ -198,7 +198,7 @@ function shell(sec, title, body, actions = "") {
   const cnt = { compra: S.compra.filter((c) => (c.lista || "compra") === "compra" && !c.hecho && semDe(c) <= lunesDe(today())).length, reservas: pendientes().length, personal: solicitudes().length, compras: cuadre(mesActivo()).filter((c) => c.estado === "mal").length };
   root.innerHTML = `<div class="shell"><aside class="side">
     <div class="logo">${logoHTML("light")}</div>
-    <nav aria-label="Secciones"><button class="nav-rapido" data-act="leer-albaran">${I("camera")}<span><b>Leer albarán</b><small>Foto y se guarda en Albaranes</small></span></button>${NAV.map(([k, ic, t]) => `<a href="#${k}" class="${k === sec ? "on" : ""}">${I(ic)}${t}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</a>`).join("")}
+    <button class="side-cerrar" data-act="menu-cerrar" aria-label="Cerrar el menú">${I("next")}<span>Bajar menú</span></button><nav aria-label="Secciones"><button class="nav-rapido" data-act="leer-albaran">${I("camera")}<span><b>Leer albarán</b><small>Foto y se guarda en Albaranes</small></span></button>${NAV.map(([k, ic, t]) => `<a href="#${k}" class="${k === sec ? "on" : ""}">${I(ic)}${t}${cnt[k] ? `<span class="cnt">${cnt[k]}</span>` : ""}</a>`).join("")}
       <div class="sec">Móvil</div>
       <a href="./" target="_blank" rel="noopener">${I("mobile")}Abrir app del móvil</a></nav>
     <div class="foot"><div>Sesión: Dueño</div><button data-act="logout">${I("logout")} Cerrar sesión</button></div>
