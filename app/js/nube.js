@@ -10,6 +10,8 @@ if (!R.firebase || !window.firebase) { window.Nube = null; return; }
 
 firebase.initializeApp(R.firebase);
 const auth = firebase.auth(), db = firebase.firestore();
+// En algunos navegadores (el de WhatsApp/Instagram en iPhone, redes con filtros) la conexión normal se queda colgada: así busca otra forma
+try { db.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (e) { console.warn("ajustes firestore", e); }
 const pad = (n) => String(n).padStart(2, "0");
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const haceDias = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d; };
@@ -56,6 +58,9 @@ function suscribir() {
   const r = rol(); if (!r) return;
   const cargadas = new Set(); let total = 0;
   const marca = (n) => { cargadas.add(n); if (cargadas.size >= total) listo = true; aviso("datos"); };
+  // Si algo no contesta, a los 8 segundos se sigue con lo que haya (nunca se queda en «Cargando…»)
+  const gen = (suscribir.n = (suscribir.n || 0) + 1);
+  setTimeout(() => { if (gen === suscribir.n && !listo) { console.warn("nube: sigue sin respuesta de", total - cargadas.size, "partes"); listo = true; aviso("datos"); } }, 8000);
   total = r === "cliente" ? 2 : 1 + Object.keys(COLS).filter((c) => !SOLO_DUENO.includes(c) || r === "dueno").length;
   // Configuración (pública: menú del día, completos…)
   unsubs.push(db.collection("config").onSnapshot((snap) => {
