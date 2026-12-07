@@ -411,6 +411,7 @@ function resModal(r, fecha, horaIni) {
 
 /* ---------- Personal ---------- */
 let PSEM = lunesDe(today());
+let CUAD = "turnos"; // cuadrante: "turnos" (ver) o "persona" (tabla para editar)
 function vPersonal(q) {
   const t = q.get("t") || "cuadrante";
   const dias = Array.from({ length: 7 }, (_, i) => addDays(PSEM, i));
@@ -422,8 +423,21 @@ function vPersonal(q) {
       ${S.usuarios.map((u) => `<tr><td><div class="row"><div class="ava">${ini(u.nombre)}</div><b>${esc(u.nombre)}</b></div></td><td>${esc(u.puesto || "")}</td><td>${u.rol === "dueno" ? '<span class="badge ok">Dueño</span>' : '<span class="badge grey">Equipo</span>'}</td><td class="num">${"•".repeat(4)}</td><td class="r"><button class="btn sm outline" data-ued="${u.id}">Editar</button></td></tr>`).join("")}
     </tbody></table></div>
     <p class="tiny muted">El dueño ve todo (dinero, justificantes médicos, correcciones de fichajes). El equipo ficha, sube albaranes, apunta reservas y la lista de la compra. Cambia el PIN 0000 del dueño en cuanto empieces.</p>`;
+  } else if (t === "cuadrante" && CUAD !== "persona") {
+    // Cuadrante por turnos: cada día con quién trabaja a mediodía y quién por la noche
+    const COL = ["#11666B", "#B7791F", "#7A4E9C", "#2F7D4F", "#B04A3A", "#3B6EA8", "#8C6A3F", "#5E6B73"];
+    const eq = equipo(), color = (u) => COL[eq.indexOf(u) % COL.length];
+    const tramos = (h) => String(h || "").split(/\n| · /).map((x) => x.trim()).filter((x) => /^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/.test(x));
+    const deTurno = (x, noche) => (parseInt(x, 10) >= 17) === noche;
+    const hoyI = (new Date().getDay() + 6) % 7;
+    const chip = (u, x, i) => `<button class="cq-chip" data-cq="${u.id}|${i}" style="--c:${color(u)}"><b>${esc(u.nombre.split(" ")[0])}</b><span>${esc(x.replace(/\s/g, ""))}</span></button>`;
+    const turno = (i, noche) => { const l = eq.flatMap((u) => tramos((S.horario[u.id] || [])[i]).filter((x) => deTurno(x, noche)).map((x) => chip(u, x, i))); return `<div class="cq-t"><div class="cq-tt">${noche ? "Noche" : "Mediodía"} <i>${l.length}</i></div>${l.join("") || `<span class="cq-nadie">Nadie</span>`}</div>`; };
+    const libres = (i) => eq.filter((u) => !tramos((S.horario[u.id] || [])[i]).length).map((u) => `<button class="cq-libre" data-cq="${u.id}|${i}">${esc(u.nombre.split(" ")[0])}</button>`).join("");
+    body = `<div class="cq-bar mt"><div class="cq-ley">${eq.map((u) => `<span><i style="background:${color(u)}"></i>${esc(u.nombre.split(" ")[0])}</span>`).join("")}</div><button class="link small" data-cuad="persona">Editar por persona</button></div>
+    <div class="cq">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<div class="cq-d${i === hoyI ? " hoy" : ""}"><div class="cq-dh">${DIAS[(i + 1) % 7]}${i === hoyI ? ` <em>hoy</em>` : ""}</div>${turno(i, false)}${turno(i, true)}${libres(i) ? `<div class="cq-ls">Libres: ${libres(i)}</div>` : ""}</div>`).join("")}</div>
+    <p class="tiny muted">Toca un nombre para cambiar su turno.</p>`;
   } else if (t === "cuadrante") {
-    body = `<div class="card pad0 mt scroll"><table class="tbl"><thead><tr><th style="width:170px">Empleado</th>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<th>${DIAS[d]}</th>`).join("")}</tr></thead><tbody>
+    body = `<div class="cq-bar mt"><span></span><button class="link small" data-cuad="turnos">Ver por turnos</button></div><div class="card pad0 scroll"><table class="tbl"><thead><tr><th style="width:170px">Empleado</th>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<th>${DIAS[d]}</th>`).join("")}</tr></thead><tbody>
       ${equipo().map((u) => `<tr><td><div class="row"><div class="ava">${ini(u.nombre)}</div><div><b>${esc(u.nombre)}</b><div class="tiny muted">${esc(u.puesto)}</div></div></div></td>${(S.horario[u.id] || Array(7).fill("Libre")).map((h, i) => `<td style="padding:6px"><textarea rows="2" class="cell-in ${/libre/i.test(h) ? "libre" : ""}" data-u="${u.id}" data-i="${i}" aria-label="${esc(u.nombre)} ${DIAS[(i + 1) % 7]}">${esc(h.replace(" · ", "\n"))}</textarea></td>`).join("")}</tr>`).join("")}
     </tbody></table></div><p class="tiny muted">Escribe directamente en cada casilla: un turno por línea, o «Libre». Se guarda solo y cada empleado lo ve en su móvil.</p>`;
   } else if (t === "fichajes") {
@@ -447,6 +461,26 @@ function vPersonal(q) {
   $$("[data-t]").forEach((b) => (b.onclick = () => (location.hash = "#personal?t=" + b.dataset.t)));
   if ($("#u-new")) $("#u-new").onclick = () => personaModal(null);
   $$("[data-ued]").forEach((b) => (b.onclick = () => personaModal(b.dataset.ued)));
+  $$("[data-cuad]").forEach((b) => (b.onclick = () => { CUAD = b.dataset.cuad; render(); }));
+  $$("[data-cq]").forEach((b) => (b.onclick = () => {
+    const [id, i] = b.dataset.cq.split("|"), u = S.usuarios.find((x) => x.id === id); if (!u) return;
+    const h = S.horario[id] || Array(7).fill("Libre"), actual = String(h[i] || "Libre");
+    // Los turnos que más se usan en el cuadrante, para elegirlos con un toque
+    const cuenta = {}; Object.values(S.horario).forEach((a) => (a || []).forEach((d) => String(d).split(" · ").forEach((x) => { x = x.trim(); if (/^\d{1,2}:\d{2}-\d{1,2}:\d{2}$/.test(x)) cuenta[x] = (cuenta[x] || 0) + 1; })));
+    const top = Object.keys(cuenta).sort((a, c) => cuenta[c] - cuenta[a]).slice(0, 4);
+    const med = top.filter((x) => parseInt(x, 10) < 17), noc = top.filter((x) => parseInt(x, 10) >= 17);
+    const ops = [...med.map((x) => [x, "Mediodía " + x]), ...noc.map((x) => [x, "Noche " + x])];
+    if (med[0] && noc[0]) ops.push([med[0] + " · " + noc[0], "Partido"]);
+    ops.push(["Libre", "Libre"]);
+    modal(`<h2>${esc(u.nombre)} · ${DIAS[(+i + 1) % 7]}</h2>
+      <div class="cq-ops">${ops.map(([v, t]) => `<button class="${v === actual ? "on" : ""}" data-v="${esc(v)}">${esc(t)}</button>`).join("")}</div>
+      <label class="small muted" for="cq-otro" style="display:block;margin:14px 0 6px">Otro horario (un turno por línea)</label>
+      <textarea class="input" id="cq-otro" rows="2">${esc(/libre/i.test(actual) ? "" : actual.replace(/ · /g, "\n"))}</textarea>
+      <div class="row" style="justify-content:flex-end;gap:8px;margin-top:14px"><button class="btn outline" data-close>Cancelar</button><button class="btn" id="cq-ok">Guardar</button></div>`);
+    const guarda = (v) => { h[i] = v || "Libre"; S.horario[id] = h; save(); closeModal(); render(); toast("Turno guardado"); };
+    $$(".cq-ops [data-v]").forEach((x) => (x.onclick = () => guarda(x.dataset.v)));
+    $("#cq-ok").onclick = () => guarda($("#cq-otro").value.trim().split(/\n+/).map((x) => x.trim()).filter(Boolean).join(" · "));
+  }));
   $$(".cell-in").forEach((inp) => (inp.onchange = () => { const h = S.horario[inp.dataset.u] || Array(7).fill("Libre"); h[inp.dataset.i] = inp.value.trim().split(/\n+/).map((x) => x.trim()).filter(Boolean).join(" · ") || "Libre"; S.horario[inp.dataset.u] = h; save(); inp.classList.toggle("libre", /libre/i.test(inp.value)); toast("Horario guardado"); }));
   $$("[data-ps]").forEach((b) => (b.onclick = () => { PSEM = addDays(PSEM, +b.dataset.ps); render(); }));
   $$("[data-dia]").forEach((b) => (b.onclick = () => { const [u, d] = b.dataset.dia.split("|"); diaModal(u, d); }));
@@ -1102,7 +1136,7 @@ function compraHTML(compacta) {
   return `<div class="card cp"><div class="card-h"><h2>Lista de la compra</h2>${compacta ? `<a class="link" href="#compra">Abrir →</a>` : ""}</div>
     <div class="seg mini" style="margin-bottom:10px">${[["compra", "Comprar"], ["pedidos", "Pedidos"]].map(([k, t]) => `<button class="${CL === k ? "on" : ""}" data-cl="${k}">${t}${n(k) ? ` · ${n(k)}` : ""}</button>`).join("")}</div>
     <div class="cp-sem"><button class="cp-flecha" data-cw="-1" aria-label="Semana anterior">${I("back")}</button><span><b>Semana del ${fechaCorta(lun)} al ${fechaCorta(dom)}</b>${CW ? ` · <button class="link small" data-cw="0">volver a esta</button>` : ` <span class="muted small">· esta semana</span>`}</span><button class="cp-flecha" data-cw="1" aria-label="Semana siguiente" ${CW >= 0 ? "disabled" : ""}>${I("next")}</button></div>
-    ${CW ? "" : `<form class="cp-add" id="cpf"><input class="input" id="cpi" placeholder="${ped ? "Apunta algo para pedir al proveedor…" : "Apunta algo que falte…"}" autocomplete="off" aria-label="Producto"><button class="btn sm outline" type="submit">${I("plus")} Añadir</button></form>`}
+    ${CW ? "" : `<form class="cp-add" id="cpf"><input class="input" id="cpi" placeholder="¿Qué falta?" autocomplete="off" aria-label="Producto"><button class="btn sm outline" type="submit">${I("plus")} Añadir</button></form>`}
     ${atras.length ? `<div class="cp-atras">Sin ${ped ? "pedir" : "comprar"} de semanas anteriores · ${atras.length}</div><ul class="cp-list">${atras.map(fila).join("")}</ul>` : ""}
     ${pend.length ? `${atras.length ? `<div class="cp-atras neutro">Esta semana</div>` : ""}<ul class="cp-list">${pend.slice(0, max).map(fila).join("")}</ul>${pend.length > max ? `<a class="link small" href="#compra" style="display:block;margin-top:6px">y ${pend.length - max} más →</a>` : ""}` : atras.length ? "" : `<p class="small muted" style="margin:10px 0">${CW ? "Esa semana no quedó nada pendiente." : ped ? "No hay nada pendiente de pedir." : "No falta nada."}</p>`}
     ${(!compacta || CW) && hechos.length ? `<div class="eyebrow" style="margin-top:14px">${ped ? "Pedido" : "Comprado"} esa semana · ${hechos.length}</div><ul class="cp-list">${hechos.map(fila).join("")}</ul>` : compacta && hechos.length ? `<p class="tiny muted" style="margin:8px 0 0">${hechos.length} ${ped ? (hechos.length === 1 ? "pedido" : "pedidos") : hechos.length === 1 ? "comprado" : "comprados"} esta semana · <a href="#compra" class="link">ver</a></p>` : ""}
