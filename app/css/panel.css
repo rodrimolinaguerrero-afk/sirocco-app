@@ -635,3 +635,8 @@ html.con-modal,html.con-modal body{overflow:hidden;overscroll-behavior:none}
   .cg-p i+i::before{content:none}
   .cg-b{min-height:54px}
 }
+/* Cuadrante sin cajas de color: solo las horas */
+.cg-p,.cg-p.m,.cg-p.n{background:none!important;color:var(--ink)!important;padding:2px 0;border-radius:0;font-weight:500}
+.cg-p+.cg-p{border-top:1px solid var(--line-2);padding-top:4px}
+.cg-t,.cg-t.m,.cg-t.n{background:none!important;color:var(--ink-2)!important;font-weight:600}
+@media (max-width:700px){.cg-p i{font-weight:500}.cg-ley span.muted{display:inline}}
