@@ -424,20 +424,21 @@ function vPersonal(q) {
     </tbody></table></div>
     <p class="tiny muted">El dueño ve todo (dinero, justificantes médicos, correcciones de fichajes). El equipo ficha, sube albaranes, apunta reservas y la lista de la compra. Cambia el PIN 0000 del dueño en cuanto empieces.</p>`;
   } else if (t === "cuadrante" && CUAD !== "persona") {
-    // Cuadrante por turnos: cada día con quién trabaja a mediodía y quién por la noche
-    const COL = ["#11666B", "#B7791F", "#7A4E9C", "#2F7D4F", "#B04A3A", "#3B6EA8", "#8C6A3F", "#5E6B73"];
-    const eq = equipo(), color = (u) => COL[eq.indexOf(u) % COL.length];
-    const tramos = (h) => String(h || "").split(/\n| · /).map((x) => x.trim()).filter((x) => /^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/.test(x));
-    const deTurno = (x, noche) => (parseInt(x, 10) >= 17) === noche;
+    // Cuadrante en rejilla: todos los empleados (filas) y todos los días (columnas) a la vez
+    const eq = equipo();
+    const tramos = (h) => String(h || "").split(/\n| · /).map((x) => x.trim()).filter((x) => /^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}$/.test(x)).map((x) => x.replace(/\s/g, ""));
+    const noche = (x) => parseInt(x, 10) >= 17;
     const hoyI = (new Date().getDay() + 6) % 7;
-    const chip = (u, x, i) => `<button class="cq-chip" data-cq="${u.id}|${i}" style="--c:${color(u)}"><b>${esc(u.nombre.split(" ")[0])}</b><span>${esc(x.replace(/\s/g, ""))}</span></button>`;
-    const turno = (i, noche) => { const l = eq.flatMap((u) => tramos((S.horario[u.id] || [])[i]).filter((x) => deTurno(x, noche)).map((x) => chip(u, x, i))); return `<div class="cq-t"><div class="cq-tt">${noche ? "Noche" : "Mediodía"} <i>${l.length}</i></div>${l.join("") || `<span class="cq-nadie">Nadie</span>`}</div>`; };
-    const libres = (i) => eq.filter((u) => !tramos((S.horario[u.id] || [])[i]).length).map((u) => `<button class="cq-libre" data-cq="${u.id}|${i}">${esc(u.nombre.split(" ")[0])}</button>`).join("");
-    body = `<div class="cq-bar mt"><div class="cq-ley">${eq.map((u) => `<span><i style="background:${color(u)}"></i>${esc(u.nombre.split(" ")[0])}</span>`).join("")}</div><button class="link small" data-cuad="persona">Editar por persona</button></div>
-    <div class="cq">${[0, 1, 2, 3, 4, 5, 6].map((i) => `<div class="cq-d${i === hoyI ? " hoy" : ""}"><div class="cq-dh">${DIAS[(i + 1) % 7]}${i === hoyI ? ` <em>hoy</em>` : ""}</div>${turno(i, false)}${turno(i, true)}${libres(i) ? `<div class="cq-ls">Libres: ${libres(i)}</div>` : ""}</div>`).join("")}</div>
-    <p class="tiny muted">Toca un nombre para cambiar su turno.</p>`;
+    const corto = (x) => x.replace(/:00/g, "").replace("-", "–");
+    const celda = (u, i) => { const l = tramos((S.horario[u.id] || [])[i]);
+      return `<td class="cg-c${i === hoyI ? " hoy" : ""}"><button class="cg-b" data-cq="${u.id}|${i}" aria-label="${esc(u.nombre)} ${DIAS[(i + 1) % 7]}: ${l.length ? l.join(" y ") : "libre"}">${l.length ? l.map((x) => `<span class="cg-p ${noche(x) ? "n" : "m"}"><b>${noche(x) ? "N" : "M"}</b><i>${corto(x)}</i></span>`).join("") : `<span class="cg-l">Libre</span>`}</button></td>`; };
+    const cuenta = (i, n) => eq.filter((u) => tramos((S.horario[u.id] || [])[i]).some((x) => noche(x) === n)).length;
+    body = `<div class="cg-ley mt"><span><i class="m"></i>M · Mediodía</span><span><i class="n"></i>N · Noche</span><span class="muted">Toca una casilla para cambiar el turno</span><button class="link small" data-cuad="persona" style="margin-left:auto">Escribir horarios</button></div>
+    <div class="card pad0 cg-wrap"><table class="cg"><thead><tr><th class="cg-nm"></th>${[0, 1, 2, 3, 4, 5, 6].map((i) => `<th class="${i === hoyI ? "hoy" : ""}">${DIAS[(i + 1) % 7]}</th>`).join("")}</tr></thead>
+    <tbody>${eq.map((u) => `<tr><th class="cg-nm"><b>${esc(u.nombre.split(" ")[0])}</b><small>${esc(u.puesto || "")}</small></th>${[0, 1, 2, 3, 4, 5, 6].map((i) => celda(u, i)).join("")}</tr>`).join("")}</tbody>
+    <tfoot><tr><th class="cg-nm">Total</th>${[0, 1, 2, 3, 4, 5, 6].map((i) => `<td class="${i === hoyI ? "hoy" : ""}"><span class="cg-t m">${cuenta(i, false)}</span><span class="cg-t n">${cuenta(i, true)}</span></td>`).join("")}</tr></tfoot></table></div>`;
   } else if (t === "cuadrante") {
-    body = `<div class="cq-bar mt"><span></span><button class="link small" data-cuad="turnos">Ver por turnos</button></div><div class="card pad0 scroll"><table class="tbl"><thead><tr><th style="width:170px">Empleado</th>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<th>${DIAS[d]}</th>`).join("")}</tr></thead><tbody>
+    body = `<div class="cq-bar mt"><span></span><button class="link small" data-cuad="turnos">Volver al cuadrante</button></div><div class="card pad0 scroll"><table class="tbl"><thead><tr><th style="width:170px">Empleado</th>${[1, 2, 3, 4, 5, 6, 0].map((d) => `<th>${DIAS[d]}</th>`).join("")}</tr></thead><tbody>
       ${equipo().map((u) => `<tr><td><div class="row"><div class="ava">${ini(u.nombre)}</div><div><b>${esc(u.nombre)}</b><div class="tiny muted">${esc(u.puesto)}</div></div></div></td>${(S.horario[u.id] || Array(7).fill("Libre")).map((h, i) => `<td style="padding:6px"><textarea rows="2" class="cell-in ${/libre/i.test(h) ? "libre" : ""}" data-u="${u.id}" data-i="${i}" aria-label="${esc(u.nombre)} ${DIAS[(i + 1) % 7]}">${esc(h.replace(" · ", "\n"))}</textarea></td>`).join("")}</tr>`).join("")}
     </tbody></table></div><p class="tiny muted">Escribe directamente en cada casilla: un turno por línea, o «Libre». Se guarda solo y cada empleado lo ve en su móvil.</p>`;
   } else if (t === "fichajes") {
